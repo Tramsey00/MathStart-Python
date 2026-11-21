@@ -5,8 +5,9 @@ import {fileURLToPath} from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import standalone from 'ajv/dist/standalone/index.js';
 import addFormats from 'ajv-formats';
+import {runtimeDto} from './runtime-dto.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const dto=JSON.parse(readFileSync(resolve(root,'specs/api/schemas/dto-v1.schema.json'),'utf8'));
+const dto=runtimeDto(root);
 const policy=JSON.parse(readFileSync(resolve(root,'specs/api/http-policy-v1.json'),'utf8'));
 const operations=policy.operations.filter(o=>o.tag==='Attempts');
 const names=[...new Set(operations.flatMap(o=>[o.request,o.response]).filter(Boolean).concat(

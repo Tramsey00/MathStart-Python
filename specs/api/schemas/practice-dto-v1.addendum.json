@@ -1,0 +1,71 @@
+{
+  "PublicExerciseDTO": {
+    "practice_policy": {
+      "const": "two-errors-v1"
+    }
+  },
+  "Attempt": {
+    "practice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wrong_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revealed": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer",
+                "steps"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "can_retry": {
+          "type": "boolean"
+        },
+        "next_attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "wrong_count",
+        "hint",
+        "revealed",
+        "can_retry",
+        "next_attempt_id"
+      ]
+    }
+  }
+}

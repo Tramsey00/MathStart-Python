@@ -22,6 +22,8 @@ from .attempts import conflict, identifier, ordered_steps, snapshot_digest, time
 from .checker_spec import CheckerSpecError
 from .completion_read import SkillMapping, mapped_skills
 from .models import validation, version
+from .practice import finalize_practice, is_practice
+from .templates import TEMPLATES
 
 
 logger = logging.getLogger(__name__)
@@ -60,8 +62,11 @@ def load_input(session, row, v):
         checker_version=private.checker_version, validation_spec=private.validation_spec,
         answer_key=private.answer_key, accepted_variants=private.accepted_variants, skill_codes=codes,
     )
+    payload = row.draft['payload']
+    if TEMPLATES[v.schema_code].free_solution:
+        payload = {'answer': payload['answer']}
     submission = SubmittedSolution(
-        row.id, v.id, MappingProxyType(row.draft['payload']),
+        row.id, v.id, MappingProxyType(payload),
         tuple(SubmittedStep(UUID(s['step_id']), s['step_no'], s['step_type'],
                             MappingProxyType(s['payload']), s['raw_text']) for s in steps),
     )
@@ -189,6 +194,9 @@ class FinalizationService:
                 raise conflict()
             completed_at = max(row.submitted_at, session.scalar(sa.select(sa.func.clock_timestamp())))
             result, eligibility, awarded, progress_event = record_decision(work, row, e, analysis, completed_at)
+            if is_practice(v):
+                result['practice'] = finalize_practice(session, row, e, analysis.verdict,
+                                                       work.exercise.practice_hint, completed_at)
             session.execute(analysis_record.insert().values(
                 operation_id=operation_id, attempt_id=row.id, user_id=owner, version_id=v.id,
                 snapshot_digest=frozen_digest, exercise_digest=work.exercise_digest, checker_digest=work.checker_digest,

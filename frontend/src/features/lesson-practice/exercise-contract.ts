@@ -4,7 +4,8 @@ import { dispatchExercise, type PublicExercise } from '../../shared/exercise/dis
 export type Draft = Attempt['draft'];
 export type StepType = Exclude<Draft['steps'][number]['step_type'], 'STRUCTURED_FIELDS'>;
 type StructuredForm = { mode: 'structured-solution'; fields: {name: string; label: string}[] };
-export type ExerciseForm = StructuredForm | { mode: 'self-check' } | { mode: 'final-answer' } | { mode: 'ordered-steps'; types: StepType[] };
+export type ExerciseForm = StructuredForm | { mode: 'self-check' } | { mode: 'final-answer'; solutionLabel?: string }
+  | { mode: 'ordered-steps'; types: StepType[] };
 const structuredFields = [
   ['start', 'displacement', 'end'],
   ['expanded_equation', 'isolated_term_equation', 'solution'],
@@ -27,9 +28,14 @@ export function exerciseForm(exercise: PublicExercise): ExerciseForm | null {
   if (slot === 'self-check') return { mode: slot };
   if (slot === 'final-answer') {
     const fields = exercise.input_schema?.fields;
-    const field = fields?.[0];
-    return fields?.length === 1 && field?.name === 'answer' && field.input_type === 'math_text'
-      && field.required && exercise.step_schema === null ? { mode: slot } : null;
+    const answer = fields?.at(-1);
+    if (answer?.name !== 'answer' || answer.input_type !== 'math_text' || !answer.required
+        || exercise.step_schema !== null) return null;
+    if (fields?.length === 1) return { mode: slot };
+    const solution = fields?.[0];
+    return exercise.practice_policy === 'two-errors-v1' && fields?.length === 2 && solution?.name === 'solution'
+      && solution.input_type === 'text' && !solution.required && solution.label
+      ? { mode: slot, solutionLabel: solution.label } : null;
   }
   const schema = exercise.step_schema;
   if (slot === 'structured-solution') {

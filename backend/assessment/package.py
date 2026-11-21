@@ -10,7 +10,7 @@ from backend.knowledge.graph import PILOT_CODES_DIGEST
 from .checker_spec import (
     CheckerSpecError, split_equation_spec, template_validation_spec, validate_equation_references,
 )
-from .templates import DIFFICULTY_BANDS, TEMPLATES
+from .templates import DIFFICULTY_BANDS, PRACTICE_SCHEMAS, TEMPLATES
 
 NUMBER_LINE = 'polozhitelnye-i-otriczatelnye-chisla-opredelenie-koordinatnoj-pryamoj'
 ADDITION = 'algebraicheskaya-summa-raczionalnyh-chisel-s-raznymi-znakami'
@@ -68,6 +68,8 @@ def validation_data(row):
             split_equation_spec(template, spec)
         except CheckerSpecError as error:
             raise BankError(str(error)) from None
+    if template.practice:
+        spec['practice_hint'] = row['practice_hint']
     return {
         'checker_type': template.checker,
         'checker_version': checker_version,
@@ -81,7 +83,7 @@ def validation_data(row):
 def validate_row(row):
     required = {'code', 'version', 'topic', 'schema', 'difficulty', 'statement', 'primary',
                 'secondary', 'provenance', 'answer', 'variants', 'solution'}
-    if (not isinstance(row, dict) or row.keys() - {"checker"} != required or not code_value(row['code'])
+    if (not isinstance(row, dict) or row.keys() - {"checker", "practice_hint"} != required or not code_value(row['code'])
             or type(row['version']) is not int or not 1 <= row['version'] < 2**31
             or not isinstance(row['topic'], str) or row['topic'] not in TOPICS
             or not isinstance(row['schema'], str) or row['schema'] not in TEMPLATES
@@ -96,6 +98,18 @@ def validate_row(row):
     if PRIMARY_TOPICS.get(row['primary']) != row['topic']:
         raise BankError('Primary skill belongs to a different pilot lesson')
     template = TEMPLATES[row['schema']]
+    if template.practice:
+        if (PRACTICE_SCHEMAS.get(row['code']) != row['schema']
+                or not text_value(row.get('practice_hint'), 512)):
+            raise BankError('Practice version requires its reviewed hint and assigned schema')
+        expected_mode = {'g6_balance_01': 'TRANSFORMED_EQUATION', 'g6_linear_paren_01': 'SOLUTION'}.get(row['code'])
+        checker = row.get('checker')
+        if (expected_mode is None and 'checker' in row) or (
+                expected_mode is not None and (not isinstance(checker, dict)
+                    or checker.get('equation_answer_mode') != expected_mode)):
+            raise BankError('Practice version has the wrong exact checker mode')
+    elif 'practice_hint' in row:
+        raise BankError('Practice hint requires a practice version')
     for answer in (row['answer'], *row['variants']):
         if template.mode == 'STRUCTURED_SOLUTION':
             fields = {name for name, _ in template.fields}
@@ -106,6 +120,7 @@ def validate_row(row):
             raise BankError('Invalid answer format')
     if "checker" in row:
         spec = validation_data(row)["validation_spec"]
+        spec.pop('practice_hint', None)
         try:
             validate_equation_references(template, spec, row["answer"], row["variants"])
         except CheckerSpecError as error:

@@ -157,6 +157,23 @@ export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSe
     return attempts.call('get_attempt', { id, signal: requestSignal(signal) });
   }
 
+  async function restoreContinuation(snapshot: Attempt, signal: AbortSignal) {
+    const visited = new Set([snapshot.id]);
+    let latest = snapshot;
+    while (latest.practice?.next_attempt_id) {
+      const nextId = latest.practice.next_attempt_id;
+      if (visited.has(nextId)) return null;
+      const next = await getAttempt(nextId, signal);
+      if (signal.aborted) return null;
+      if (!next.ok) { report(next, 'load'); return null; }
+      if (!matches(next.value.data) || next.value.data.id !== nextId
+          || next.value.data.previous_attempt_id !== latest.id) return null;
+      visited.add(nextId);
+      latest = next.value.data;
+    }
+    return latest;
+  }
+
   async function load(signal: AbortSignal) {
     setLoading(true);
     setMessage('');
@@ -169,7 +186,21 @@ export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSe
           report(result, 'load');
           return;
         }
-        setReady(accept(result.value.data));
+        const snapshot = result.value.data;
+        if (!matches(snapshot) || snapshot.id !== local.id) {
+          setMessage('Сервер вернул данные другого задания.');
+          return;
+        }
+        if (snapshot.practice?.next_attempt_id && !local.dirty && !local.submitting && !local.saving) {
+          const latest = await restoreContinuation(snapshot, signal);
+          if (signal.aborted) return;
+          if (latest && current.current === local) {
+            current.current = initial;
+            setReady(accept(latest));
+            return;
+          }
+        }
+        setReady(accept(snapshot));
         return;
       }
 

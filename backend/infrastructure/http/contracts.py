@@ -53,10 +53,22 @@ def document(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def runtime_dto():
+    base = document("specs/api/schemas/dto-v1.schema.json")
+    additions = document("specs/api/schemas/practice-dto-v1.addendum.json")
+    definitions = dict(base["$defs"])
+    for name, fields in additions.items():
+        original = definitions[name]
+        if original["properties"].keys() & fields.keys():
+            raise ValueError(f"Practice DTO fields overwrite {name}")
+        definitions[name] = {**original, "properties": {**original["properties"], **fields}}
+    return {**base, "$defs": definitions}
+
+
 @lru_cache(maxsize=None)
 def validator(name, delivery=False):
-    path = DELIVERY_SCHEMA if delivery else "specs/api/schemas/dto-v1.schema.json"
-    bundle = document(path)
+    bundle = document(DELIVERY_SCHEMA) if delivery else runtime_dto()
     schema_validator = DeliveryValidator if delivery else Draft202012Validator
     return schema_validator({"$defs": bundle["$defs"], "$ref": "#/$defs/" + name}, format_checker=FormatChecker())
 

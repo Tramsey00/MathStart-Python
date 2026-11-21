@@ -14,7 +14,8 @@ from backend.models.baseline import User
 from backend.users.service import receipt_digest, receipt_key, validate_current
 from backend.users.rate_limits import admit_assessment_action
 from .attempt_models import action, analysis_record, attempt, event, exposure, hint, step
-from .models import exercise, validation, version
+from .models import exercise, version
+from .practice import inherited_practice, is_practice, revealed_content, stored_practice, successor
 from .package import digest
 from .reads import public_rows, UUID_PATTERN
 from .templates import TEMPLATES, matches_public_contract
@@ -66,13 +67,13 @@ def eligibility(v, e, state):
             'positive_credit_eligible': reason in ('ELIGIBLE', 'HINT_EXPOSURE'), 'reason': reason}
 
 
-def shape_payload(payload, fields, *, complete):
-    if not isinstance(payload, dict) or payload.keys() - set(fields):
+def shape_payload(payload, fields, *, complete, optional=()):
+    if not isinstance(payload, dict) or payload.keys() - set(fields) - set(optional):
         raise wire.invalid()
-    if complete and payload.keys() != set(fields):
+    if complete and not set(fields) <= payload.keys():
         raise wire.invalid()
     if any(not isinstance(value, str) or len(value) > 512 or '\0' in value
-           or (complete and not value.strip()) for value in payload.values()):
+                or (complete and name in fields and not value.strip()) for name, value in payload.items()):
         raise wire.invalid()
 
 
@@ -84,7 +85,8 @@ def validate_draft(draft, v, *, complete=False):
     if template is None or not matches_public_contract(template, v.public_schema) or template.mode != v.mode:
         raise wire.unavailable()
     fields = [name for name, _ in template.fields]
-    shape_payload(draft['payload'], fields, complete=complete and bool(fields))
+    shape_payload(draft['payload'], fields, complete=complete and bool(fields),
+                  optional=('solution',) if template.free_solution else ())
     steps = draft['steps']
     if not template.step_type and steps:
         raise wire.invalid()
@@ -152,7 +154,8 @@ class AttemptService:
         if row.state == 'COMPLETED':
             stored = session.execute(sa.select(analysis_record).where(
                 analysis_record.c.operation_id == row.operation_id)).one()
-            result = stored.result | {'positive_credit_awarded': stored.positive_credit_awarded}
+            result = {key: value for key, value in stored.result.items() if key != 'practice'}
+            result['positive_credit_awarded'] = stored.positive_credit_awarded
             decision = stored.eligibility
         data = {'id': str(row.id), 'exercise_version': {'id': str(v.id), 'exercise_id': str(v.exercise_id),
                 'version': v.version, 'contract_version': v.version, 'status': v.status},
@@ -163,6 +166,12 @@ class AttemptService:
                 'result': result, 'exposure': exposure_dto(e), 'eligibility': decision,
                 'created_at': timestamp(row.created_at), 'submitted_at': timestamp(row.submitted_at),
                 'completed_at': timestamp(row.completed_at)}
+        if is_practice(v):
+            practice = stored.result.get('practice') if row.state == 'COMPLETED' else inherited_practice(session, row)
+            if practice is None:
+                raise wire.unavailable()
+            following = successor(session, row.user_id, row.version_id, row.id)
+            data['practice'] = {**practice, 'next_attempt_id': str(following.id) if following else None}
         return validate(data, 'Attempt')
 
     def get(self, identity, raw_id):
@@ -253,11 +262,22 @@ class AttemptService:
                     max_help_level=0, revealed_at=None, positive_credit_used=False).on_conflict_do_nothing())
                 self.exposure(session, owner, v.id, lock=True)
                 now = session.scalar(sa.select(sa.func.clock_timestamp()))
-                pk = uuid4()
-                session.execute(attempt.insert().values(id=pk, user_id=owner, version_id=v.id,
-                    previous_attempt_id=previous.id if previous else None, revision=1, state='STARTED',
-                    draft={'payload': {}, 'steps': []}, created_at=now))
-                row = self.owned(session, owner, pk)
+                row = None
+                draft = {'payload': {}, 'steps': []}
+                if is_practice(v):
+                    # The Exposure lock protects both the root and each continuation from forks.
+                    row = successor(session, owner, v.id, previous.id if previous else None)
+                    if previous and row is None:
+                        previous = self.owned(session, owner, previous.id)
+                        if previous.state != 'COMPLETED' or not stored_practice(session, previous.id)['can_retry']:
+                            raise conflict()
+                        draft = deepcopy(previous.draft)
+                if row is None:
+                    pk = uuid4()
+                    session.execute(attempt.insert().values(id=pk, user_id=owner, version_id=v.id,
+                        previous_attempt_id=previous.id if previous else None, revision=1, state='STARTED',
+                        draft=draft, created_at=now))
+                    row = self.owned(session, owner, pk)
                 data, status, schema = self.dto(session, row), 201, 'AttemptResponse'
             else:
                 self.exposure(session, owner, row.version_id, lock=True)
@@ -278,6 +298,8 @@ class AttemptService:
                         session.execute(attempt.update().where(attempt.c.id == row.id).values(
                             draft=deepcopy(body['draft']), revision=row.revision + 1))
                     elif operation == 'abandon_attempt':
+                        if is_practice(v):
+                            raise conflict()
                         session.execute(attempt.update().where(attempt.c.id == row.id).values(
                             state='ABANDONED', revision=row.revision + 1))
                     else:
@@ -346,11 +368,9 @@ class AttemptService:
     def record_reveal(self, session, row, v, now, action_id):
         if 'REVEAL' not in v.public_schema.get('allowed_help_actions', []) or not v.public_schema['reveal_policy']['allowed']:
             raise conflict()
-        private = session.execute(sa.select(validation.c.answer_key, validation.c.canonical_solution)
-                                  .where(validation.c.version_id == v.id)).one()
-        answer = private.answer_key
+        answer, steps = revealed_content(session, v.id)
         content = {'answer': answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False, sort_keys=True),
-                   'steps': private.canonical_solution}
+                   'steps': steps}
         e = self.exposure(session, row.user_id, v.id)
         session.execute(exposure.update().where(exposure.c.user_id == row.user_id, exposure.c.version_id == v.id)
                         .values(revealed_at=e.revealed_at or now))

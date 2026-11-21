@@ -71,7 +71,7 @@
   font-weight: 600;
 }
 
-.practice-field :is(input, select) {
+.practice-field :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -85,8 +85,18 @@
   font-size: 1rem;
 }
 
-.practice-field input[readonly] {
+.practice-field :is(input, textarea)[readonly] {
   background: var(--lesson-panel);
+}
+
+.practice-field textarea {
+  resize: vertical;
+}
+
+.practice-preview {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
 }
 
 .practice-field input[aria-invalid="true"],

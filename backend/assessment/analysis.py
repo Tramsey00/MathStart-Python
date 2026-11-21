@@ -13,6 +13,7 @@ from backend.solution_analyzer.model import AnalysisResult, Answer, SubmittedSol
 from .checker_spec import (
     EQUATION_CHECKERS, CheckerSpecError, EquationAnswerMode, split_equation_spec, template_validation_spec,
 )
+from .package import text_value
 from .templates import TEMPLATES
 
 
@@ -29,6 +30,7 @@ class ExerciseValidation:
     # The caller may provide the original reviewed math state independently of
     # the canonical solution. That solution may start at a transformed state.
     initial_state: str | None = None
+    practice_hint: str | None = None
 
     @classmethod
     def from_storage(
@@ -41,13 +43,19 @@ class ExerciseValidation:
         if (template is None or template.checker != checker_type
                 or type(checker_version) is not int or checker_version not in (1, 2)):
             raise CheckerSpecError("Unsupported stored exercise checker")
+        hint = None
+        if template.practice:
+            if not isinstance(validation_spec, Mapping) or not text_value(validation_spec.get('practice_hint'), 512):
+                raise CheckerSpecError("Invalid prepared practice hint")
+            validation_spec = dict(validation_spec)
+            hint = validation_spec.pop('practice_hint')
         initial = None
         if checker_version == 2:
             validation_spec, initial = split_equation_spec(template, validation_spec)
         elif validation_spec != template_validation_spec(template):
             raise CheckerSpecError("Invalid stored checker v1 shape")
         return cls(version_id, schema_code, checker_type, checker_version, validation_spec,
-                   answer_key, accepted_variants, skill_codes, initial)
+                   answer_key, accepted_variants, skill_codes, initial, hint)
 
 
 _FINAL_FORMS = {
