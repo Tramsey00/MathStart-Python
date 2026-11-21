@@ -50,6 +50,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
 
   const readOnly = sent || Boolean(work.submitting) || busy === 'submit'
     || Boolean(remote && remote.state !== 'STARTED');
+  const isCoordinate = form.mode === 'final-answer' && exercise.code === 'g6_line_01';
   const answer = work.draft.payload.answer;
   const algebra = exercise.parser_profile?.startsWith('algebra_');
   const result = !conflict && remote?.state === 'COMPLETED' ? remote.result : null;
@@ -69,7 +70,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
       ? <><code>2x</code>, <code>2*x</code></>
       : <code>2*3</code>}, <code>3/4</code>.</p>}
     {form.mode === 'final-answer' ? <div className="practice-field">
-      <label htmlFor={id + '-answer'}>Ответ</label>
+      <label htmlFor={id + '-answer'}>{isCoordinate ? 'Координата' : 'Ответ'}</label>
       <input type="text" id={id + '-answer'} name="answer" value={typeof answer === 'string' ? answer : ''}
         autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={maxText} readOnly={readOnly}
         aria-describedby={id + '-input-help ' + id + '-validation'} onChange={event => edit({ payload: { answer: event.target.value }, steps: [] })}/>
@@ -116,7 +117,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
         <Button className="practice-primary" type="submit" disabled={loading}>Повторить отправку</Button>
         <Button onClick={attempt.reload} disabled={loading}>Проверить состояние</Button>
       </> : <>
-        <Button className="practice-primary" type="submit" disabled={Boolean(busy) || loading}>Отправить решение</Button>
+        <Button className="practice-primary" type="submit" disabled={Boolean(busy) || loading}>{isCoordinate ? 'Проверить координату' : 'Отправить решение'}</Button>
         <Button onClick={() => void attempt.run('save')} disabled={Boolean(busy) || loading || !work.dirty}>Сохранить черновик</Button>
       </>}
     </div>}
