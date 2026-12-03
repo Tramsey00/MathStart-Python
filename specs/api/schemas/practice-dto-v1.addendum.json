@@ -1,7 +1,20 @@
 {
   "PublicExerciseDTO": {
+    "pilot_status": {"enum": ["new", "started", "independent", "assisted"]},
     "practice_policy": {
       "const": "two-errors-v1"
+    },
+    "practice_flow": {
+      "const": "answer-first-v2"
+    },
+    "practice_kind": {
+      "enum": [
+        "ANSWER_ONLY",
+        "ANSWER_AND_SOLUTION"
+      ]
+    },
+    "answer_form": {
+      "const": "INTEGER"
     }
   },
   "Attempt": {

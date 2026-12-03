@@ -9,7 +9,7 @@ from backend.knowledge.models import skill
 from backend.models.baseline import metadata, utc_now
 
 from .models import exercise, exercise_skill, validation, version
-from .package import BankError, TOPICS, digest, retirement_targets, validate_rows, validation_data
+from .package import BankError, TOPICS, digest, retirement_targets, validate_practice_slice, validate_rows, validation_data
 from .templates import TEMPLATES
 
 
@@ -144,3 +144,29 @@ def archive(engine, code, number):
             return 0
         return connection.execute(version.update().where(version.c.id == row.id)
                                   .values(status='ARCHIVED')).rowcount
+
+
+def publish_practice_slice(engine, rows, archive_versions):
+    """Import and publish the reviewed slice atomically, keeping the rest of the bank."""
+    validate_practice_slice(rows, archive_versions)
+    targets = retirement_targets(rows, archive_versions)
+    with engine.connect().execution_options(isolation_level='READ COMMITTED') as connection, connection.begin():
+        lock_bank(connection)
+        topics, skills = references(connection, rows)
+        e, v = exercise.c, version.c
+        current = dict(connection.execute(sa.select(e.code, v.version).join(version, v.exercise_id == e.id)
+                      .where(e.code.in_(targets), v.status == 'PUBLISHED')).all())
+        incoming = {row['code']: row['version'] for row in rows}
+        if current == incoming:
+            # Validate the replay against the frozen candidate, not only the version numbers.
+            return sum(store_candidate(connection, row, topics, skills, 'publish') for row in rows)
+        if current != targets:
+            raise BankError('Current published versions do not match the reviewed replacement plan')
+        for row in rows:
+            store_candidate(connection, row, topics, skills, 'import')
+        changed = connection.execute(version.update().where(
+            v.exercise_id.in_(sa.select(e.id).where(e.code.in_(targets))), v.status == 'PUBLISHED'
+        ).values(status='ARCHIVED')).rowcount
+        if changed != len(targets):
+            raise BankError('Reviewed replacement set changed during publication')
+        return sum(store_candidate(connection, row, topics, skills, 'publish') for row in rows)

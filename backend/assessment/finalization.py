@@ -22,8 +22,8 @@ from .attempts import conflict, identifier, ordered_steps, snapshot_digest, time
 from .checker_spec import CheckerSpecError
 from .completion_read import SkillMapping, mapped_skills
 from .models import validation, version
-from .practice import finalize_practice, is_practice
-from .templates import TEMPLATES
+from .practice import finalize_pilot_feedback, finalize_practice, is_practice
+from .templates import PRACTICE_FLOW, TEMPLATES
 
 
 logger = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ def load_input(session, row, v):
         answer_key=private.answer_key, accepted_variants=private.accepted_variants, skill_codes=codes,
     )
     payload = row.draft['payload']
-    if TEMPLATES[v.schema_code].free_solution:
+    if TEMPLATES[v.schema_code].free_solution or (v.version == 4 and v.public_schema.get('practice_flow') == PRACTICE_FLOW):
         payload = {'answer': payload['answer']}
     submission = SubmittedSolution(
         row.id, v.id, MappingProxyType(payload),
@@ -144,6 +144,8 @@ class FinalizationService:
                 sa.exc.OperationalError, sa.exc.InterfaceError) as error:
             # A log entry carries no session, student work or private configuration.
             logger.info('Submitted analysis remains recoverable (%s)', type(error).__name__)
+            return False
+        return True
 
     def finalize(self, identity, attempt_id, operation_id, frozen_digest):
         # One database session owns the operation across the two short transactions.
@@ -197,6 +199,10 @@ class FinalizationService:
             if is_practice(v):
                 result['practice'] = finalize_practice(session, row, e, analysis.verdict,
                                                        work.exercise.practice_hint, completed_at)
+            elif analysis.verdict == Verdict.WRONG:
+                feedback = finalize_pilot_feedback(session, row, v, e, completed_at)
+                if feedback is not None:
+                    result['practice_feedback'] = feedback
             session.execute(analysis_record.insert().values(
                 operation_id=operation_id, attempt_id=row.id, user_id=owner, version_id=v.id,
                 snapshot_digest=frozen_digest, exercise_digest=work.exercise_digest, checker_digest=work.checker_digest,

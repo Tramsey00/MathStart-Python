@@ -63,7 +63,10 @@ def runtime_dto():
         if original["properties"].keys() & fields.keys():
             raise ValueError(f"Practice DTO fields overwrite {name}")
         definitions[name] = {**original, "properties": {**original["properties"], **fields}}
-    return {**base, "$defs": definitions}
+    practice = document("specs/api/schemas/practice-flow-v2.schema.json")["$defs"]
+    if practice.keys() & definitions.keys():
+        raise ValueError("Practice flow schema overrides an existing DTO")
+    return {**base, "$defs": {**definitions, **practice}}
 
 
 @lru_cache(maxsize=None)

@@ -67,6 +67,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
   const practiceState = !conflict ? remote?.practice : undefined;
   const revealed = practiceState?.revealed ?? attempt.revealed;
   const hintText = practiceState?.hint ?? attempt.hint?.text;
+  const hintWithResult = practice && result?.outcome === 'WRONG' && !revealed;
   const hints = exercise.allowed_help_actions.includes('HINT') && exercise.hint_policy?.allowed
     && !remote?.exposure.revealed_at && !attempt.revealed ? exercise.hint_policy.levels : [];
   const canReveal = exercise.allowed_help_actions.includes('REVEAL') && exercise.reveal_policy.allowed && !attempt.revealed;
@@ -76,20 +77,22 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
     UNSUPPORTED: 'Эту запись пока нельзя проверить',
     INDETERMINATE: 'Не удалось сделать вывод о решении',
   }[result.outcome];
-  return <form className="practice-form" onSubmit={submit}>
-    {isEquation ? <p className="practice-help" id={id + '-input-help'}>Запиши левую и правую части со знаком =</p>
+  return <form className="practice-form" onSubmit={submit} data-pilot={practice || undefined}>
+    {!practice && (isEquation ? <p className="practice-help" id={id + '-input-help'}>Запиши левую и правую части со знаком =</p>
       : form.mode !== 'self-check' && <p className="practice-help" id={id + '-input-help'}>Записывайте обычным текстом. Например, {algebra
       ? <><code>2x</code>, <code>2*x</code></>
-      : <code>2*3</code>}, <code>3/4</code>.</p>}
+      : <code>2*3</code>}, <code>3/4</code>.</p>)}
     {form.mode === 'final-answer' ? <>
       {form.solutionLabel && <SolutionEditor id={id + '-solution'} label={form.solutionLabel}
         value={typeof solution === 'string' ? solution : ''} readOnly={readOnly}
         onChange={text => edit({ payload: { ...work.draft.payload, solution: text }, steps: [] })}/>}
-      <div className="practice-field">
+      <div className={isCoordinate ? 'practice-field practice-field-coordinate' : 'practice-field'}>
         <label htmlFor={id + '-answer'}>{isEquation ? 'Получившееся уравнение' : isCoordinate ? 'Координата' : 'Ответ'}</label>
+        {practice && isEquation && <p className="practice-help" id={id + '-input-help'}>Запиши левую и правую части со знаком =</p>}
         <input type="text" id={id + '-answer'} name="answer" value={typeof answer === 'string' ? answer : ''}
           autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={maxText} readOnly={readOnly}
-          aria-invalid={Boolean(validation) || undefined} aria-describedby={id + '-input-help ' + id + '-validation'}
+          aria-invalid={Boolean(validation) || undefined}
+          aria-describedby={(!practice || isEquation ? id + '-input-help ' : '') + id + '-validation'}
           onChange={event => edit({ payload: { ...work.draft.payload, answer: event.target.value }, steps: [] })}/>
       </div>
     </> : form.mode === 'ordered-steps' ? <StepEditor id={id} draft={work.draft} types={form.types} readOnly={readOnly}
@@ -122,12 +125,14 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
       {loading ? 'Загружаем черновик…' : busy === 'save' ? 'Сохраняем черновик…'
         : busy === 'submit' ? 'Подтверждаем отправку…' : message || (work.dirty && !conflict ? 'Черновик ещё не сохранён на сервере.' : '')}
     </p>
-    <div className="practice-result" role="status">
+    <div className="practice-result" role="status" data-outcome={pending ? 'pending' : result?.outcome}>
       {pending && <p>Решение отправлено. Проверяем…</p>}
       {result && <><strong>{resultText}</strong>
         {errorStep !== undefined && <p>Первый отмеченный шаг: {errorStep}.</p>}
-        {result.safe_feedback && <p>{result.safe_feedback}</p>}
-        {result.service_state === 'DEGRADED' && <p>Проверка выполнилась с ограничениями.</p>}</>}
+        {result.safe_feedback && !(practice && result.outcome === 'WRONG' && (hintText || revealed))
+          && <p>{result.safe_feedback}</p>}
+        {result.service_state === 'DEGRADED' && <p>Проверка выполнилась с ограничениями.</p>}
+        {hintWithResult && hintText && <p className="practice-hint"><strong>Подсказка</strong> {hintText}</p>}</>}
     </div>
     {!ready && !loading && <Button onClick={attempt.reload}>Повторить загрузку</Button>}
     {!sent && !conflict && ready && form.mode !== 'self-check' && (!remote || remote.state === 'STARTED') && <div className="practice-actions">
@@ -146,7 +151,8 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
       <Button onClick={attempt.reload} disabled={Boolean(busy) || loading}>Проверить состояние</Button>
       {work.submitting && <Button type="submit" disabled={Boolean(busy) || loading}>Повторить отправку</Button>}
     </div>}
-    {result && (!practice || practiceState?.can_retry) && <Button onClick={() => { setConfirmReveal(false); void attempt.startOver(); }}
+    {result && (!practice || practiceState?.can_retry) && <Button className={practice ? 'practice-primary' : undefined}
+      onClick={() => { setConfirmReveal(false); void attempt.startOver(); }}
       disabled={Boolean(busy) || loading}>{practice ? 'Исправить ответ' : 'Новая попытка'}</Button>}
     {!conflict && ready && <div className="practice-help-block">
       <div className="practice-actions">
@@ -163,7 +169,9 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
         </div>
       </div>}
       {busy === 'help' && <p role="status">Запрашиваем помощь…</p>}
-      {hintText && !revealed && <p role="status" className="practice-raw">{hintText}</p>}
+      {hintText && !revealed && !hintWithResult && <p role="status" className={practice ? 'practice-hint' : 'practice-raw'}>
+        {practice && <><strong>Подсказка</strong>{' '}</>}{hintText}
+      </p>}
       {revealed && <div className="practice-recovery" role="status">
         <strong>Решение</strong>
         <p className="practice-raw">{revealed.answer}</p>
@@ -177,7 +185,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
 }
 
 const solutionSymbols = [
-  ['−', 'Минус'], ['×', 'Умножение'], ['÷', 'Деление'], ['=', 'Равно'],
+  ['+', 'Плюс'], ['−', 'Минус'], ['×', 'Умножение'], ['÷', 'Деление'], ['=', 'Равно'],
   ['(', 'Открывающая скобка'], [')', 'Закрывающая скобка'], ['^', 'Степень'],
 ];
 
@@ -199,13 +207,15 @@ function SolutionEditor({ id, label, value, readOnly, onChange }: {
   }
 
   return <div className="practice-field">
-    <label htmlFor={id}>{label}</label>
-    <textarea id={id} ref={field} value={value} rows={5} maxLength={maxText} readOnly={readOnly}
-      onChange={event => onChange(event.target.value)}/>
-    {!readOnly && <div className="practice-actions" role="group" aria-label="Математические символы">
-      {solutionSymbols.map(([symbol, name]) => <Button key={symbol} aria-label={name}
-        onMouseDown={event => event.preventDefault()} onClick={() => insert(symbol)}>{symbol}</Button>)}
-    </div>}
+    <label htmlFor={id}>{label === 'Решение · необязательно' ? <>Решение <span>необязательно</span></> : label}</label>
+    <div className="practice-solution">
+      <textarea id={id} ref={field} value={value} rows={4} maxLength={maxText} readOnly={readOnly}
+        onChange={event => onChange(event.target.value)}/>
+      {!readOnly && <div className="practice-symbols" role="group" aria-label="Математические символы">
+        {solutionSymbols.map(([symbol, name]) => <Button key={symbol} aria-label={name}
+          onMouseDown={event => event.preventDefault()} onClick={() => insert(symbol)}>{symbol}</Button>)}
+      </div>}
+    </div>
     {value.trim() && <details>
       <summary>Предпросмотр</summary>
       <div className="practice-preview">

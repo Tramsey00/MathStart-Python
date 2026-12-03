@@ -47,6 +47,30 @@
     }
 }
 
+/* Action styles shared by Orbit and the lesson practice. */
+:root {
+    --orbit-action-fill: #c9ddfa;
+    --orbit-action-hover: #bbd3f7;
+    --orbit-action-press: #aac7ef;
+    --orbit-action-ink: #233f70;
+    --orbit-action-edge: color-mix(in srgb, #233f70 24%, #e7f0f8);
+    --orbit-action-ring: #233f70;
+    --orbit-control-height: 48px;
+    --orbit-control-padding: 11px 22px;
+    --orbit-control-radius: 25px;
+    --orbit-control-text-size: 14px;
+    --orbit-control-text-weight: 500;
+}
+
+[data-theme=dark] {
+    --orbit-action-fill: #344c78;
+    --orbit-action-hover: #405b8a;
+    --orbit-action-press: #2b4068;
+    --orbit-action-ink: #edf3ff;
+    --orbit-action-edge: color-mix(in srgb, #c9ddfa 30%, #141a31);
+    --orbit-action-ring: #c9ddfa;
+}
+
 /* Shared header and base */
 
 .orbit-site {
@@ -321,11 +345,11 @@
     font-weight: 550;
     line-height: 1.5;
     transition: none;
-    --cta-fill: #c9ddfa;
-    --cta-hover: #bbd3f7;
-    --cta-press: #aac7ef;
+    --cta-fill: var(--orbit-action-fill);
+    --cta-hover: var(--orbit-action-hover);
+    --cta-press: var(--orbit-action-press);
     --cta-edge: transparent;
-    --cta-ink: #233f70;
+    --cta-ink: var(--orbit-action-ink);
     border-color: var(--cta-edge);
     background: var(--cta-fill);
     color: var(--cta-ink);
@@ -449,11 +473,6 @@
 }
 
 [data-theme=dark] .orbit-home .orbit-materials-action {
-    --cta-fill: #344c78;
-    --cta-hover: #405b8a;
-    --cta-press: #2b4068;
-    --cta-edge: transparent;
-    --cta-ink: #edf3ff;
     border-color: var(--cta-edge);
     color: var(--cta-ink);
     text-shadow: none;
@@ -484,15 +503,15 @@
     --card: color-mix(in srgb, #fff 78%, #e7f0f8);
     --muted: #c9ddfa;
     --muted-foreground: #233f70;
-    --border: color-mix(in srgb, #233f70 24%, #e7f0f8);
+    --border: var(--orbit-action-edge);
     --primary: #233f70;
     --primary-foreground: #fff;
-    --ring: #233f70;
+    --ring: var(--orbit-action-ring);
     --orb-line: color-mix(in srgb, #233f70 55%, transparent);
-    --account-action: #c9ddfa;
-    --account-action-hover: #bbd3f7;
-    --account-action-press: #aac7ef;
-    --account-action-ink: #233f70;
+    --account-action: var(--orbit-action-fill);
+    --account-action-hover: var(--orbit-action-hover);
+    --account-action-press: var(--orbit-action-press);
+    --account-action-ink: var(--orbit-action-ink);
     --account-selected: color-mix(in srgb, #c9ddfa 60%, #e7f0f8);
     --account-selected-ink: #233f70;
     --account-nav-active: color-mix(in srgb, #c9ddfa 55%, #e7f0f8);
@@ -735,11 +754,11 @@
 
 .orbit-account .identity-secondary {
     position: relative;
-    min-height: 48px;
-    border-radius: 25px;
-    padding: 11px 22px;
-    font-size: 14px;
-    font-weight: 500;
+    min-height: var(--orbit-control-height);
+    border-radius: var(--orbit-control-radius);
+    padding: var(--orbit-control-padding);
+    font-size: var(--orbit-control-text-size);
+    font-weight: var(--orbit-control-text-weight);
     text-decoration: none;
     overflow: hidden;
     isolation: isolate;
@@ -752,12 +771,12 @@
 
 .orbit-account .identity-button {
     position: relative;
-    min-height: 48px;
-    border-radius: 25px;
+    min-height: var(--orbit-control-height);
+    border-radius: var(--orbit-control-radius);
     gap: 14px;
-    padding: 11px 22px;
-    font-size: 14px;
-    font-weight: 500;
+    padding: var(--orbit-control-padding);
+    font-size: var(--orbit-control-text-size);
+    font-weight: var(--orbit-control-text-weight);
     text-decoration: none;
     overflow: hidden;
     isolation: isolate;
@@ -813,15 +832,11 @@
     --card: color-mix(in srgb, #344c78 32%, #141a31);
     --muted: #344c78;
     --muted-foreground: #c9ddfa;
-    --border: color-mix(in srgb, #c9ddfa 30%, #141a31);
+    --border: var(--orbit-action-edge);
     --primary: #c9ddfa;
     --primary-foreground: #233f70;
-    --ring: #c9ddfa;
+    --ring: var(--orbit-action-ring);
     --orb-line: color-mix(in srgb, #c9ddfa 65%, transparent);
-    --account-action: #344c78;
-    --account-action-hover: #405b8a;
-    --account-action-press: #2b4068;
-    --account-action-ink: #edf3ff;
     --account-selected: color-mix(in srgb, #344c78 65%, #141a31);
     --account-selected-ink: #edf3ff;
     --account-nav-active: color-mix(in srgb, #344c78 55%, #141a31);

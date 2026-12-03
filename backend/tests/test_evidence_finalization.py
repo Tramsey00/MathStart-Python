@@ -16,6 +16,8 @@ from uuid import UUID, uuid4
 from alembic import command
 from psycopg import sql
 import sqlalchemy as sa
+
+from backend.migrations.schema import HEAD
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from starlette.testclient import TestClient
@@ -645,7 +647,7 @@ _worker.main()
                         self.assert_head(schema, source)
                         self.assertEqual(compose.schema_update(SimpleNamespace(schema_digest=review['digest'])), 0)
                         self.assert_compose_complete(installed, migrations)
-                self.assert_head(schema, 'v01_0009')
+                self.assert_head(schema, HEAD)
                 with runtime.connect() as conn:
                     self.assertEqual(conn.scalar(sa.text('SELECT username FROM auth_user')), 'retained')
                     self.assertIsNone(conn.scalar(sa.select(analysis_record.c.operation_id)))

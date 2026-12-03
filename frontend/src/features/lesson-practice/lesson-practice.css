@@ -39,6 +39,12 @@
   white-space: pre-wrap;
 }
 
+.practice-exercise[data-pilot] > h3 {
+  max-width: 62ch;
+  font-size: clamp(1rem, 1.7vw, 1.125rem);
+  line-height: 1.5;
+}
+
 .practice-form {
   border-top: 1px solid var(--lesson-divider);
   margin-top: 1rem;
@@ -71,6 +77,25 @@
   font-weight: 600;
 }
 
+.practice-form[data-pilot] .practice-field {
+  max-width: 32rem;
+}
+
+.practice-form[data-pilot] .practice-field-coordinate {
+  max-width: 14rem;
+}
+
+.practice-form[data-pilot] :is(.practice-field > p, .practice-result > p) {
+  margin: 0;
+}
+
+.practice-field label span {
+  margin-inline-start: 0.35rem;
+  color: var(--lesson-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .practice-field :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
@@ -93,6 +118,42 @@
   resize: vertical;
 }
 
+.practice-solution {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--lesson-divider);
+  border-radius: var(--radius);
+  background: var(--lesson-plot);
+}
+
+.practice-solution textarea {
+  border: 0;
+  background: transparent;
+}
+
+.practice-solution:focus-within {
+  border-color: var(--lesson-accent-text);
+}
+
+.practice-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  border-top: 1px solid var(--lesson-divider);
+  background: var(--lesson-paper);
+  border-end-start-radius: var(--radius);
+  border-end-end-radius: var(--radius);
+}
+
+.practice-section .practice-symbols .ms-ui-button {
+  inline-size: 2.75rem;
+  padding: 0.25rem;
+  border-color: var(--lesson-divider);
+  background: var(--lesson-plot);
+  font-size: 1.125rem;
+}
+
 .practice-preview {
   max-width: 100%;
   overflow-x: auto;
@@ -111,6 +172,38 @@
 
 .practice-result:not(:empty) {
   border-block: 1px solid var(--lesson-divider);
+}
+
+.practice-form[data-pilot] .practice-result:empty {
+  position: absolute;
+}
+
+.practice-form[data-pilot] .practice-result:not(:empty) {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--lesson-divider);
+  border-radius: var(--radius);
+  background: var(--lesson-paper);
+}
+
+.practice-form[data-pilot] .practice-result[data-outcome="CORRECT"] > strong {
+  color: var(--lesson-accent-text);
+}
+
+.practice-form[data-pilot] .practice-result[data-outcome="WRONG"] {
+  border-color: color-mix(in oklch, var(--lesson-divider) 70%, var(--lesson-accent));
+  background: color-mix(in oklch, var(--lesson-plot) 88%, var(--lesson-accent-soft));
+}
+
+.practice-hint {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.practice-hint strong {
+  display: block;
+  margin-bottom: 0.125rem;
 }
 
 .practice-result p,
@@ -202,7 +295,7 @@
   color: var(--lesson-action-foreground);
 }
 
-.practice-section :is(button, input, select, summary, a):focus-visible {
+.practice-section :is(button, input, select, textarea, summary, a):focus-visible {
   outline: 2px solid var(--lesson-accent-text);
   outline-offset: 3px;
 }
@@ -293,5 +386,22 @@
 @media (max-width: 38rem) {
   .practice-step-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .practice-form[data-pilot] .practice-actions .practice-primary {
+    width: 100%;
+  }
+
+  .practice-exercise {
+    scroll-margin-top: calc(var(--lesson-header-height) + 4rem);
+  }
+
+  .practice-symbols {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .practice-section .practice-symbols .ms-ui-button {
+    inline-size: 100%;
   }
 }

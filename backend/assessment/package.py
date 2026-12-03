@@ -10,7 +10,7 @@ from backend.knowledge.graph import PILOT_CODES_DIGEST
 from .checker_spec import (
     CheckerSpecError, split_equation_spec, template_validation_spec, validate_equation_references,
 )
-from .templates import DIFFICULTY_BANDS, PRACTICE_SCHEMAS, TEMPLATES
+from .templates import DIFFICULTY_BANDS, PRACTICE_SCHEMAS, PRACTICE_V2_SCHEMAS, TEMPLATES
 
 NUMBER_LINE = 'polozhitelnye-i-otriczatelnye-chisla-opredelenie-koordinatnoj-pryamoj'
 ADDITION = 'algebraicheskaya-summa-raczionalnyh-chisel-s-raznymi-znakami'
@@ -98,6 +98,9 @@ def validate_row(row):
     if PRIMARY_TOPICS.get(row['primary']) != row['topic']:
         raise BankError('Primary skill belongs to a different pilot lesson')
     template = TEMPLATES[row['schema']]
+    if template.practice_kind and (PRACTICE_V2_SCHEMAS.get(row['code']) != row['schema']
+                                   or 'checker' in row):
+        raise BankError('Practice v2 requires its assigned integer checker')
     if template.practice:
         if (PRACTICE_SCHEMAS.get(row['code']) != row['schema']
                 or not text_value(row.get('practice_hint'), 512)):
@@ -148,7 +151,7 @@ def summarize(rows):
             'structured_schemas': sorted(structures), 'topics': dict(topics)}
 
 
-def read_package(path):
+def read_package(path, *, include_scope=False):
     max_bytes = 1024 * 1024
     with path.open('rb') as source:
         raw = source.read(max_bytes + 1)
@@ -157,13 +160,27 @@ def read_package(path):
     data = decode_json(raw)
     required = {'bank_version', 'exercises'}
     if (not isinstance(data, dict) or not required <= data.keys() <= required | {'archive'}
-            or data['bank_version'] != 'pilot-v1' or not isinstance(data['exercises'], list)
+            or data['bank_version'] not in {'pilot-v1', 'practice-v2-slice'} or not isinstance(data['exercises'], list)
             or not isinstance(data.get('archive', []), list)):
         raise BankError('Unknown or malformed pilot bank package')
     rows, archive = data['exercises'], data.get('archive', [])
-    coverage = validate_rows(rows)
+    scoped = data['bank_version'] == 'practice-v2-slice'
+    coverage = validate_practice_slice(rows, archive) if scoped else validate_rows(rows)
     retirement_targets(rows, archive)
-    return rows, coverage, sha256(raw).hexdigest(), archive
+    result = (rows, coverage, sha256(raw).hexdigest(), archive)
+    return (*result, scoped) if include_scope else result
+
+
+def validate_practice_slice(rows, archive):
+    for row in rows:
+        validate_row(row)
+    if (len(rows) != len(PRACTICE_V2_SCHEMAS)
+            or {row['code']: row['schema'] for row in rows} != PRACTICE_V2_SCHEMAS):
+        raise BankError('Practice slice must contain exactly its two approved exercise identities')
+    targets = retirement_targets(rows, archive)
+    if targets != {row['code']: row['version'] - 1 for row in rows}:
+        raise BankError('Practice slice must explicitly replace each exact previous version')
+    return summarize(rows)
 
 
 def retirement_targets(rows, archive):

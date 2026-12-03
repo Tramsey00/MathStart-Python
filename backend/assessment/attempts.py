@@ -18,7 +18,7 @@ from .models import exercise, version
 from .practice import inherited_practice, is_practice, revealed_content, stored_practice, successor
 from .package import digest
 from .reads import public_rows, UUID_PATTERN
-from .templates import TEMPLATES, matches_public_contract
+from .templates import PRACTICE_FLOW, TEMPLATES, matches_public_contract
 
 CURSOR_SALT = 'assessment.attempts.http-v1.cursor'
 
@@ -154,7 +154,7 @@ class AttemptService:
         if row.state == 'COMPLETED':
             stored = session.execute(sa.select(analysis_record).where(
                 analysis_record.c.operation_id == row.operation_id)).one()
-            result = {key: value for key, value in stored.result.items() if key != 'practice'}
+            result = {key: value for key, value in stored.result.items() if key not in ('practice', 'practice_feedback')}
             result['positive_credit_awarded'] = stored.positive_credit_awarded
             decision = stored.eligibility
         data = {'id': str(row.id), 'exercise_version': {'id': str(v.id), 'exercise_id': str(v.exercise_id),
@@ -247,6 +247,8 @@ class AttemptService:
                 v = session.execute(sa.select(version).where(version.c.exercise_id == identifier(body['exercise_id']),
                     version.c.version == body['version']).with_for_update(read=True)).first()
                 if v is None or v.status != 'PUBLISHED':
+                    raise conflict('VERSION_CONFLICT')
+                if v.public_schema.get('practice_flow') == PRACTICE_FLOW:
                     raise conflict('VERSION_CONFLICT')
                 if previous and (previous.version_id != v.id or previous.state == 'STARTED'):
                     raise conflict()

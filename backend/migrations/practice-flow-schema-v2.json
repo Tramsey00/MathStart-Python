@@ -1,0 +1,263 @@
+{
+  "tables": [
+    "assessment_practice_work",
+    "assessment_practice_answer",
+    "assessment_practice_solution"
+  ],
+  "columns": [
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "answer_revision",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "solution_revision",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "answer",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "column_name": "solution",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "column_name": "answer_revision",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "column_name": "attempt_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "answer_revision",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "solution_revision",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "document",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "column_name": "result",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "assessment_practice_work",
+      "name": "assessment_practice_work_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, version_id)"
+    },
+    {
+      "table_name": "assessment_practice_work",
+      "name": "practice_work_exposure_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id, version_id) REFERENCES assessment_exposure(user_id, version_id) ON DELETE RESTRICT"
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "name": "assessment_practice_answer_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, version_id, answer_revision)"
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "name": "practice_answer_work_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id, version_id) REFERENCES assessment_practice_work(user_id, version_id) ON DELETE RESTRICT"
+    },
+    {
+      "table_name": "assessment_practice_answer",
+      "name": "practice_answer_attempt_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (attempt_id, user_id, version_id) REFERENCES assessment_attempt(id, user_id, version_id) ON DELETE RESTRICT"
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "name": "assessment_practice_solution_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, version_id, answer_revision, solution_revision)"
+    },
+    {
+      "table_name": "assessment_practice_solution",
+      "name": "practice_solution_answer_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id, version_id, answer_revision) REFERENCES assessment_practice_answer(user_id, version_id, answer_revision) ON DELETE RESTRICT"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "assessment_practice_work",
+      "indexname": "assessment_practice_work_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_practice_work_pkey ON public.assessment_practice_work USING btree (user_id, version_id)"
+    },
+    {
+      "tablename": "assessment_practice_answer",
+      "indexname": "assessment_practice_answer_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_practice_answer_pkey ON public.assessment_practice_answer USING btree (user_id, version_id, answer_revision)"
+    },
+    {
+      "tablename": "assessment_practice_solution",
+      "indexname": "assessment_practice_solution_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_practice_solution_pkey ON public.assessment_practice_solution USING btree (user_id, version_id, answer_revision, solution_revision)"
+    }
+  ],
+  "identity_columns": [],
+  "schema_objects": [
+    {
+      "kind": "trigger",
+      "name": "assessment_practice_work_truncate_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER assessment_practice_work_truncate_guard BEFORE TRUNCATE ON public.assessment_practice_work FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_practice_answer_truncate_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER assessment_practice_answer_truncate_guard BEFORE TRUNCATE ON public.assessment_practice_answer FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_practice_answer_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER assessment_practice_answer_guard BEFORE DELETE OR UPDATE ON public.assessment_practice_answer FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_practice_solution_truncate_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER assessment_practice_solution_truncate_guard BEFORE TRUNCATE ON public.assessment_practice_solution FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_practice_solution_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER assessment_practice_solution_guard BEFORE DELETE OR UPDATE ON public.assessment_practice_solution FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()"
+    }
+  ]
+}

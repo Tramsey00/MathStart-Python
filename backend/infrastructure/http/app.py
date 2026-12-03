@@ -18,6 +18,8 @@ from backend.infrastructure.database import DatabaseUnavailable
 from backend.infrastructure.uow import UnitOfWork
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.http.contracts import validate
+from uuid import UUID
+from backend.assessment.practice_flow import submitted_status
 from backend.assessment.reads import get_exercise, list_exercises
 from backend.content.grades import list_grades
 from backend.content.releases import active_descriptor, active_release, safe_public_path
@@ -150,11 +152,19 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         if not re.fullmatch(r'[-A-Za-z0-9_]{1,255}', slug):
             raise wire.invalid()
         user_id = exercise_user(request)
+        owner = request.headers.get('X-Practice-Owner')
+        if owner is not None and (user_id is None or owner != str(user_id)):
+            raise wire.authentication_required()
         with operation() as uow:
             page = active_release(uow, release_store, namespace).page(slug)
             if page['page_type'] != 'topic':
                 raise wire.missing()
             data, pagination = list_exercises(uow.session, page, request.query_params, signer, user_id)
+            if owner is not None:
+                for item in data:
+                    if (item['version'] == 4 and item.get('practice_flow') == 'answer-first-v2'
+                            and item['code'] in ('g6_line_01', 'g6_linear_paren_01')):
+                        item['pilot_status'] = submitted_status(uow.session, user_id, UUID(item['exercise_version']['id']))
         return wire.success(request, data, pagination=pagination, schema='PublicExerciseDTOListResponse')
 
     def exercise_detail(request: Request):
