@@ -6,7 +6,7 @@ Actual HTTP/auth/proxy checks and cleanup determine the scoped result.
 """
 import ssl
 from http.cookies import SimpleCookie
-import argparse,importlib.util,json,os,secrets,shutil,socket,subprocess,sys,time,uuid,ipaddress
+import argparse,importlib.util,json,secrets,shutil,socket,subprocess,sys,time,uuid,ipaddress
 from pathlib import Path
 from hashlib import sha256
 from datetime import datetime,timezone

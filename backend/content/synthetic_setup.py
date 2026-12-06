@@ -1,6 +1,6 @@
 """Guarded initial I02/I03 synthetic setup; not a general publication writer."""
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from hashlib import sha256
 import json
 import os
@@ -18,7 +18,6 @@ from backend.content.sources import read_json
 from backend.content.public_runtime import session_digest, user_auth_hash
 from backend.infrastructure.database import DatabaseConfig, create_engine
 from backend.infrastructure.uow import UnitOfWork
-from backend.infrastructure.http.signing import Signer
 from backend.infrastructure.http.transport import timestamp
 from backend.models.baseline import User, Group, MediaAsset, ContentPage, metadata
 from backend.models.protocol import TargetSession, journal, gate, active

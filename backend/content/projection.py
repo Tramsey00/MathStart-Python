@@ -8,7 +8,7 @@ from hashlib import sha256
 
 import sqlalchemy as sa
 
-from backend.models.baseline import ContentPage, Grade, Subject, Section, metadata
+from backend.models.baseline import ContentPage, metadata
 from backend.infrastructure.http.contracts import validate
 from backend.infrastructure.http.transport import missing
 from backend.infrastructure.http.transport import timestamp as stamp

@@ -10,19 +10,18 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from starlette.routing import Match
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
-from backend.infrastructure.database import DatabaseUnavailable
 from backend.infrastructure.uow import UnitOfWork
 from backend.infrastructure.http import transport as wire
-from backend.infrastructure.http.contracts import validate
 from uuid import UUID
 from backend.assessment.practice_flow import submitted_status
+from backend.assessment.package import PRACTICE_TOPICS
+from backend.assessment.templates import retry_practice
 from backend.assessment.reads import get_exercise, list_exercises
 from backend.content.grades import list_grades
-from backend.content.releases import active_descriptor, active_release, safe_public_path
+from backend.content.releases import active_descriptor, active_page, active_release, safe_public_path
 from backend.content.releases import Descriptor
 from backend.models.protocol import PublicationJournal
 from backend.staff.authorization import authorize
@@ -76,7 +75,8 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         from backend.staff.http_writes import install_special
         install_special(app, identity_service, signer)
         from backend.assessment.http import install as install_attempts
-        install_attempts(app, identity_service, signer, lambda uow: active_release(uow, release_store, namespace))
+        install_attempts(app, identity_service, signer, lambda uow: active_release(uow, release_store, namespace),
+                         public_page=lambda uow, slug: active_page(uow, release_store, namespace, slug))
         from backend.progress.http import install as install_progress
         install_progress(app, identity_service, signer, lambda uow: active_release(uow, release_store, namespace))
 
@@ -137,7 +137,7 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
             raise wire.invalid()
         wire.singleton_query(request.query_params, set())
         with operation() as uow:
-            data = active_release(uow, release_store, namespace).page(slug)
+            data = active_page(uow, release_store, namespace, slug)
         return wire.success(request, data, delivery=True, schema='ContentDeliveryResponse')
 
     register('/api/v1/content/pages/{slug}/', delivery, 'get_content_page')
@@ -156,14 +156,13 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         if owner is not None and (user_id is None or owner != str(user_id)):
             raise wire.authentication_required()
         with operation() as uow:
-            page = active_release(uow, release_store, namespace).page(slug)
+            page = active_page(uow, release_store, namespace, slug)
             if page['page_type'] != 'topic':
                 raise wire.missing()
             data, pagination = list_exercises(uow.session, page, request.query_params, signer, user_id)
-            if owner is not None:
+            if owner is not None and slug in PRACTICE_TOPICS:
                 for item in data:
-                    if (item['version'] == 4 and item.get('practice_flow') == 'answer-first-v2'
-                            and item['code'] in ('g6_line_01', 'g6_linear_paren_01')):
+                    if retry_practice(item, item['version']):
                         item['pilot_status'] = submitted_status(uow.session, user_id, UUID(item['exercise_version']['id']))
         return wire.success(request, data, pagination=pagination, schema='PublicExerciseDTOListResponse')
 

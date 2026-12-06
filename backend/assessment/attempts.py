@@ -14,11 +14,11 @@ from backend.models.baseline import User
 from backend.users.service import receipt_digest, receipt_key, validate_current
 from backend.users.rate_limits import admit_assessment_action
 from .attempt_models import action, analysis_record, attempt, event, exposure, hint, step
-from .models import exercise, version
+from .models import version
 from .practice import inherited_practice, is_practice, revealed_content, stored_practice, successor
 from .package import digest
 from .reads import public_rows, UUID_PATTERN
-from .templates import PRACTICE_FLOW, TEMPLATES, matches_public_contract
+from .templates import PRACTICE_FLOWS, TEMPLATES, matches_public_contract
 
 CURSOR_SALT = 'assessment.attempts.http-v1.cursor'
 
@@ -117,11 +117,12 @@ def validate_draft(draft, v, *, complete=False):
 
 
 class AttemptService:
-    def __init__(self, identity_service, signer, *, public_release=None):
+    def __init__(self, identity_service, signer, *, public_release=None, public_page=None):
         self.identity = identity_service
         self.engine = identity_service.engine
         self.signer = signer
         self.public_release = public_release
+        self.public_page = public_page or (lambda uow, slug: self.public_release(uow).page(slug))
 
     def current(self, session, identity):
         user = session.get(User, identity.user_id)
@@ -248,7 +249,7 @@ class AttemptService:
                     version.c.version == body['version']).with_for_update(read=True)).first()
                 if v is None or v.status != 'PUBLISHED':
                     raise conflict('VERSION_CONFLICT')
-                if v.public_schema.get('practice_flow') == PRACTICE_FLOW:
+                if v.public_schema.get('practice_flow') in PRACTICE_FLOWS:
                     raise conflict('VERSION_CONFLICT')
                 if previous and (previous.version_id != v.id or previous.state == 'STARTED'):
                     raise conflict()
@@ -257,7 +258,7 @@ class AttemptService:
                     raise wire.missing()
                 if self.public_release is None:
                     raise wire.unavailable()
-                page = self.public_release(uow).page(published.slug)
+                page = self.public_page(uow, published.slug)
                 if page['id'] != published.topic_id or page['page_type'] != 'topic':
                     raise wire.unavailable()
                 session.execute(insert(exposure).values(user_id=owner, version_id=v.id,

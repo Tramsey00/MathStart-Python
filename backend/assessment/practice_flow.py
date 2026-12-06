@@ -18,7 +18,8 @@ from .practice_flow_models import answer_check, solution_check, work
 from .practice_review import (ReviewInput, diagnose_solution, evaluate_retry_review,
                               has_solution, simulate_review, substantive_document)
 from .reads import public_rows
-from .templates import PRACTICE_FLOW
+from .package import PRACTICE_TOPICS
+from .templates import PRACTICE_FLOW, PRACTICE_FLOWS, retry_practice
 
 
 def scope(table, owner, version_id):
@@ -56,14 +57,15 @@ class PracticeFlow:
         if lock:
             query = query.with_for_update(read=True)
         v = session.execute(query).one_or_none()
-        if v is None or v.public_schema.get('practice_flow') != PRACTICE_FLOW:
+        if v is None or v.public_schema.get('practice_flow') not in PRACTICE_FLOWS:
             raise wire.missing()
         published = session.execute(public_rows().where(version.c.id == version_id)).first()
         if published is None:
             raise conflict('VERSION_CONFLICT')
-        if submitted and (v.version not in (3, 4) or published.code not in ('g6_line_01', 'g6_linear_paren_01')):
+        if submitted and (published.slug not in PRACTICE_TOPICS
+                          or (v.public_schema['practice_flow'] == PRACTICE_FLOW and v.version < 3)):
             raise wire.missing()
-        page = self.attempts.public_release(uow).page(published.slug)
+        page = self.attempts.public_page(uow, published.slug)
         if page['id'] != published.topic_id or page['page_type'] != 'topic':
             raise wire.unavailable()
         return v
@@ -114,15 +116,16 @@ class PracticeFlow:
             snapshot = exact.draft['payload'] if exact else {}
             document = matched.document if matched else snapshot.get('solution')
             review = matched.result if matched else diagnostic.get('review')
+            attached = sa.select(answer_check.c.attempt_id).where(*scope(answer_check, owner, version_id))
             without_work = revealed and session.scalar(sa.select(sa.exists().where(
-                *scope(analysis_record, owner, version_id),
+                analysis_record.c.attempt_id.in_(attached),
                 analysis_record.c.result['practice_feedback']['revealed_without_work'].as_boolean().is_(True),
             )))
             if revealed and not without_work and review is None:
                 saved_review = analysis_record.c.result['practice_feedback']['review']
                 review = solution.result if solution else session.scalar(sa.select(saved_review)
                     .join(attempt, attempt.c.id == analysis_record.c.attempt_id)
-                    .where(*scope(analysis_record, owner, version_id), saved_review.as_string().is_not(None))
+                    .where(analysis_record.c.attempt_id.in_(attached), saved_review.as_string().is_not(None))
                     .order_by(attempt.c.completed_at.desc()).limit(1))
             help_content = {'revealed': material} if material is not None else {}
             if not help_content and diagnostic.get('hint'):
@@ -161,12 +164,12 @@ class PracticeFlow:
             owner = self.attempts.current(session, identity)
             v = self.version(uow, version_id, submitted=submitted or completion)
             if completion:
-                if v.version != 4:
+                if not retry_practice(v.public_schema, v.version):
                     raise wire.missing()
                 status = submitted_status(session, owner, version_id)
                 return {'completed': status in ('independent', 'assisted'), 'completed_after_reveal': status == 'assisted',
                         'started': status == 'started'}
-            state = (self.submitted_state(session, owner, version_id, staged=v.version == 4)
+            state = (self.submitted_state(session, owner, version_id, staged=retry_practice(v.public_schema, v.version))
                      if submitted else self.state(session, owner, version_id))
             if checked is not None:
                 operation, body = checked
@@ -201,7 +204,7 @@ class PracticeFlow:
             session = uow.session
             owner = self.attempts.current(session, identity)
             v = self.version(uow, version_id, lock=True, submitted=submitted)
-            staged = v.version == 4
+            staged = retry_practice(v.public_schema, v.version)
             if staged and (not submitted or operation not in ('assess', 'diagnose')):
                 raise wire.missing()
             document = body.get('solution') if operation == 'assess' else None
@@ -308,7 +311,7 @@ class PracticeFlow:
         # Finalization binds its result to the operation of the frozen snapshot.
         operation = 'practice_answer'
         if pilot:
-            operation = PILOT_RETRY_EXACT_OPERATION if version.version == 4 else PILOT_EXACT_OPERATION
+            operation = PILOT_RETRY_EXACT_OPERATION if retry_practice(version.public_schema, version.version) else PILOT_EXACT_OPERATION
         suffix = 'submitted/assess/' if pilot else 'answer/'
         route = f'/api/v1/practice/{row.version_id}/{suffix}'
         response = {'data': self.attempts.dto(session, row, version),
@@ -342,7 +345,7 @@ class PracticeFlow:
             if previous != document:
                 raise conflict()
             return
-        staged = v.version == 4
+        staged = retry_practice(v.public_schema, v.version)
         state = self.submitted_state(session, owner, v.id, staged=staged)
         if revision != current_revision + 1 or state['answer_revision'] != answer_revision:
             raise conflict()

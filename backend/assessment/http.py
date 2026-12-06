@@ -10,8 +10,8 @@ from .finalization import FinalizationService
 from .practice_flow import PracticeFlow
 
 
-def install(app, identity_service, signer, public_release):
-    service = AttemptService(identity_service, signer, public_release=public_release)
+def install(app, identity_service, signer, public_release, *, public_page=None):
+    service = AttemptService(identity_service, signer, public_release=public_release, public_page=public_page)
     finalization = FinalizationService(service)
     install_practice_flow(app, identity_service, PracticeFlow(service, finalization))
     operations = [row for row in document('specs/api/http-policy-v1.json')['operations']

@@ -1,10 +1,11 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createApiClient } from '../../shared/api/client';
-import type { PublicExercise } from '../../shared/exercise/dispatcher';
+import { isRetryPractice, type PublicExercise } from '../../shared/exercise/dispatcher';
 import { LessonSource } from '../../shared/lesson/source-renderer';
-import { mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
+import { fractionNode, mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
 import { Button } from '../../shared/ui/components';
 import type { SolutionDocument, SolutionEditorHandle } from './solution-editor';
+import './practice-flow.css';
 
 const SolutionEditor = lazy(() => import('./solution-editor').then(module => ({default: module.SolutionEditor})));
 
@@ -89,18 +90,47 @@ function authorMath(expression: string) {
 }
 
 // Match only the notation used by the two pilots, leaving prose and punctuation intact.
-const practiceMathRun = /((?<![\p{L}\p{N}])(?:[+\-−][ \t]*)?(?:[\dxх]|\((?=[ \t]*[+\-−\dxх(]))(?:[\dxх()+\-−=×·*\/ \t.,]*[\dxх)])?)(?![\p{L}\p{N}])/u;
+const fractionSource = /\\frac\{[+\-−\dxх() \t.,]+\}\{[+\-−\dxх() \t.,]+\}/u.source;
+const practiceMathRun = new RegExp(
+  String.raw`((?<![\p{L}\p{N}])(?:[+\-−][ \t]*)?(?:${fractionSource}|[\dxхAB]|\((?=[ \t]*[+\-−\dxхAB(]))`
+  + String.raw`(?:(?:${fractionSource}|[\dxхAB()+\-−=×·*/ \t.,])*(?:${fractionSource}|[\dxхAB)]))?)(?![\p{L}\p{N}])`,
+  'u',
+);
+const formulaToken = new RegExp(
+  fractionSource + String.raw`|\d+(?:[.,]\d+)?|[xхAB+\-−=×·*()/.,]`,
+  'gu',
+);
 
-export function renderPracticeMath(text: string) {
-  return text.split(practiceMathRun).map((part, index) => {
-    if (index % 2 === 0) return part;
-    const tokens = part.match(/\d+(?:[.,]\d+)?|[xх+\-−=×·*()/]|[.,]/gu);
-    if (!tokens) return part;
-    return <LessonSource key={index} nodes={[mathExpression(tokens.map(token => {
-      if (/^\d/u.test(token)) return mathToken('mn', token);
-      if (token === 'x' || token === 'х') return mathToken('mi', 'x');
-      return mathToken('mo', token === '-' ? '−' : token);
-    }))]}/>;
+function practiceMathNodes(expression: string): ReturnType<typeof mathToken>[] {
+  return (expression.match(formulaToken) ?? []).map(token => {
+    const fraction = /^\\frac\{([^{}]+)\}\{([^{}]+)\}$/u.exec(token);
+    if (fraction) return fractionNode(practiceMathNodes(fraction[1]!), practiceMathNodes(fraction[2]!));
+    if (/^\d/u.test(token)) return mathToken('mn', token);
+    if (/^[xхAB]$/u.test(token)) return mathToken('mi', token === 'х' ? 'x' : token);
+    return mathToken('mo', token === '-' ? '−' : token);
+  });
+}
+
+export function splitPracticeEquation(text: string) {
+  const parts = text.split(practiceMathRun);
+  const index = parts.findIndex((part, position) => position % 2 === 1 && part.includes('='));
+  const expression = parts[index];
+  if (!expression) return null;
+  const before = parts.slice(0, index).join('').trimEnd();
+  const remaining = parts.slice(index + 1).join('');
+  const punctuation = remaining.match(/^[.,;:!?]/u)?.[0] ?? '';
+  return { before, expression, punctuation, after: remaining.slice(punctuation.length).trimStart() };
+}
+
+export function renderPracticeMath(text: string, keepEndPunctuation = false) {
+  const parts = text.split(practiceMathRun);
+  return parts.map((part, index) => {
+    if (index % 2 === 0) return keepEndPunctuation && index > 0 ? part.replace(/^[.,;:!?]/u, '') : part;
+    const nodes = practiceMathNodes(part);
+    if (!nodes.length) return part;
+    const math = <LessonSource key={index} nodes={[mathExpression(nodes)]}/>;
+    const punctuation = keepEndPunctuation ? parts[index + 1]?.match(/^[.,;:!?]/u)?.[0] : undefined;
+    return punctuation ? <span key={index}>{math}{punctuation}</span> : math;
   });
 }
 
@@ -129,14 +159,16 @@ export function PracticeCheckmark() {
     strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8 3 3 6-6"/></svg>;
 }
 
-export function PracticeFlowEditor({exercise, owner, open, onCompletion, onSessionChange}: {
-  exercise: PublicExercise; owner: string; open: boolean;
+export function PracticeFlowEditor({
+  exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
+}: {
+  exercise: PublicExercise; owner: string; open: boolean; emptyAnswerMessage?: string; trailingResultCheckmark?: boolean;
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
   const path = '/api/v1/practice/' + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
   const withSolution = exercise.practice_kind === 'ANSWER_AND_SOLUTION';
-  const staged = exercise.version === 4;
+  const staged = isRetryPractice(exercise);
   const [submitted, setSubmitted] = useState<SubmittedWork | null>(null);
   const [answer, setAnswer] = useState('');
   const [solution, setSolution] = useState(blankSolution);
@@ -349,7 +381,7 @@ export function PracticeFlowEditor({exercise, owner, open, onCompletion, onSessi
     }
     const value = input.current?.value;
     if (!value?.trim()) {
-      setProblem({kind: 'assess', text: 'Введи ответ.'});
+      setProblem({kind: 'assess', text: emptyAnswerMessage});
       input.current?.focus();
       return;
     }
@@ -387,7 +419,8 @@ export function PracticeFlowEditor({exercise, owner, open, onCompletion, onSessi
 
   const answerFeedbackId = id + '-answer-status';
   const solutionHintId = id + '-solution-hint';
-  const formatHint = withSolution ? 'Запиши ответ целым числом.' : 'Запиши координату целым числом.';
+  const formatHint = exercise.practice_flow === 'answer-first-v2' && !withSolution
+    ? 'Запиши координату целым числом.' : 'Запиши ответ целым числом.';
   const feedback = { WRONG: 'Пока не сходится', UNSUPPORTED: formatHint,
     INDETERMINATE: 'Не удалось однозначно проверить запись. ' + formatHint,
     PENDING: 'Ответ ещё проверяется. Можно повторить запрос.', CORRECT: 'Ответ верный' } as const;
@@ -399,7 +432,7 @@ export function PracticeFlowEditor({exercise, owner, open, onCompletion, onSessi
     : 'Попробуй ещё раз.';
   const diagnosisMessage = canDiagnose && (checking === 'diagnose' ? 'Разбираем ход решения…'
     : problem?.kind === 'diagnose' ? problem.text : staged
-      ? (!hasSolution(solution) ? 'Запиши, как ты решал уравнение.' : null)
+      ? (!hasSolution(solution) ? 'Запиши, как ты получил ответ.' : null)
       : review?.message || (hasSolution(solution)
         ? 'Можно отправить ход решения на разбор.' : null));
   const invalid = verdict === 'WRONG' || verdict === 'UNSUPPORTED'
@@ -410,9 +443,11 @@ export function PracticeFlowEditor({exercise, owner, open, onCompletion, onSessi
   </div>;
 
   const assisted = completion?.completed_after_reveal === true;
+  const checkmarkAfterText = trailingResultCheckmark && Boolean(completion);
   const success = <span className="practice-flow-success" data-assisted={assisted ? '' : undefined}>
-    <PracticeCheckmark/>
-    {assisted ? 'Верно с подсказкой' : feedback.CORRECT}
+    {!checkmarkAfterText && <PracticeCheckmark/>}
+    {assisted ? 'Верно с подсказкой' : checkmarkAfterText ? 'Верно' : feedback.CORRECT}
+    {checkmarkAfterText && <PracticeCheckmark/>}
     {open && celebration && celebration === state?.confirmation_id && <span className="practice-success-burst"
       aria-hidden="true" onAnimationEnd={() => setCelebration(null)}>
       <i/><i/><i/><i/><i/><i/>

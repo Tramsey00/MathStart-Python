@@ -3,6 +3,13 @@ from dataclasses import dataclass
 
 PRACTICE_POLICY = "two-errors-v1"
 PRACTICE_FLOW = "answer-first-v2"
+RETRY_PRACTICE_FLOW = "answer-first-retry-v1"
+PRACTICE_FLOWS = (PRACTICE_FLOW, RETRY_PRACTICE_FLOW)
+
+
+def retry_practice(public, number):
+    flow = public.get('practice_flow')
+    return flow == RETRY_PRACTICE_FLOW or (flow == PRACTICE_FLOW and number >= 4)
 
 
 def matches_public_contract(template, public):
@@ -36,6 +43,7 @@ class Template:
     practice: bool = False
     free_solution: bool = False
     practice_kind: str | None = None
+    retry_flow: bool = False
 
     def public_contract(self):
         input_schema, step_schema = self.schemas()
@@ -47,7 +55,8 @@ class Template:
                             reveal_policy={'allowed': True, 'confirmation_required': False},
                             allowed_help_actions=[])
         if self.practice_kind:
-            contract.update(practice_flow=PRACTICE_FLOW, practice_kind=self.practice_kind, answer_form='INTEGER',
+            flow = RETRY_PRACTICE_FLOW if self.retry_flow else PRACTICE_FLOW
+            contract.update(practice_flow=flow, practice_kind=self.practice_kind, answer_form='INTEGER',
                             reveal_policy={'allowed': False, 'confirmation_required': True}, allowed_help_actions=[])
         return contract
 
@@ -117,5 +126,14 @@ TEMPLATES.update({
         'FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER, practice_kind='ANSWER_ONLY'),
     PRACTICE_V2_SCHEMAS['g6_linear_paren_01']: Template(
         'FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER, practice_kind='ANSWER_AND_SOLUTION'),
+})
+RETRY_PRACTICE_SCHEMAS = {
+    'practice-retry-answer-v1': 'ANSWER_ONLY',
+    'practice-retry-solution-v1': 'ANSWER_AND_SOLUTION',
+}
+TEMPLATES.update({
+    name: Template('FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER,
+                   practice_kind=kind, retry_flow=True)
+    for name, kind in RETRY_PRACTICE_SCHEMAS.items()
 })
 DIFFICULTY_BANDS = {1: 'easy', 2: 'easy', 3: 'medium', 4: 'hard'}

@@ -7,7 +7,6 @@ legacy script/listener/timer/RAF, stylesheet and observer lifecycle.
 from html import escape
 from itertools import groupby
 from pathlib import Path
-from urllib.parse import urlsplit
 
 
 def esc(value):

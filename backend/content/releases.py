@@ -78,6 +78,9 @@ class ReleaseStore:
     def __init__(self, root):
         self.root = Path(root).resolve()
 
+    def read_page(self, descriptor, slug):
+        return self.load(descriptor).page(slug)
+
     def page_bytes(self, descriptor, page_id):
         if type(page_id) is not int or not 0 < page_id < 2**63:
             raise unavailable()
@@ -290,6 +293,12 @@ def active_release(uow, store, namespace):
     if store is None:
         raise unavailable()
     return store.load(active_descriptor(uow, namespace))
+
+
+def active_page(uow, store, namespace, slug):
+    if store is None:
+        raise unavailable()
+    return store.read_page(active_descriptor(uow, namespace), slug)
 
 
 def active_descriptor(uow, namespace):

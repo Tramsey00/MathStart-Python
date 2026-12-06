@@ -5,7 +5,7 @@ from starlette.responses import Response
 from starlette.concurrency import run_in_threadpool
 from fastapi import Request
 from backend.infrastructure.http import transport as wire
-from backend.infrastructure.http.contracts import validate, validator
+from backend.infrastructure.http.contracts import validate
 from backend.infrastructure.uow import UnitOfWork
 from backend.models.baseline import User
 from backend.users.service import validate_current, receipt_digest, receipt_key

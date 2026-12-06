@@ -34,6 +34,12 @@ class VerifiedReleaseStore(ReleaseStore):
         return {path: (len(raw), sha256(raw).digest()) for path, raw in files.items()}
 
     def load(self, descriptor):
+        return deepcopy(self._verified_release(descriptor))
+
+    def read_page(self, descriptor, slug):
+        return deepcopy(self._verified_release(descriptor).page(slug))
+
+    def _verified_release(self, descriptor):
         if (not isinstance(descriptor.release_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', descriptor.release_id)
                 or not isinstance(descriptor.manifest_digest, str)
                 or not re.fullmatch(r'[a-f0-9]{64}', descriptor.manifest_digest)
@@ -58,4 +64,4 @@ class VerifiedReleaseStore(ReleaseStore):
                 except OSError:
                     raise unavailable() from None
                 self._editions.move_to_end(key)
-            return deepcopy(cached[0])
+            return cached[0]

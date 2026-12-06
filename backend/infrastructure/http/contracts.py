@@ -1,5 +1,6 @@
 """Validate against immutable contracts, without coercion or network resolution."""
 import json
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,6 +25,28 @@ def lesson_node_discriminator():
     return branches, by_kind
 
 
+@lru_cache(maxsize=1)
+def lesson_node_schemas():
+    definitions = document(DELIVERY_SCHEMA)["$defs"]
+    node = definitions["LessonNode"]
+
+    def has_scope(value):
+        if isinstance(value, dict):
+            return bool(value.keys() & {"$id", "$schema", "$dynamicRef", "$dynamicAnchor", "$anchor"}) or any(
+                has_scope(child) for child in value.values())
+        return isinstance(value, list) and any(has_scope(child) for child in value)
+
+    # These are pointers in the already-loaded, scope-free frozen bundle.
+    # Fall back to the resolver if a future schema introduces its own resource scope.
+    if has_scope(definitions):
+        return None
+    branches = node["oneOf"]
+    if any(set(branch) != {"$ref"} or not branch["$ref"].startswith("#/$defs/")
+           or branch["$ref"][8:] not in definitions for branch in branches):
+        return None
+    return node, tuple(definitions[branch["$ref"][8:]] for branch in branches)
+
+
 def one_of_for_delivery(validator, branches, instance, schema):
     """Check exclusive membership without expanding every rejected subtree."""
     lesson_branches, by_kind = lesson_node_discriminator()
@@ -33,7 +56,8 @@ def one_of_for_delivery(validator, branches, instance, schema):
         if index is None:
             yield ValidationError("Unknown lesson node kind")
         else:
-            yield from validator.descend(instance, branches[index], schema_path=index)
+            local = lesson_node_schemas() if _verified_lesson_documents.get() is not None else None
+            yield from validator.descend(instance, local[1][index] if local else branches[index], schema_path=index)
         return
     matches = 0
     for branch in branches:
@@ -45,7 +69,34 @@ def one_of_for_delivery(validator, branches, instance, schema):
         yield ValidationError("Exactly one delivery schema branch must match")
 
 
-DeliveryValidator = validators.extend(Draft202012Validator, {"oneOf": one_of_for_delivery})
+_verified_lesson_documents = ContextVar("verified_lesson_documents", default=None)
+_validate_reference = Draft202012Validator.VALIDATORS["$ref"]
+
+
+def delivery_reference(validator, reference, instance, schema):
+    memo = _verified_lesson_documents.get()
+    if memo is not None and reference == "#/$defs/LessonNode":
+        local = lesson_node_schemas()
+        if local is not None:
+            yield from validator.descend(instance, local[0])
+            return
+    if memo is None or reference != "#/$defs/LessonDocument" or not isinstance(instance, dict):
+        yield from _validate_reference(validator, reference, instance, schema)
+        return
+    key = id(instance)
+    if memo.get(key) is instance:
+        return
+    for error in _validate_reference(validator, reference, instance, schema):
+        yield error
+        return
+    # The frozen delivery schema refers to the same document from properties and both
+    # renderer conditions. Reuse success only within this single validation of the object.
+    memo[key] = instance
+
+
+DeliveryValidator = validators.extend(Draft202012Validator, {
+    "oneOf": one_of_for_delivery, "$ref": delivery_reference,
+})
 
 
 @lru_cache(maxsize=None)
@@ -77,7 +128,16 @@ def validator(name, delivery=False):
 
 
 def validate(value, name, delivery=False):
-    if not validator(name, delivery).is_valid(value):
+    schema = validator(name, delivery)
+    if delivery:
+        scope = _verified_lesson_documents.set({})
+        try:
+            valid = schema.is_valid(value)
+        finally:
+            _verified_lesson_documents.reset(scope)
+    else:
+        valid = schema.is_valid(value)
+    if not valid:
         from .transport import unavailable
         raise unavailable()
     return value

@@ -23,7 +23,7 @@ from .checker_spec import CheckerSpecError
 from .completion_read import SkillMapping, mapped_skills
 from .models import validation, version
 from .practice import finalize_pilot_feedback, finalize_practice, is_practice
-from .templates import PRACTICE_FLOW, TEMPLATES
+from .templates import TEMPLATES, retry_practice
 
 
 logger = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ def load_input(session, row, v):
         answer_key=private.answer_key, accepted_variants=private.accepted_variants, skill_codes=codes,
     )
     payload = row.draft['payload']
-    if TEMPLATES[v.schema_code].free_solution or (v.version == 4 and v.public_schema.get('practice_flow') == PRACTICE_FLOW):
+    if TEMPLATES[v.schema_code].free_solution or retry_practice(v.public_schema, v.version):
         payload = {'answer': payload['answer']}
     submission = SubmittedSolution(
         row.id, v.id, MappingProxyType(payload),

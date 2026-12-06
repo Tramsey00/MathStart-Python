@@ -6,7 +6,6 @@ captured edition and installed only by the fenced participant's SQL commit.
 Preparation and dry-run never consume sequences or register rows.
 """
 from collections import defaultdict
-from copy import deepcopy
 from dataclasses import dataclass, replace
 from hashlib import sha256
 import json

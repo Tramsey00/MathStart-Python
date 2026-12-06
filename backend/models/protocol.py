@@ -5,7 +5,7 @@ No ORM callbacks pretend to enforce a distributed protocol.
 """
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
-from .baseline import metadata, mapper_registry, utc_now
+from .baseline import metadata, mapper_registry
 
 
 def uuid_column(name, nullable=False):

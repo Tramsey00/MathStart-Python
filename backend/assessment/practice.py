@@ -9,7 +9,7 @@ from .models import validation
 from .package import digest, text_value
 from .practice_flow_models import answer_check
 from .practice_review import ReviewInput, evaluate_retry_review, substantive_document
-from .templates import PRACTICE_FLOW, PRACTICE_POLICY, PRACTICE_V2_SCHEMAS
+from .templates import PRACTICE_FLOW, PRACTICE_POLICY, retry_practice
 
 
 PILOT_EXACT_OPERATION = 'practice_answer_v3'
@@ -111,11 +111,11 @@ def finish_retry_wrong(session, row, v, current_exposure, completed_at):
 
 
 def finalize_pilot_feedback(session, row, v, current_exposure, completed_at):
-    if (v.version not in (3, 4) or v.schema_code not in PRACTICE_V2_SCHEMAS.values()
-            or v.public_schema.get('practice_flow') != PRACTICE_FLOW):
+    retry = retry_practice(v.public_schema, v.version)
+    if not retry and (v.version != 3 or v.public_schema.get('practice_flow') != PRACTICE_FLOW):
         return None
     operation = session.scalar(sa.select(action.c.operation).where(action.c.id == row.operation_id))
-    expected_operation = PILOT_RETRY_EXACT_OPERATION if v.version == 4 else PILOT_EXACT_OPERATION
+    expected_operation = PILOT_RETRY_EXACT_OPERATION if retry else PILOT_EXACT_OPERATION
     if operation != expected_operation:
         return None
     latest = session.scalar(sa.select(answer_check.c.attempt_id).where(
@@ -124,7 +124,7 @@ def finalize_pilot_feedback(session, row, v, current_exposure, completed_at):
     if latest != row.id:
         return None
 
-    if v.version == 4:
+    if retry:
         return finish_retry_wrong(session, row, v, current_exposure, completed_at)
     material = pilot_author_solution(session, v.id)
     if material is None:
