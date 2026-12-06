@@ -7,6 +7,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import standaloneCode from "ajv/dist/standalone/index.js";
 import {preservedContract} from "./preserved-contracts.mjs";
+import {runtimeDto} from "./runtime-dto.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = p => JSON.parse(readFileSync(resolve(root, p), "utf8"));
 const hash = b => createHash("sha256").update(b).digest("hex");
@@ -21,7 +22,7 @@ for (const [manifest, field] of [
   }
 }
 const oas = read("specs/api/openapi-v1.json");
-const dto = read("specs/api/schemas/dto-v1.schema.json");
+const dto = runtimeDto(root);
 const ajv = new Ajv2020({ strict: false, allErrors: false, ownProperties: true, validateFormats: true,
   coerceTypes: false, useDefaults: false, removeAdditional: false, code: { source: true, esm: true } });
 addFormats(ajv);
@@ -48,8 +49,14 @@ for (const op of inventory) {
 const generated = new Map();
 generated.set("schema-helpers.mjs", "// JSON Schema lengths count Unicode code points, including unpaired surrogates.\nexport default function unicodeLength(text){let length=0;for(const point of text){void point;length++;}return length;}\n");
 generated.set("schema-helpers.d.mts", "export default function unicodeLength(text:string):number;\n");
-generated.set("openapi.d.ts", "// Generated from frozen canonical OpenAPI; do not edit.\n" +
-  astToString(await openapiTS(new URL("../../specs/api/openapi-v1.json", import.meta.url))));
+// Resolve the frozen OpenAPI's DTO references against the runtime projection.
+const definitions = JSON.parse(JSON.stringify(dto.$defs), (key, value) =>
+  key === "$ref" ? value.replace("#/$defs/", "#/components/schemas/") : value);
+const runtimeSchemas = Object.fromEntries(Object.entries(oas.components.schemas).map(([name, entry]) =>
+  [name, definitions[entry.$ref.split("/").at(-1)]]));
+const runtimeOpenApi = {...oas, components: {...oas.components, schemas: runtimeSchemas}};
+generated.set("openapi.d.ts", "// Generated from canonical OpenAPI and runtime DTO addenda; do not edit.\n" +
+  astToString(await openapiTS(runtimeOpenApi)));
 const names = new Set(["PublicExerciseDTO"]);
 const ops = inventory.filter(op => op.baseline_state === "IMPLEMENTED");
 for (const op of ops) {

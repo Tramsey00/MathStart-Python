@@ -7,11 +7,13 @@ from backend.infrastructure.http import transport as wire
 from backend.infrastructure.http.contracts import document
 from .attempts import AttemptService, identifier
 from .finalization import FinalizationService
+from .practice_flow import PracticeFlow
 
 
-def install(app, identity_service, signer, public_release):
-    service = AttemptService(identity_service, signer, public_release=public_release)
+def install(app, identity_service, signer, public_release, *, public_page=None):
+    service = AttemptService(identity_service, signer, public_release=public_release, public_page=public_page)
     finalization = FinalizationService(service)
+    install_practice_flow(app, identity_service, PracticeFlow(service, finalization))
     operations = [row for row in document('specs/api/http-policy-v1.json')['operations']
                   if row['tag'] == 'Attempts']
     paths = {}
@@ -50,3 +52,53 @@ def install(app, identity_service, signer, public_release):
                           include_in_schema=False)
         for method, config in methods.items():
             app.state.implemented_routes.append({'path': path, 'method': method, 'operation_id': config['operation_id']})
+
+
+def install_practice_flow(app, identity_service, flow):
+    operations = (
+        ('GET', '', 'get_practice_work', None, None),
+        ('PUT', '', 'save_practice_work', 'save', 'PracticeSaveRequest'),
+        ('POST', 'answer/', 'check_practice_answer', 'answer', 'PracticeAnswerRequest'),
+        ('POST', 'solution/', 'check_practice_solution', 'solution', 'PracticeReviewRequest'),
+        ('GET', 'submitted/', 'get_submitted_practice', None, None),
+        ('GET', 'submitted/completion/', 'get_practice_pilot_completion', 'completion', None),
+        ('POST', 'submitted/answer/', 'submit_practice_answer_snapshot', 'answer', 'PracticeAnswerSnapshotRequest'),
+        ('POST', 'submitted/solution/', 'submit_practice_solution_snapshot', 'solution', 'PracticeReviewSnapshotRequest'),
+        ('POST', 'submitted/assess/', 'assess_practice_pilot_answer', 'assess', 'PracticePilotCheckRequest'),
+        ('POST', 'submitted/diagnose/', 'diagnose_practice_pilot_solution', 'diagnose', 'PracticeDiagnoseRequest'),
+    )
+
+    def handler(methods):
+        async def endpoint(request: Request):
+            identity = await run_in_threadpool(identity_service.authenticated, request)
+            config = methods.get(request.method)
+            if config is None:
+                raise wire.invalid()
+            operation, schema, submitted = config
+            wire.singleton_query(request.query_params, set())
+            version_id = identifier(request.path_params['version_id'])
+            expected_owner = request.headers.get('X-Practice-Owner')
+            if submitted and (expected_owner is not None or operation == 'completion'):
+                if expected_owner != str(identity.user_id):
+                    raise wire.authentication_required()
+            if operation == 'completion':
+                data = await run_in_threadpool(flow.get, identity, version_id, completion=True)
+                return wire.success(request, data, schema='PracticeCompletionResponse')
+            if schema is None:
+                data = await run_in_threadpool(flow.get, identity, version_id, submitted=submitted)
+            else:
+                identity_service.security.require_csrf(request)
+                body = await wire.parse_request(request, schema)
+                data = await run_in_threadpool(flow.mutate, identity, version_id, operation, body,
+                                               wire.request_id(request), submitted=submitted)
+            response_schema = 'PracticeSubmittedResponse' if submitted else 'PracticeStateResponse'
+            return wire.success(request, data, schema=response_schema)
+        return endpoint
+
+    paths = {}
+    for method, suffix, operation_id, operation, schema in operations:
+        path = '/api/v1/practice/{version_id}/' + suffix
+        paths.setdefault(path, {})[method] = (operation, schema, suffix.startswith('submitted/'))
+        app.state.implemented_routes.append({'path': path, 'method': method, 'operation_id': operation_id})
+    for path, methods in paths.items():
+        app.add_api_route(path, handler(methods), methods=list(methods), include_in_schema=False)

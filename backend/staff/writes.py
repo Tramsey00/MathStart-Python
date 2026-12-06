@@ -12,7 +12,7 @@ from backend.infrastructure.locks import OrderedLocks
 from backend.infrastructure.collector import plan_deletion, delete_collected, ProtectedDeletion, RestrictedDeletion
 from backend.infrastructure.http import transport as wire
 from backend.models.baseline import User, Group, Permission, ContentType, AdminLog, metadata
-from backend.models.protocol import TargetSession, ReceiptBridge
+from backend.models.protocol import TargetSession
 from backend.staff.authorization import authorize, AuthenticatedIdentity
 from backend.staff import reads
 from backend.users import passwords

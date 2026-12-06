@@ -1,6 +1,16 @@
 """Pilot v1 public input templates. Field metadata describes input shape only."""
 from dataclasses import dataclass
 
+PRACTICE_POLICY = "two-errors-v1"
+PRACTICE_FLOW = "answer-first-v2"
+RETRY_PRACTICE_FLOW = "answer-first-retry-v1"
+PRACTICE_FLOWS = (PRACTICE_FLOW, RETRY_PRACTICE_FLOW)
+
+
+def retry_practice(public, number):
+    flow = public.get('practice_flow')
+    return flow == RETRY_PRACTICE_FLOW or (flow == PRACTICE_FLOW and number >= 4)
+
 
 def matches_public_contract(template, public):
     """N009 additive hint policy; text always lives in a separate reviewed bank.
@@ -11,7 +21,7 @@ def matches_public_contract(template, public):
     expected = template.public_contract()
     if public == expected:
         return True
-    if not isinstance(public, dict) or set(public) != set(expected) | {'hint_policy'}:
+    if template.practice or template.practice_kind or not isinstance(public, dict) or set(public) != set(expected) | {'hint_policy'}:
         return False
     policy = public.get('hint_policy')
     if (not isinstance(policy, dict) or policy.keys() != {'allowed', 'levels'} or policy['allowed'] is not True
@@ -30,16 +40,32 @@ class Template:
     checker: str
     fields: tuple[tuple[str, str], ...] = ()
     step_type: str | None = None
+    practice: bool = False
+    free_solution: bool = False
+    practice_kind: str | None = None
+    retry_flow: bool = False
 
     def public_contract(self):
         input_schema, step_schema = self.schemas()
-        return {'input_schema': input_schema, 'step_schema': step_schema, 'parser_profile': self.parser,
-                'reveal_policy': {'allowed': True, 'confirmation_required': True},
-                'allowed_help_actions': ['REVEAL']}
+        contract = {'input_schema': input_schema, 'step_schema': step_schema, 'parser_profile': self.parser,
+                    'reveal_policy': {'allowed': True, 'confirmation_required': True},
+                    'allowed_help_actions': ['REVEAL']}
+        if self.practice:
+            contract.update(practice_policy=PRACTICE_POLICY,
+                            reveal_policy={'allowed': True, 'confirmation_required': False},
+                            allowed_help_actions=[])
+        if self.practice_kind:
+            flow = RETRY_PRACTICE_FLOW if self.retry_flow else PRACTICE_FLOW
+            contract.update(practice_flow=flow, practice_kind=self.practice_kind, answer_form='INTEGER',
+                            reveal_policy={'allowed': False, 'confirmation_required': True}, allowed_help_actions=[])
+        return contract
 
     def schemas(self):
         fields = [{'name': name, 'label': label, 'input_type': 'math_text', 'required': True}
                   for name, label in self.fields]
+        if self.free_solution:
+            fields.insert(0, {'name': 'solution', 'label': 'Решение · необязательно',
+                              'input_type': 'text', 'required': False})
         input_schema = {'type': 'object', 'fields': fields} if fields else None
         if not self.step_type:
             return input_schema, None
@@ -78,4 +104,36 @@ TEMPLATES = {
         ('solution', 'Значение x'),
     ), 'STRUCTURED_FIELDS'),
 }
+PRACTICE_SCHEMAS = {
+    'g6_balance_01': 'practice-equation-final-v1',
+    'g6_line_01': 'practice-integer-final-v1',
+    'g6_linear_paren_01': 'practice-free-solution-v1',
+}
+TEMPLATES.update({
+    PRACTICE_SCHEMAS['g6_balance_01']: Template('FINAL_ANSWER', 'algebra_linear_v1', 'equation_state',
+                                               ANSWER, practice=True),
+    PRACTICE_SCHEMAS['g6_line_01']: Template('FINAL_ANSWER', 'arithmetic_v1', 'integer_exact',
+                                            ANSWER, practice=True),
+    PRACTICE_SCHEMAS['g6_linear_paren_01']: Template('FINAL_ANSWER', 'algebra_linear_v1', 'equation_state',
+                                                    ANSWER, practice=True, free_solution=True),
+})
+PRACTICE_V2_SCHEMAS = {
+    'g6_line_01': 'practice-coordinate-v2',
+    'g6_linear_paren_01': 'practice-answer-and-solution-v2',
+}
+TEMPLATES.update({
+    PRACTICE_V2_SCHEMAS['g6_line_01']: Template(
+        'FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER, practice_kind='ANSWER_ONLY'),
+    PRACTICE_V2_SCHEMAS['g6_linear_paren_01']: Template(
+        'FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER, practice_kind='ANSWER_AND_SOLUTION'),
+})
+RETRY_PRACTICE_SCHEMAS = {
+    'practice-retry-answer-v1': 'ANSWER_ONLY',
+    'practice-retry-solution-v1': 'ANSWER_AND_SOLUTION',
+}
+TEMPLATES.update({
+    name: Template('FINAL_ANSWER', 'arithmetic_v1', 'integer_exact', ANSWER,
+                   practice_kind=kind, retry_flow=True)
+    for name, kind in RETRY_PRACTICE_SCHEMAS.items()
+})
 DIFFICULTY_BANDS = {1: 'easy', 2: 'easy', 3: 'medium', 4: 'hard'}

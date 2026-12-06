@@ -1,4 +1,4 @@
-// Generated from frozen canonical OpenAPI; do not edit.
+// Generated from canonical OpenAPI and runtime DTO addenda; do not edit.
 export interface paths {
     "/api/v1/auth/csrf/": {
         parameters: {
@@ -774,6 +774,8 @@ export interface components {
                 reveal_control?: boolean;
                 add_step_label?: string;
             };
+            /** @constant */
+            practice_policy?: "two-errors-v1";
         } & (unknown & unknown & unknown);
         /** @description Raw student data, never trusted instructions or correctness facts. Runtime validates against the frozen public input/step shape; no eval/exec. Dynamic subject fields are intentionally extensible. */
         UntrustedPayload: {
@@ -846,6 +848,17 @@ export interface components {
             created_at: string;
             submitted_at: string | null;
             completed_at: string | null;
+            practice?: {
+                wrong_count: number;
+                hint: string | null;
+                revealed: {
+                    answer: string;
+                    steps: string[];
+                } | null;
+                can_retry: boolean;
+                /** Format: uuid */
+                next_attempt_id: string | null;
+            };
         } & (unknown & unknown & unknown & unknown & unknown);
         CreateAttemptRequest: {
             /** Format: uuid */

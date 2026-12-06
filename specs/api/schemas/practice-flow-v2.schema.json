@@ -1,0 +1,525 @@
+{
+  "$defs": {
+    "PracticeSolutionDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "paragraphs": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "runs": {
+                "type": "array",
+                "maxItems": 60,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "type": {
+                          "const": "text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "pattern": "^[^\\u0000]*$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "type": {
+                          "const": "math"
+                        },
+                        "latex": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "pattern": "^[^\\u0000]*$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "latex"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "runs"
+            ]
+          }
+        }
+      },
+      "required": [
+        "version",
+        "paragraphs"
+      ]
+    },
+    "PracticeSaveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "solution_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "answer_changed": {
+          "type": "boolean"
+        },
+        "solution": {
+          "$ref": "#/$defs/PracticeSolutionDocument"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "solution_revision",
+        "answer",
+        "answer_changed",
+        "solution"
+      ]
+    },
+    "PracticeAnswerRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        }
+      },
+      "required": [
+        "answer_revision"
+      ]
+    },
+    "PracticeReviewRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "solution_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "confirmation_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "solution_revision",
+        "confirmation_id"
+      ]
+    },
+    "PracticeStateResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "answer_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483646
+            },
+            "solution_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483646
+            },
+            "answer": {
+              "type": "string",
+              "maxLength": 512,
+              "pattern": "^[^\\u0000]*$"
+            },
+            "solution": {
+              "$ref": "#/$defs/PracticeSolutionDocument"
+            },
+            "confirmation_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "answer_result": {
+              "enum": [
+                null,
+                "PENDING",
+                "CORRECT",
+                "WRONG",
+                "INDETERMINATE",
+                "UNSUPPORTED"
+              ]
+            },
+            "solution_result": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "CORRECT",
+                        "POSSIBLE_ISSUE",
+                        "INSUFFICIENT"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 512,
+                      "pattern": "^[^\\u0000]*$"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "message"
+                  ]
+                }
+              ]
+            },
+            "check_receipt": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "answer_revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646
+                    },
+                    "outcome": {
+                      "enum": [
+                        "PENDING",
+                        "CORRECT",
+                        "WRONG",
+                        "INDETERMINATE",
+                        "UNSUPPORTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "answer_revision",
+                    "outcome"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "answer_revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646
+                    },
+                    "solution_revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646
+                    },
+                    "outcome": {
+                      "enum": [
+                        "CORRECT",
+                        "POSSIBLE_ISSUE",
+                        "INSUFFICIENT"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 512,
+                      "pattern": "^[^\\u0000]*$"
+                    }
+                  },
+                  "required": [
+                    "answer_revision",
+                    "solution_revision",
+                    "outcome",
+                    "message"
+                  ]
+                }
+              ]
+            },
+            "completed_after_reveal": {"type": "boolean"},
+            "revealed_without_work": {"type": "boolean"},
+            "wrong_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "revealed": {
+              "type": "boolean"
+            },
+            "diagnosis_target": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "answer_help": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "hint": {
+                  "type": [
+                    "null",
+                    "string"
+                  ],
+                  "maxLength": 512
+                },
+                "revealed": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 512
+                      }
+                    }
+                  },
+                  "required": [
+                    "answer",
+                    "steps"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "answer_revision",
+            "solution_revision",
+            "answer",
+            "solution",
+            "confirmation_id",
+            "answer_result",
+            "solution_result"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "const": "http-v1"
+            }
+          },
+          "required": [
+            "request_id",
+            "version"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "meta"
+      ]
+    },
+    "PracticeAnswerSnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]*$"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "answer"
+      ]
+    },
+    "PracticePilotCheckRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "$ref": "#/$defs/PracticeAnswerSnapshotRequest/properties/answer_revision"
+        },
+        "answer": {
+          "$ref": "#/$defs/PracticeAnswerSnapshotRequest/properties/answer"
+        },
+        "solution": {
+          "$ref": "#/$defs/PracticeSolutionDocument"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "answer"
+      ]
+    },
+    "PracticeReviewSnapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "solution_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "confirmation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "solution": {
+          "$ref": "#/$defs/PracticeSolutionDocument"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "solution_revision",
+        "confirmation_id",
+        "solution"
+      ]
+    },
+    "PracticeCompletionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "completed_after_reveal": {"type": "boolean"},
+            "started": {"type": "boolean"},
+            "completed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "completed",
+            "completed_after_reveal"
+          ]
+        },
+        "meta": {
+          "$ref": "#/$defs/PracticeStateResponse/properties/meta"
+        }
+      },
+      "required": [
+        "data",
+        "meta"
+      ]
+    },
+    "PracticeSubmittedResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "$ref": "#/$defs/PracticeStateResponse/properties/data"
+            },
+            "next_answer_revision": {
+              "$ref": "#/$defs/PracticeAnswerRequest/properties/answer_revision"
+            },
+            "next_solution_revision": {
+              "$ref": "#/$defs/PracticeReviewRequest/properties/solution_revision"
+            }
+          },
+          "required": [
+            "state",
+            "next_answer_revision",
+            "next_solution_revision"
+          ]
+        },
+        "meta": {
+          "$ref": "#/$defs/PracticeStateResponse/properties/meta"
+        }
+      },
+      "required": [
+        "data",
+        "meta"
+      ]
+    },
+    "PracticeDiagnoseRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "solution_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "solution": {
+          "$ref": "#/$defs/PracticeSolutionDocument"
+        }
+      },
+      "required": [
+        "answer_revision",
+        "solution_revision",
+        "attempt_id",
+        "solution"
+      ]
+    }
+  }
+}

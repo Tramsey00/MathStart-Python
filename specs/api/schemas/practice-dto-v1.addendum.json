@@ -1,0 +1,84 @@
+{
+  "PublicExerciseDTO": {
+    "pilot_status": {"enum": ["new", "started", "independent", "assisted"]},
+    "practice_policy": {
+      "const": "two-errors-v1"
+    },
+    "practice_flow": {
+      "enum": ["answer-first-v2", "answer-first-retry-v1"]
+    },
+    "practice_kind": {
+      "enum": [
+        "ANSWER_ONLY",
+        "ANSWER_AND_SOLUTION"
+      ]
+    },
+    "answer_form": {
+      "const": "INTEGER"
+    }
+  },
+  "Attempt": {
+    "practice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wrong_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revealed": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer",
+                "steps"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "can_retry": {
+          "type": "boolean"
+        },
+        "next_attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "wrong_count",
+        "hint",
+        "revealed",
+        "can_retry",
+        "next_attempt_id"
+      ]
+    }
+  }
+}

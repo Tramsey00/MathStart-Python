@@ -9,8 +9,10 @@ import sqlalchemy as sa
 
 from backend.infrastructure.database import DatabaseConfig, create_engine
 
-from .bank import apply_bank, archive
-from .package import BankError, code_value, read_package
+from .bank import apply_bank, archive, publish_practice_slice
+from .package import (
+    BankError, PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY, PRACTICE_TOPIC_SLICE, code_value, read_package,
+)
 
 
 def main(argv=None):
@@ -29,8 +31,12 @@ def main(argv=None):
     try:
         receipt = {'action': args.action}
         if args.action != 'archive':
-            rows, coverage, package_sha, archive_versions = read_package(args.package)
+            rows, coverage, package_sha, archive_versions, scope = read_package(args.package, include_scope=True)
             receipt.update(coverage=coverage, package_sha256=package_sha, archive=archive_versions)
+            if scope:
+                if args.action == 'import':
+                    raise BankError('Practice slice imports and publishes in one reviewed transaction')
+                receipt['publish'] = [{'code': row['code'], 'version': row['version']} for row in rows]
             if args.action != 'preview' and not hmac.compare_digest(package_sha, args.reviewed_sha256):
                 raise BankError('Reviewed package SHA-256 does not match')
         if args.action != 'preview':
@@ -42,6 +48,10 @@ def main(argv=None):
                     raise BankError('Invalid exercise code or version')
                 receipt.update(exercise_code=args.exercise_code, version=args.version,
                                changed=archive(engine, args.exercise_code, args.version))
+            elif scope:
+                receipt['changed'] = publish_practice_slice(
+                    engine, rows, archive_versions, whole_topics=scope == PRACTICE_TOPIC_SLICE,
+                    coordinate_copy={PRACTICE_COORDINATE_COPY: True, PRACTICE_FORMULA_COPY: False}.get(scope))
             else:
                 receipt['changed'] = apply_bank(engine, rows, args.action, archive_versions=archive_versions)
     except BankError as error:

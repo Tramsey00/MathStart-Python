@@ -10,13 +10,19 @@ from backend.knowledge.graph import PILOT_CODES_DIGEST
 from .checker_spec import (
     CheckerSpecError, split_equation_spec, template_validation_spec, validate_equation_references,
 )
-from .templates import DIFFICULTY_BANDS, TEMPLATES
+from .templates import DIFFICULTY_BANDS, PRACTICE_SCHEMAS, PRACTICE_V2_SCHEMAS, RETRY_PRACTICE_SCHEMAS, TEMPLATES
 
 NUMBER_LINE = 'polozhitelnye-i-otriczatelnye-chisla-opredelenie-koordinatnoj-pryamoj'
 ADDITION = 'algebraicheskaya-summa-raczionalnyh-chisel-s-raznymi-znakami'
 MULTIPLICATION = 'umnozhenie-i-delenie-raczionalnyh-chisel'
 EXPRESSIONS = 'uproshhenie-vyrazhenij-raskrytie-skobok'
 EQUATIONS = 'reshenie-linejnyh-uravnenij'
+PRACTICE_TOPICS = frozenset({NUMBER_LINE, EQUATIONS})
+PRACTICE_TOPIC_SLICE = 'practice-two-topic-slice-v1'
+PRACTICE_COORDINATE_COPY = 'practice-coordinate-copy-v1'
+PRACTICE_FORMULA_COPY = 'practice-formula-copy-v1'
+PRACTICE_COORDINATE_COPY_CODES = frozenset({'g6_line_01', 'g6_line_02', 'g6_line_05', 'g6_negative_02'})
+PRACTICE_RETAINED = {'g6_line_01': (NUMBER_LINE, 4), 'g6_linear_paren_01': (EQUATIONS, 4)}
 TOPICS = {
     NUMBER_LINE: 'racionalnye-chisla',
     ADDITION: 'racionalnye-chisla',
@@ -68,6 +74,8 @@ def validation_data(row):
             split_equation_spec(template, spec)
         except CheckerSpecError as error:
             raise BankError(str(error)) from None
+    if template.practice:
+        spec['practice_hint'] = row['practice_hint']
     return {
         'checker_type': template.checker,
         'checker_version': checker_version,
@@ -78,10 +86,10 @@ def validation_data(row):
     }
 
 
-def validate_row(row):
+def validate_row(row, *, topic_slice=False):
     required = {'code', 'version', 'topic', 'schema', 'difficulty', 'statement', 'primary',
                 'secondary', 'provenance', 'answer', 'variants', 'solution'}
-    if (not isinstance(row, dict) or row.keys() - {"checker"} != required or not code_value(row['code'])
+    if (not isinstance(row, dict) or row.keys() - {"checker", "practice_hint"} != required or not code_value(row['code'])
             or type(row['version']) is not int or not 1 <= row['version'] < 2**31
             or not isinstance(row['topic'], str) or row['topic'] not in TOPICS
             or not isinstance(row['schema'], str) or row['schema'] not in TEMPLATES
@@ -96,6 +104,30 @@ def validate_row(row):
     if PRIMARY_TOPICS.get(row['primary']) != row['topic']:
         raise BankError('Primary skill belongs to a different pilot lesson')
     template = TEMPLATES[row['schema']]
+    if template.practice_kind:
+        if template.retry_flow:
+            if not topic_slice or row['topic'] not in PRACTICE_TOPICS:
+                raise BankError('Retry practice templates require the two-topic slice')
+        elif PRACTICE_V2_SCHEMAS.get(row['code']) != row['schema']:
+            raise BankError('Practice v2 requires its assigned template')
+        if 'checker' in row:
+            raise BankError('Practice requires the standard integer checker')
+        if template.retry_flow and not all(
+                isinstance(value, str) and re.fullmatch(r'[+−-]?[0-9]+', value)
+                for value in (row['answer'], *row['variants'])):
+            raise BankError('Retry practice requires integer answer keys')
+    if template.practice:
+        if (PRACTICE_SCHEMAS.get(row['code']) != row['schema']
+                or not text_value(row.get('practice_hint'), 512)):
+            raise BankError('Practice version requires its reviewed hint and assigned schema')
+        expected_mode = {'g6_balance_01': 'TRANSFORMED_EQUATION', 'g6_linear_paren_01': 'SOLUTION'}.get(row['code'])
+        checker = row.get('checker')
+        if (expected_mode is None and 'checker' in row) or (
+                expected_mode is not None and (not isinstance(checker, dict)
+                    or checker.get('equation_answer_mode') != expected_mode)):
+            raise BankError('Practice version has the wrong exact checker mode')
+    elif 'practice_hint' in row:
+        raise BankError('Practice hint requires a practice version')
     for answer in (row['answer'], *row['variants']):
         if template.mode == 'STRUCTURED_SOLUTION':
             fields = {name for name, _ in template.fields}
@@ -106,6 +138,7 @@ def validate_row(row):
             raise BankError('Invalid answer format')
     if "checker" in row:
         spec = validation_data(row)["validation_spec"]
+        spec.pop('practice_hint', None)
         try:
             validate_equation_references(template, spec, row["answer"], row["variants"])
         except CheckerSpecError as error:
@@ -133,7 +166,7 @@ def summarize(rows):
             'structured_schemas': sorted(structures), 'topics': dict(topics)}
 
 
-def read_package(path):
+def read_package(path, *, include_scope=False):
     max_bytes = 1024 * 1024
     with path.open('rb') as source:
         raw = source.read(max_bytes + 1)
@@ -142,13 +175,67 @@ def read_package(path):
     data = decode_json(raw)
     required = {'bank_version', 'exercises'}
     if (not isinstance(data, dict) or not required <= data.keys() <= required | {'archive'}
-            or data['bank_version'] != 'pilot-v1' or not isinstance(data['exercises'], list)
+            or data['bank_version'] not in {'pilot-v1', 'practice-v2-slice', PRACTICE_TOPIC_SLICE,
+                                            PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY}
+            or not isinstance(data['exercises'], list)
             or not isinstance(data.get('archive', []), list)):
         raise BankError('Unknown or malformed pilot bank package')
     rows, archive = data['exercises'], data.get('archive', [])
-    coverage = validate_rows(rows)
+    bank_version = data['bank_version']
+    scoped = bank_version != 'pilot-v1'
+    if bank_version == PRACTICE_TOPIC_SLICE:
+        coverage = validate_practice_topics(rows, archive)
+    elif bank_version in (PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY):
+        coverage = validate_practice_copy(rows, archive, coordinate_only=bank_version == PRACTICE_COORDINATE_COPY)
+    elif scoped:
+        coverage = validate_practice_slice(rows, archive)
+    else:
+        coverage = validate_rows(rows)
     retirement_targets(rows, archive)
-    return rows, coverage, sha256(raw).hexdigest(), archive
+    result = (rows, coverage, sha256(raw).hexdigest(), archive)
+    return (*result, bank_version if scoped else None) if include_scope else result
+
+
+def validate_practice_slice(rows, archive):
+    for row in rows:
+        validate_row(row)
+    if (len(rows) != len(PRACTICE_V2_SCHEMAS)
+            or {row['code']: row['schema'] for row in rows} != PRACTICE_V2_SCHEMAS):
+        raise BankError('Practice slice must contain exactly its two approved exercise identities')
+    targets = retirement_targets(rows, archive)
+    if targets != {row['code']: row['version'] - 1 for row in rows}:
+        raise BankError('Practice slice must explicitly replace each exact previous version')
+    return summarize(rows)
+
+
+def validate_practice_topics(rows, archive):
+    for row in rows:
+        validate_row(row, topic_slice=True)
+    incoming = {row['code']: row['version'] for row in rows}
+    counts = Counter(row['topic'] for row in rows)
+    if (len(incoming) != len(rows) or incoming.keys() & PRACTICE_RETAINED.keys()
+            or set(counts) != PRACTICE_TOPICS or any(not 2 <= count <= 4 for count in counts.values())
+            or any(row['schema'] not in RETRY_PRACTICE_SCHEMAS for row in rows)):
+        raise BankError('Practice topic slice requires three to five cards per topic including the retained pilot')
+    targets = retirement_targets(rows, archive)
+    if targets.keys() & PRACTICE_RETAINED.keys() or any(
+            targets.get(code) != number - 1 for code, number in incoming.items()):
+        raise BankError('Keep both accepted pilots and name each exact previous version')
+    return summarize(rows)
+
+
+def validate_practice_copy(rows, archive, *, coordinate_only):
+    for row in rows:
+        validate_row(row, topic_slice=True)
+    incoming = {row['code']: row['version'] for row in rows}
+    if (not incoming or len(incoming) != len(rows)
+            or any(row['topic'] not in PRACTICE_TOPICS or not TEMPLATES[row['schema']].practice_kind for row in rows)
+            or (coordinate_only and (not incoming.keys() <= PRACTICE_COORDINATE_COPY_CODES
+                                     or any(row['topic'] != NUMBER_LINE for row in rows)))):
+        raise BankError('Copy slice must update existing practice cards in its topic scope')
+    if retirement_targets(rows, archive) != {code: number - 1 for code, number in incoming.items()}:
+        raise BankError('Copy slice must replace the exact prior version of each changed card')
+    return summarize(rows)
 
 
 def retirement_targets(rows, archive):

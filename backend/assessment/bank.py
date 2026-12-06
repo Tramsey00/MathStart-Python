@@ -9,7 +9,10 @@ from backend.knowledge.models import skill
 from backend.models.baseline import metadata, utc_now
 
 from .models import exercise, exercise_skill, validation, version
-from .package import BankError, TOPICS, digest, retirement_targets, validate_rows, validation_data
+from .package import (
+    BankError, PRACTICE_RETAINED, PRACTICE_TOPICS, TOPICS, digest, retirement_targets,
+    validate_practice_copy, validate_practice_slice, validate_practice_topics, validate_rows, validation_data,
+)
 from .templates import TEMPLATES
 
 
@@ -144,3 +147,54 @@ def archive(engine, code, number):
             return 0
         return connection.execute(version.update().where(version.c.id == row.id)
                                   .values(status='ARCHIVED')).rowcount
+
+
+def require_statement_only_change(connection, row, skill_ids):
+    public, private, links = candidate(row, skill_ids)
+    predecessor = connection.execute(sa.select(version).join(exercise).where(
+        exercise.c.code == row['code'], version.c.version == row['version'] - 1,
+        version.c.status == 'PUBLISHED')).mappings().one()
+    old_private = connection.execute(sa.select(validation).where(
+        validation.c.version_id == predecessor['id'])).mappings().one_or_none()
+    old_links = dict(connection.execute(sa.select(exercise_skill.c.skill_id, exercise_skill.c.role)
+                    .where(exercise_skill.c.version_id == predecessor['id'])).all())
+    if (any(predecessor[key] != value for key, value in public.items()
+            if key not in {'version', 'digest', 'statement'})
+            or old_private is None or any(old_private[key] != value for key, value in private.items())
+            or old_links != links):
+        raise BankError('Copy slice can change the statement only')
+
+
+def publish_practice_slice(engine, rows, archive_versions, *, whole_topics=False, coordinate_copy=None):
+    """Import and publish the reviewed slice atomically, keeping the rest of the bank."""
+    if coordinate_copy is not None:
+        validate_practice_copy(rows, archive_versions, coordinate_only=coordinate_copy)
+    elif whole_topics:
+        validate_practice_topics(rows, archive_versions)
+    else:
+        validate_practice_slice(rows, archive_versions)
+    targets = retirement_targets(rows, archive_versions)
+    with engine.connect().execution_options(isolation_level='READ COMMITTED') as connection, connection.begin():
+        lock_bank(connection)
+        topics, skills = references(connection, rows)
+        e, v = exercise.c, version.c
+        scope = e.topic_id.in_([topics[slug] for slug in PRACTICE_TOPICS]) if whole_topics else e.code.in_(targets)
+        current = dict(connection.execute(sa.select(e.code, v.version).join(version, v.exercise_id == e.id)
+                      .where(scope, v.status == 'PUBLISHED')).all())
+        incoming = {row['code']: row['version'] for row in rows}
+        retained = {code: number for code, (_, number) in PRACTICE_RETAINED.items()} if whole_topics else {}
+        if current == (incoming | retained):
+            # Validate the replay against the frozen candidate, not only the version numbers.
+            return sum(store_candidate(connection, row, topics, skills, 'publish') for row in rows)
+        if current != (targets | retained):
+            raise BankError('Current published versions do not match the reviewed replacement plan')
+        for row in rows:
+            if coordinate_copy is not None:
+                require_statement_only_change(connection, row, skills)
+            store_candidate(connection, row, topics, skills, 'import')
+        changed = connection.execute(version.update().where(
+            v.exercise_id.in_(sa.select(e.id).where(e.code.in_(targets))), v.status == 'PUBLISHED'
+        ).values(status='ARCHIVED')).rowcount
+        if changed != len(targets):
+            raise BankError('Reviewed replacement set changed during publication')
+        return sum(store_candidate(connection, row, topics, skills, 'publish') for row in rows)

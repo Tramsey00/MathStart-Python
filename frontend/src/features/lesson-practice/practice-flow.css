@@ -1,0 +1,513 @@
+.practice-section .practice-exercise.practice-flow-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  --practice-flow-inset: 1rem;
+  --practice-solution-inset: 0.75rem;
+  column-gap: 1rem;
+  padding: var(--practice-flow-inset);
+}
+
+.practice-exercise.practice-flow-card > h3 {
+  align-self: center;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.practice-flow-card > .lesson-answer-toggle {
+  justify-self: end;
+  margin-top: 0;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 6px 15px;
+}
+
+.practice-flow-card .lesson-answer-toggle:focus-visible {
+  outline: 2px solid var(--lesson-accent);
+  outline-offset: 4px;
+}
+
+.practice-flow-card > .practice-flow-body {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.practice-flow-body > .lesson-reveal-clip {
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+@media (max-width: 620px) {
+  .practice-section .practice-exercise.practice-flow-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .practice-flow-card > .lesson-answer-toggle {
+    margin-top: 14px;
+  }
+}
+
+.practice-flow,
+.practice-flow-solution {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.practice-flow-loading,
+.practice-flow-solution {
+  gap: 0.5rem;
+}
+
+.practice-flow p {
+  margin: 0;
+}
+
+.practice-flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  min-width: 0;
+}
+
+.practice-flow .practice-flow-answer {
+  max-width: none;
+}
+
+.practice-flow-answer input {
+  flex: 0 1 6.5rem;
+  width: 6.5rem;
+  min-height: 2.25rem;
+  padding: 0.3125rem 0.625rem;
+}
+
+.practice-section .practice-flow-card .ms-ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--orbit-control-height);
+  padding: var(--orbit-control-padding);
+  border-color: var(--orbit-action-edge);
+  border-radius: var(--orbit-control-radius);
+  background-color: transparent;
+  color: var(--lesson-ink);
+  font-family: 'Golos Text', sans-serif;
+  font-size: var(--orbit-control-text-size);
+  font-weight: var(--orbit-control-text-weight);
+  line-height: 1.6;
+}
+
+.practice-section .practice-flow-card .ms-ui-button:enabled:not([data-primary]):is(:hover, :active) {
+  border-color: var(--orbit-action-ring);
+  background-color: var(--lesson-active);
+}
+
+.practice-section .practice-flow-card .ms-ui-button:focus-visible {
+  outline: 2px solid var(--orbit-action-ring);
+  outline-offset: 4px;
+}
+
+.practice-section .practice-flow-card .ms-ui-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practice-section .practice-flow-card .ms-ui-button[data-primary] {
+  border-color: transparent;
+  background-color: var(--orbit-action-fill);
+  color: var(--orbit-action-ink);
+}
+
+.practice-section .practice-flow-card .ms-ui-button[data-primary]:enabled:hover {
+  background-color: var(--orbit-action-hover);
+}
+
+.practice-section .practice-flow-card .ms-ui-button[data-primary]:enabled:active {
+  background-color: var(--orbit-action-press);
+}
+
+.practice-section .practice-flow-card .practice-flow-submit {
+  min-height: 40px;
+  padding: 7px 14px;
+}
+
+.practice-section .practice-flow-card .practice-flow-solution .practice-flow-submit {
+  inline-size: fit-content;
+  min-height: 36px;
+  padding: 4px 10px;
+  line-height: 1.4;
+}
+
+.practice-section .practice-flow-card .practice-flow-solution .practice-flow-submit:enabled {
+  border-color: var(--orbit-action-ring);
+  color: var(--orbit-action-ring);
+  font-weight: 600;
+}
+
+.practice-section .practice-flow-card .practice-flow-submit:disabled[aria-busy="true"] {
+  cursor: progress;
+}
+
+.practice-flow-card {
+  --practice-correct-ink: #246443;
+  --practice-wrong-ink: #9e323b;
+  --practice-assist-mark: #9a641e;
+  --practice-assist-ink: #744916;
+  --practice-answer-label: #24636b;
+}
+
+[data-theme=dark] .practice-flow-card {
+  --practice-correct-ink: #9de0ac;
+  --practice-wrong-ink: #ff9da0;
+  --practice-assist-mark: #e3ae5e;
+  --practice-assist-ink: #f5cd91;
+  --practice-answer-label: #91cbd1;
+}
+
+.practice-flow-feedback {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.practice-flow-feedback:empty {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.practice-flow-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--practice-correct-ink);
+}
+
+.practice-flow-success {
+  position: relative;
+}
+
+[data-practice-retry] .practice-flow-feedback {
+  font-weight: 400;
+}
+
+.practice-flow-success[data-assisted] {
+  color: var(--practice-assist-ink);
+}
+
+.practice-flow-success[data-assisted] > svg {
+  color: var(--practice-assist-mark);
+}
+
+.practice-diagnosis-legacy {
+  display: contents;
+}
+
+.practice-diagnosis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+
+.practice-flow-retry-feedback {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 1rem;
+}
+
+.practice-flow-retry-hint {
+  min-width: 0;
+  color: var(--lesson-ink);
+}
+
+.practice-flow-result {
+  min-width: 0;
+}
+
+.practice-flow-result-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  min-width: 0;
+  padding-inline-start: var(--practice-solution-inset);
+}
+
+.practice-flow-result-answer {
+  display: grid;
+  grid-template-columns: max-content minmax(0, max-content);
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.practice-flow-result-answer dt {
+  color: var(--practice-answer-label);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.practice-flow-result-line > .practice-flow-success {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.practice-flow-result-answer dd {
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  font-size: 1.25em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-flow-result-answer dd .lesson-math {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.practice-flow-result:focus {
+  outline: 2px solid var(--lesson-accent);
+  outline-offset: 4px;
+}
+
+[data-practice-retry] .practice-flow-success {
+  font-weight: 600;
+}
+
+.practice-flow-wrong {
+  color: var(--practice-wrong-ink);
+  font-weight: 600;
+}
+
+.practice-flow-diagnosis-message:empty {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.practice-flow-success > svg {
+  flex: none;
+}
+
+.practice-flow-review {
+  padding-block: 0.25rem;
+}
+
+.practice-flow-review h4,
+.practice-flow-revealed h4 {
+  margin-block: 0 0.25rem;
+  font-size: 1rem;
+}
+
+.practice-flow-revealed ol {
+  margin-block: 0.25rem 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
+.practice-flow-revealed .practice-flow-final-answer {
+  padding-block-start: 0.375rem;
+  border-block-start: 1px solid var(--lesson-divider);
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-review {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--practice-solution-inset);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-review h4 {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-revealed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+  margin-inline: var(--practice-flow-inset);
+  margin-block-end: var(--practice-flow-inset);
+  padding: var(--practice-solution-inset);
+  color: var(--lesson-ink);
+  background: var(--lesson-plot);
+}
+
+[data-theme=dark] .practice-flow-card[data-practice-retry] .practice-flow-revealed {
+  background: color-mix(in oklch, var(--lesson-panel) 65%, var(--lesson-accent-soft));
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-revealed h4 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-revealed ol {
+  margin-block: 0;
+  padding-inline-start: 1.5em;
+  list-style: decimal outside;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.practice-flow-step-formula {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-revealed .ms-math-row {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-revealed li::marker {
+  color: var(--lesson-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-final-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.25em;
+  margin-block-start: 0.375rem;
+  padding: 0;
+  border: 0;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-final-value {
+  font-weight: 600;
+}
+
+.practice-flow-card[data-practice-retry] .practice-flow-final-value .lesson-math {
+  font-weight: inherit;
+}
+
+.practice-success-burst {
+  position: absolute;
+  inset: -34px -14px -13px;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.practice-success-burst i {
+  position: absolute;
+  top: 44%;
+  left: 54%;
+  width: 8px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--orbit-action-ring);
+  animation: practice-success-particle 1080ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.practice-success-burst i:nth-child(even) {
+  background: var(--lesson-accent-text);
+}
+
+.practice-success-burst i:nth-child(1) { --x: -66px; --y: -14px; --turn: -65deg; }
+.practice-success-burst i:nth-child(2) { --x: -44px; --y: -25px; --turn: 70deg; }
+.practice-success-burst i:nth-child(3) { --x: -12px; --y: -27px; --turn: -100deg; }
+.practice-success-burst i:nth-child(4) { --x: 23px; --y: -25px; --turn: 110deg; }
+.practice-success-burst i:nth-child(5) { --x: 53px; --y: -16px; --turn: -85deg; }
+.practice-success-burst i:nth-child(6) { --x: 62px; --y: 12px; --turn: 125deg; }
+
+@keyframes practice-success-particle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.65);
+  }
+  36% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(var(--turn)) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-success-burst { display: none; }
+  .practice-success-burst i { animation: none; }
+}
+
+.practice-solution-title {
+  font-weight: 600;
+}
+
+.practice-flow .practice-solution {
+  border-color: var(--lesson-muted);
+}
+
+.practice-flow .practice-solution:focus-within {
+  border-color: var(--lesson-accent-text);
+  outline: 2px solid var(--lesson-accent-text);
+  outline-offset: 2px;
+}
+
+.practice-solution-document {
+  min-width: 0;
+}
+
+.practice-solution-document .ProseMirror {
+  min-height: 5.5rem;
+  padding: 0.625rem 0.75rem;
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.practice-flow .practice-symbols {
+  padding: 0.25rem;
+  background: var(--lesson-panel);
+}
+
+.practice-section .practice-flow-card .practice-symbols .ms-ui-button {
+  inline-size: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.125rem;
+  border-radius: var(--radius);
+  font-size: 1rem;
+}
+
+.practice-inline-math {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.practice-inline-math math-field {
+  display: block;
+  max-width: 100%;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  --caret-color: var(--lesson-accent-text);
+}
+
+.practice-inline-math math-field::part(menu-toggle),
+.practice-inline-math math-field::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
+@media (max-width: 38rem), (pointer: coarse) {
+  .practice-flow-answer input,
+  .practice-section .practice-flow-card .practice-flow-submit,
+  .practice-section .practice-flow-card .practice-flow-solution .practice-flow-submit {
+    min-height: 2.75rem;
+  }
+
+  .practice-section .practice-flow-card .practice-symbols .ms-ui-button {
+    inline-size: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
