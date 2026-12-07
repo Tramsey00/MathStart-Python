@@ -8,6 +8,7 @@ export declare const HintResultResponse:(value:unknown)=>boolean;
 export declare const RevealRequest:(value:unknown)=>boolean;
 export declare const RevealResultResponse:(value:unknown)=>boolean;
 export declare const AbandonRequest:(value:unknown)=>boolean;
+export declare const AttemptHistoryResponse:(value:unknown)=>boolean;
 export declare const PendingAttemptResponse:(value:unknown)=>boolean;
 export declare const ConflictEnvelope:(value:unknown)=>boolean;
 export declare const AuthenticationError:(value:unknown)=>boolean;

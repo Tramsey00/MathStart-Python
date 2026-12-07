@@ -140,8 +140,11 @@ def main():
     parser.add_argument('--prepare-only', action='store_true')
     parser.add_argument('--stop', action='store_true')
     parser.add_argument('--host-dev', action='store_true', help='Manage the prepared host-dev PostgreSQL and reload FastAPI')
+    parser.add_argument('--enable-profile-reset', action='store_true', help='Enable the local clean-profile action in host-dev')
     parser.add_argument('--container', action='store_true', help='Bind Vite to the container interface; public origin stays loopback')
     args = parser.parse_args()
+    if args.enable_profile_reset and (not args.host_dev or args.stop):
+        parser.error('--enable-profile-reset is only available when starting host-dev')
     dev = ROOT / 'var/local/dev'
     if args.stop:
         return request_stop(dev)
@@ -193,6 +196,7 @@ def supervise(args, dev, settings_path, settings, origin):
         raise RuntimeError('Node 24 and locked frontend dependencies required; see docs/local-development-host.md')
     # Private credentials belong only to the Python backend, never the Vite child.
     node_env = {k: v for k, v in os.environ.items() if not k.startswith('MATHSTART_')}
+    node_env['VITE_MATHSTART_HOST_DEV_PROFILE_RESET'] = '1' if args.enable_profile_reset else '0'
     node_env.update(NODE_ENV='development', MATHSTART_DEV_MODE='1',
         MATHSTART_DEV_ORIGIN=settings['MATHSTART_PUBLIC_ORIGIN'], MATHSTART_DEV_API_ORIGIN=f'http://127.0.0.1:{args.api_port}')
     if args.container:
@@ -241,6 +245,8 @@ def supervise(args, dev, settings_path, settings, origin):
         stage = 'FastAPI startup'
         stage_started = time.monotonic()
         backend_command = [sys.executable, str(ROOT / 'scripts/lesson_server.py'), '--env-file', str(settings_path), '--port', str(args.api_port)]
+        if args.enable_profile_reset:
+            backend_command.extend(['--host-dev-profile-reset', instance])
         sources = backend_sources() if args.host_dev else None
         children.append(subprocess.Popen(backend_command, cwd=ROOT, stdout=sys.stdout, stderr=sys.stderr, **options))
         deadline = time.monotonic() + 25
