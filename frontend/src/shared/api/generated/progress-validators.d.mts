@@ -6,6 +6,7 @@ export declare const SelfReportResultResponse:(value:unknown)=>boolean;
 export declare const CompletionHistoryListResponse:(value:unknown)=>boolean;
 export declare const AccountSkillProgressResponse:(value:unknown)=>boolean;
 export declare const AccountTopicProgressResponse:(value:unknown)=>boolean;
+export declare const AccountProgressSummaryResponse:(value:unknown)=>boolean;
 export declare const ConflictEnvelope:(value:unknown)=>boolean;
 export declare const AuthenticationError:(value:unknown)=>boolean;
 export declare const ForbiddenError:(value:unknown)=>boolean;

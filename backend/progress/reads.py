@@ -27,6 +27,20 @@ def skill_projection(session, owner, sid, code):
         reducer_version='progress-v1.1', self_reported=bool(reported))
 
 
+def active_skills():
+    return skill.c.active.is_(True)
+
+
+def account_skill_summary(session, owner):
+    total, mastered = session.execute(
+        sa.select(sa.func.count(skill.c.id),
+                  sa.func.count(state.c.skill_id).filter(state.c.status == 'MASTERED'))
+        .select_from(skill.outerjoin(state, sa.and_(state.c.skill_id == skill.c.id, state.c.user_id == owner)))
+        .where(active_skills())
+    ).one()
+    return {'user_id': str(owner), 'active_skill_count': total, 'mastered_skill_count': mastered}
+
+
 def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None):
     account = kind.startswith('account/')
     topics = kind.endswith('topics')
@@ -45,7 +59,7 @@ def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None)
             raise wire.invalid()
         after = value['key']
     if kind in ('skills', 'account/skills'):
-        statement = sa.select(skill.c.id, skill.c.code, skill.c.name).where(skill.c.active.is_(True)).order_by(skill.c.code)
+        statement = sa.select(skill.c.id, skill.c.code, skill.c.name).where(active_skills()).order_by(skill.c.code)
         if after: statement = statement.where(skill.c.code > after)
         rows = session.execute(statement.limit(size + 1)).all()
         keys = [row.code for row in rows]

@@ -48,5 +48,12 @@ export const progressOperations={
     "receipt": false,
     "request": null,
     "response": "AccountTopicProgressResponse"
+  },
+  "get_account_progress_summary": {
+    "path": "/api/v1/progress/account/summary/",
+    "method": "GET",
+    "receipt": false,
+    "request": null,
+    "response": "AccountProgressSummaryResponse"
   }
 } as const;

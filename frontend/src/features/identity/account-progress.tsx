@@ -3,6 +3,8 @@ import {Link} from 'react-router';
 import {createProgressClient, type AccountSkillProgress, type AccountTopicProgress,
   type ProgressResult, type SkillProgress} from '../../shared/api/progress-client';
 import {RequestScope} from '../../shared/api/request-scope';
+import {useProgressSummary} from './progress-summary';
+import {skillLabel} from './skill-labels';
 
 const api = createProgressClient();
 const percent = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2});
@@ -75,6 +77,7 @@ const readSkills: PageReader<AccountSkillProgress> = (cursor, signal) =>
 
 function SkillProgressList({refreshTopics}: {refreshTopics: () => void}) {
   const page = useProgressPage(readSkills);
+  const {refresh: refreshSummary} = useProgressSummary();
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [mutationScope] = useState(() => new RequestScope());
@@ -95,6 +98,7 @@ function SkillProgressList({refreshTopics}: {refreshTopics: () => void}) {
     if (result.ok || result.code === 'STATE_CONFLICT') {
       setMessage(result.ok ? 'Самооценка сохранена.' : 'У навыка уже есть оценённая работа. Самооценка недоступна.');
       refreshTopics();
+      void refreshSummary();
       await page.load(null);
     } else {
       setMessage('Не удалось подтвердить самооценку. Попробуйте ещё раз.');
@@ -106,18 +110,21 @@ function SkillProgressList({refreshTopics}: {refreshTopics: () => void}) {
     <h3 id="account-skills">Навыки</h3>
     {message && <p role="status">{message}</p>}
     {page.items.length > 0 && <ul className="account-progress-list">
-      {page.items.map(({name, has_assessed_evidence, self_report_available, progress}) => <li key={progress.skill_code}>
-        <h4>{name}</h4>
-        <p>{skillStatus[progress.status]}</p>
-        <ProgressNumbers mastery={progress.mastery} confidence={progress.confidence}/>
-        {!has_assessed_evidence && <p className="identity-hint">Оценённых подтверждений пока нет.</p>}
-        {progress.self_reported && <p className="identity-hint">Отмечен вами как знакомый.</p>}
-        {self_report_available && <button className="identity-secondary" type="button"
-          disabled={pending !== null} aria-label={`Отметить знакомым: ${name}`}
-          onClick={() => void report(progress.skill_code)}>
-          {pending === progress.skill_code ? 'Сохраняем…' : 'Отметить знакомым'}
-        </button>}
-      </li>)}
+      {page.items.map(({name, has_assessed_evidence, self_report_available, progress}) => {
+        const label = skillLabel(progress.skill_code, name);
+        return <li key={progress.skill_code}>
+          <h4>{label}</h4>
+          <p>{skillStatus[progress.status]}</p>
+          <ProgressNumbers mastery={progress.mastery} confidence={progress.confidence}/>
+          {!has_assessed_evidence && <p className="identity-hint">Оценённых подтверждений пока нет.</p>}
+          {progress.self_reported && <p className="identity-hint">Отмечен вами как знакомый.</p>}
+          {self_report_available && <button className="identity-secondary" type="button"
+            disabled={pending !== null} aria-label={`Отметить знакомым: ${label}`}
+            onClick={() => void report(progress.skill_code)}>
+            {pending === progress.skill_code ? 'Сохраняем…' : 'Отметить знакомым'}
+          </button>}
+        </li>;
+      })}
     </ul>}
     <PageStatus page={page} empty="Навыки пока не опубликованы."/>
   </section>;

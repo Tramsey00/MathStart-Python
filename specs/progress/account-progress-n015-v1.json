@@ -1,9 +1,29 @@
 {
   "operations": [
     {"path": "/api/v1/progress/account/skills/", "method": "get", "operation_id": "list_account_progress_skills", "tag": "Progress", "request": null, "response": "AccountSkillProgressResponse", "idempotency": false},
-    {"path": "/api/v1/progress/account/topics/", "method": "get", "operation_id": "list_account_progress_topics", "tag": "Progress", "request": null, "response": "AccountTopicProgressResponse", "idempotency": false}
+    {"path": "/api/v1/progress/account/topics/", "method": "get", "operation_id": "list_account_progress_topics", "tag": "Progress", "request": null, "response": "AccountTopicProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/summary/", "method": "get", "operation_id": "get_account_progress_summary", "tag": "Progress", "request": null, "response": "AccountProgressSummaryResponse", "idempotency": false}
   ],
   "$defs": {
+    "AccountProgressSummaryResponse": {
+      "description": "Counts all active skills and the active skills with the current owner's stored MASTERED status.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+            "active_skill_count": {"type": "integer", "minimum": 0},
+            "mastered_skill_count": {"type": "integer", "minimum": 0}
+          },
+          "required": ["user_id", "active_skill_count", "mastered_skill_count"]
+        },
+        "meta": {"$ref": "#/$defs/Meta"}
+      },
+      "required": ["data", "meta"]
+    },
     "AccountProgressMeta": {
       "type": "object",
       "additionalProperties": false,

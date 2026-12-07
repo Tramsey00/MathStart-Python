@@ -1,4 +1,5 @@
 import {SessionProvider} from '../features/identity/session';
+import {ProgressSummaryProvider} from '../features/identity/progress-summary';
 import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useMatches, useLocation } from "react-router";
 import type { Route } from "./+types/root";
@@ -84,4 +85,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   </>;
 }
 
-export default function App(){return <SessionProvider><AppContent/></SessionProvider>;}
+export default function App(){
+  return <SessionProvider><ProgressSummaryProvider><AppContent/></ProgressSummaryProvider></SessionProvider>;
+}

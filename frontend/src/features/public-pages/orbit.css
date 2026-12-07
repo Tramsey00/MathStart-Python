@@ -185,6 +185,52 @@
     transition: background-color 180ms ease, color 180ms ease;
 }
 
+.orbit-site .orbit-header-progress {
+    display: grid;
+    align-content: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 6px 12px;
+    margin-inline-start: auto;
+    border-radius: 12px;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.orbit-site .orbit-header-progress:hover {
+    background: var(--muted);
+}
+
+.orbit-site .orbit-header-progress:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.orbit-header-progress-track {
+    display: block;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--border);
+}
+
+.orbit-header-progress-fill {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+    transform-origin: left center;
+    transition: transform 240ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .orbit-header-progress-fill {
+        transition: none;
+    }
+}
+
 .orbit-site .lesson-theme-toggle {
     width: 46px;
     height: 46px;
@@ -1038,6 +1084,15 @@
         gap: 5px;
     }
 
+    .orbit-site .orbit-header-progress {
+        min-width: 76px;
+        text-align: center;
+    }
+
+    .orbit-header-progress-word {
+        display: none;
+    }
+
     .orbit-site .lesson-header-nav a {
         padding: 9px;
     }
@@ -1228,10 +1283,31 @@
     }
 }
 
+@media (max-width:540px) {
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 8px;
+        row-gap: 0;
+        padding-block: 4px;
+    }
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) .lesson-header-end {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+}
+
 @media (max-width:440px) {
 
     .orbit-site .lesson-header-nav {
         display: none;
+    }
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) .lesson-header-nav {
+        display: block;
+        margin-inline-end: auto;
     }
 
     .orbit-site .lesson-header .brand {

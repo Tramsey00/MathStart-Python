@@ -18,7 +18,7 @@ import './account-details.css';
 import './auth-appearance.css';
 export function IdentityShell({children,grades=[],catalogueHref='/materials'}:{children:ReactNode;grades?:readonly {title:string;href:string}[];catalogueHref?:string}){return <OrbitShell mainId="identity-main" grades={grades} catalogueHref={catalogueHref}><ValidationScope className="identity-page orbit-account">{children}</ValidationScope></OrbitShell>;}
 export function AuthPage(){
- const [params]=useSearchParams(),{user,status,refresh}=useSession();const raw=params.get('mode'),mode=['register','recover','verify','reset'].includes(raw??'')?raw:'login';
+ const [params]=useSearchParams(),{user,status,refresh,sessionChanged}=useSession();const raw=params.get('mode'),mode=['register','recover','verify','reset'].includes(raw??'')?raw:'login';
  const returnTo=safeReturn(params.get('return'));
  const [token,setToken]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[locked,setLocked]=useState(false);
  useEffect(()=>{const value=new URLSearchParams(location.hash.slice(1)).get('token')??'';if(value)setToken(value);if(location.hash)history.replaceState(null,'',location.pathname+location.search);},[]);
@@ -26,7 +26,7 @@ export function AuthPage(){
  async function action(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy||locked)return;setBusy(true);const form=e.currentTarget,data=new FormData(form);
   const r=mode==='recover'?await api.call('account_recover',{body:{username:String(data.get('username'))}}):mode==='verify'?await api.call('account_verify',{body:{token}}):await api.call('account_reset',{body:{token,new_password:String(data.get('new_password'))}});
   form.reset();setBusy(false);
-  if(r.ok){setLocked(true);setToken('');setMessage(mode==='recover'?'Если для этого логина доступно восстановление, запрос на письмо принят. Проверьте почту.':mode==='verify'?'Почта подтверждена. Теперь она доступна для восстановления.':'Пароль изменён. Войдите с новым паролем.');return;}
+  if(r.ok){if(mode==='reset'){sessionChanged();void refresh();}setLocked(true);setToken('');setMessage(mode==='recover'?'Если для этого логина доступно восстановление, запрос на письмо принят. Проверьте почту.':mode==='verify'?'Почта подтверждена. Теперь она доступна для восстановления.':'Пароль изменён. Войдите с новым паролем.');return;}
   if(r.error.code==='SERVICE_UNAVAILABLE'){setLocked(true);setMessage('Почтовая отправка сейчас недоступна. Доставка письма не подтверждена. Вход по логину продолжает работать.');}
   else if(r.error.outcome==='unknown'){setLocked(true);setMessage('Не удалось подтвердить результат. Откройте кабинет или попробуйте войти с новым паролем. Повторно эту операцию не отправляем.');}
   else setMessage(r.error.code==='INVALID_REQUEST'?'Ссылка недействительна или срок её действия истёк. Для нового пароля используйте 15–128 символов.':r.error.message+(r.error.retryAfterSeconds?` Повторите через ${r.error.retryAfterSeconds} с.`:''));
@@ -66,7 +66,7 @@ function GradeForm({grades,selectedGradeId,disabled,onSubmit}:{grades:Grade[];se
  </form>;
 }
 export function AccountPage(){
- const {user,status,refresh}=useSession(),[grades,setGrades]=useState<Grade[]>([]),[ownedState,setOwnedState]=useState<{owner:User['id'];data:IdentityContracts['account_state']['response']['data']}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[retryAt,setRetryAt]=useState(0);
+ const {user,status,refresh,sessionChanged}=useSession(),[grades,setGrades]=useState<Grade[]>([]),[ownedState,setOwnedState]=useState<{owner:User['id'];data:IdentityContracts['account_state']['response']['data']}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[retryAt,setRetryAt]=useState(0);
  useEffect(()=>{if(message!=='Класс сохранён.')return;const timer=window.setTimeout(()=>setMessage(current=>current==='Класс сохранён.'?'':current),4500);return()=>window.clearTimeout(timer);},[message]);
  const state=ownedState?.owner===user?.id?ownedState?.data:null;
  const accountRead=useRef(0);
@@ -81,7 +81,7 @@ export function AccountPage(){
   else if(action==='password')r=await api.call('account_password',{body:{current_password,new_password:String(data.get('new_password'))}});
   else r=await api.call('account_sessions',{body:{current_password}});
   form.querySelectorAll<HTMLInputElement>('input[type=password],input[name=current_password],input[name=new_password],input[name=confirm_password]').forEach(i=>i.value='');
-  if(r.ok){if(action==='password'||action==='sessions'){location.assign('/auth?mode=login');return;}await refresh();await load();setMessage(action==='email'?(data.get('email')?'Ссылка отправлена. Подтвердите новый адрес из письма.':'Почта удалена.'):'Класс сохранён.');}
+  if(r.ok){if(action==='password'||action==='sessions'){sessionChanged();location.assign('/auth?mode=login');return;}await refresh();await load();setMessage(action==='email'?(data.get('email')?'Ссылка отправлена. Подтвердите новый адрес из письма.':'Почта удалена.'):'Класс сохранён.');}
   else{if(r.error.code==='AUTHENTICATION_REQUIRED')await refresh();if(r.error.outcome==='unknown'){await refresh();await load();setBlocked(true);setMessage('Ответ не получен. Состояние обновлено; проверьте его перед новой операцией. Для продолжения обновите страницу.');}else setMessage(r.error.code==='AUTHENTICATION_REQUIRED'?'Проверьте текущий пароль. Если сессия истекла, войдите снова.':r.error.code==='INVALID_REQUEST'?'Проверьте адрес и новый пароль. Пароль: 15–128 символов, не распространённый и не похожий на логин.':r.error.message+(r.error.retryAfterSeconds?` Повторите через ${r.error.retryAfterSeconds} с.`:''));setRetryAt(Date.now()+(r.error.retryAfterSeconds??0)*1000);}
   setBusy(false);
  }
@@ -110,7 +110,7 @@ export function AccountPage(){
   }
   setBusy(false);
  }
- async function logout(){if(busy||blocked)return;setBusy(true);const r=await api.call('logout',{body:{}});if(r.ok){location.assign('/');return;}await refresh();setMessage('Не удалось подтвердить выход. Проверьте соединение и обновите страницу.');setBlocked(true);setBusy(false);}
+ async function logout(){if(busy||blocked)return;setBusy(true);const r=await api.call('logout',{body:{}});if(r.ok){sessionChanged();location.assign('/');return;}await refresh();setMessage('Не удалось подтвердить выход. Проверьте соединение и обновите страницу.');setBlocked(true);setBusy(false);}
  const [params,setParams]=useSearchParams();
  const requestedSection=params.get('section');
  const section=requestedSection==='account'||requestedSection==='security'||requestedSection==='history'||requestedSection==='progress'?requestedSection:'learn';

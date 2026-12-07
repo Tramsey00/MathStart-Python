@@ -13,7 +13,7 @@ from backend.users.service import validate_current, receipt_digest, receipt_key
 from .models import receipt
 from .service import ProgressService, locks
 from ._r03_v1 import ContractError, IdentityConflict
-from .reads import list_progress
+from .reads import account_skill_summary, list_progress
 import sqlalchemy as sa
 from jsonschema import Draft202012Validator, FormatChecker
 from backend.infrastructure.http.contracts import document
@@ -52,6 +52,10 @@ def install(app, identity, signer, public_release):
             user = session.get(User, auth.user_id)
             if user is None or not user.is_active: raise wire.authentication_required()
             validate_current(session, auth, user, identity.security.keys)
+            if action == 'account/summary':
+                wire.singleton_query(params, set())
+                return {'data': account_skill_summary(session, user.id),
+                        'meta': {'request_id': request_id, 'version': 'http-v1'}}
             if action != 'self-reports':
                 catalogue = public_release(uow).index['catalogue']['topics'] if action.endswith('topics') else None
                 data, pagination = list_progress(session, user.id, action, params, signer, topic_catalogue=catalogue)
