@@ -32,7 +32,7 @@ type Work = {
   revealed_without_work?: boolean;
   completed_after_reveal?: boolean;
   diagnosis_target?: string;
-  check_receipt?: {answer_revision: number};
+  check_receipt?: {answer_revision: number; outcome: NonNullable<Work['answer_result']> | Review['outcome']};
   answer_help?: {hint?: string | null; revealed?: {answer: string; steps: string[]}};
 };
 type SubmittedWork = {state: Work; next_answer_revision: number; next_solution_revision: number};
@@ -253,8 +253,13 @@ export function PracticeFlowEditor({
         check && {body: check.body, owner}, expectedOwner);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
-      if (check?.kind === 'assess' && next.state.answer_result && next.state.answer_result !== 'PENDING') {
-        void refreshProgressSummary();
+      if (check?.kind === 'assess') {
+        const revision = check.body.answer_revision;
+        const receipt = next.state.check_receipt;
+        const outcome = receipt?.answer_revision === revision ? receipt.outcome
+          : next.state.answer_revision === revision ? next.state.answer_result : null;
+        // Assessment stores this result and the Progress projection in the same commit.
+        if (outcome && outcome !== 'PENDING') void refreshProgressSummary();
       }
       focusResult = staged && check?.kind === 'assess' && next.state.answer_result === 'CORRECT';
       if (check && (check.kind !== 'assess' || next.state.answer_result !== 'PENDING')) {
@@ -309,7 +314,8 @@ export function PracticeFlowEditor({
           const latest = await exchange(path, signal, undefined, expectedOwner);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
-          if (active.kind === 'assess' && latest.state.answer_result && latest.state.answer_result !== 'PENDING') {
+          if (active.kind === 'assess' && latest.state.answer_revision >= active.body.answer_revision
+              && latest.state.answer_result && latest.state.answer_result !== 'PENDING') {
             void refreshProgressSummary();
           }
           delete retries.current[active.kind];

@@ -29,7 +29,7 @@ export function ProgressSummaryProvider({children}: {children: ReactNode}) {
     if (!request.isCurrent()) return;
 
     const value = result.ok ? result.value.data : null;
-    setSnapshot(value && value.user_id === owner && value.active_skill_count > 0
+    setSnapshot(value && value.user_id === owner && value.active_skill_count > 0 && value.average_mastery !== null
       && value.mastered_skill_count <= value.active_skill_count ? value : null);
   }, [owner, scope]);
 

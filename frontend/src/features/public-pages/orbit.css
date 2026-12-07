@@ -209,6 +209,11 @@
     outline-offset: 2px;
 }
 
+.orbit-header-progress-secondary {
+    color: var(--muted-foreground);
+    font-size: 11px;
+}
+
 .orbit-header-progress-track {
     display: block;
     height: 5px;
@@ -1086,6 +1091,8 @@
 
     .orbit-site .orbit-header-progress {
         min-width: 76px;
+        padding-inline: 6px;
+        font-size: 12px;
         text-align: center;
     }
 
@@ -1283,7 +1290,7 @@
     }
 }
 
-@media (max-width:540px) {
+@media (max-width:600px) {
 
     .orbit-site .lesson-header-inner:has(.orbit-header-progress) {
         display: grid;

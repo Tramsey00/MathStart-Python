@@ -32,13 +32,17 @@ def active_skills():
 
 
 def account_skill_summary(session, owner):
-    total, mastered = session.execute(
+    total, mastered, mastery_sum = session.execute(
         sa.select(sa.func.count(skill.c.id),
-                  sa.func.count(state.c.skill_id).filter(state.c.status == 'MASTERED'))
+                  sa.func.count(state.c.skill_id).filter(state.c.status == 'MASTERED'),
+                  sa.func.sum(state.c.mastery))
         .select_from(skill.outerjoin(state, sa.and_(state.c.skill_id == skill.c.id, state.c.user_id == owner)))
         .where(active_skills())
     ).one()
-    return {'user_id': str(owner), 'active_skill_count': total, 'mastered_skill_count': mastered}
+    average = ((mastery_sum or Decimal(0)) / total).quantize(
+        Decimal('0.1'), rounding=ROUND_HALF_UP) if total else None
+    return {'user_id': str(owner), 'active_skill_count': total, 'mastered_skill_count': mastered,
+            'average_mastery': average}
 
 
 def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None):
