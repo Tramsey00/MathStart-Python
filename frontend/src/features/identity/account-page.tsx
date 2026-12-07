@@ -2,6 +2,8 @@ import {PasswordChangeForm} from './password-change-form';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {AuthModeTransition} from './auth-mode-transition';
 import {Link,useSearchParams} from 'react-router';
+import {AccountAttemptHistory} from './account-attempt-history';
+import {AccountProgress} from './account-progress';
 import {api,safeReturn,useSession,type User} from './session';
 import {AuthForm,PasswordField} from './auth-form';
 import {Brand} from '../../shared/ui/brand';
@@ -68,8 +70,9 @@ export function AccountPage(){
  useEffect(()=>{if(message!=='Класс сохранён.')return;const timer=window.setTimeout(()=>setMessage(current=>current==='Класс сохранён.'?'':current),4500);return()=>window.clearTimeout(timer);},[message]);
  const state=ownedState?.owner===user?.id?ownedState?.data:null;
  const accountRead=useRef(0);
+ const onboardingReceipt=useRef<{owner:User['id'];grade:NonNullable<User['selected_grade_id']>;key:string}|null>(null);
  async function load(){const owner=user?.id;if(!owner)return;const sequence=++accountRead.current;const r=await api.call('account_state',{});if(sequence!==accountRead.current)return;if(r.ok)setOwnedState({owner,data:r.value.data});else setMessage(r.error.message);}
- useEffect(()=>{if(status==='ready'&&!user)location.replace('/auth?mode=login&return=%2Faccount%2F');if(status==='ready'&&user){void load();void (async()=>{let cursor:string|undefined;let all:Grade[]=[];do{const r=await api.call('list_grades',{query:{page_size:100,...(cursor?{cursor}:{})}});if(!r.ok){setMessage(r.error.message);return;}all=all.concat(r.value.data);cursor=r.value.meta.pagination?.next_cursor??undefined;}while(cursor);setGrades(all);})();}},[status,user?.id]);
+ useEffect(()=>{if(status==='ready'&&!user)location.replace('/auth?mode=login&return='+encodeURIComponent('/account/'+location.search));if(status==='ready'&&user){void load();void (async()=>{let cursor:string|undefined;let all:Grade[]=[];do{const r=await api.call('list_grades',{query:{page_size:100,...(cursor?{cursor}:{})}});if(!r.ok){setMessage(r.error.message);return;}all=all.concat(r.value.data);cursor=r.value.meta.pagination?.next_cursor??undefined;}while(cursor);setGrades(all);})();}},[status,user?.id]);
  async function perform(e:FormEvent<HTMLFormElement>,action:'grade'|'email'|'password'|'sessions'){
   e.preventDefault();if(busy||blocked)return;if(Date.now()<retryAt){setMessage(`Повторите через ${Math.ceil((retryAt-Date.now())/1000)} с.`);return;}const form=e.currentTarget,data=new FormData(form);setBusy(true);setMessage('');
   const current_password=String(data.get('current_password'));let r:ApiResult<unknown>;
@@ -82,11 +85,37 @@ export function AccountPage(){
   else{if(r.error.code==='AUTHENTICATION_REQUIRED')await refresh();if(r.error.outcome==='unknown'){await refresh();await load();setBlocked(true);setMessage('Ответ не получен. Состояние обновлено; проверьте его перед новой операцией. Для продолжения обновите страницу.');}else setMessage(r.error.code==='AUTHENTICATION_REQUIRED'?'Проверьте текущий пароль. Если сессия истекла, войдите снова.':r.error.code==='INVALID_REQUEST'?'Проверьте адрес и новый пароль. Пароль: 15–128 символов, не распространённый и не похожий на логин.':r.error.message+(r.error.retryAfterSeconds?` Повторите через ${r.error.retryAfterSeconds} с.`:''));setRetryAt(Date.now()+(r.error.retryAfterSeconds??0)*1000);}
   setBusy(false);
  }
+ async function completeLearning(){
+  const selected=user?.selected_grade_id;
+  if(!user||selected==null||user.onboarding_complete||busy||blocked)return;
+  if(Date.now()<retryAt){setMessage(`Повторите через ${Math.ceil((retryAt-Date.now())/1000)} с.`);return;}
+  if(onboardingReceipt.current?.owner!==user.id||onboardingReceipt.current.grade!==selected){
+   onboardingReceipt.current={owner:user.id,grade:selected,key:crypto.randomUUID()};
+  }
+  setBusy(true);setMessage('');
+  const result=await api.call('complete_onboarding',{
+   body:{selected_grade_id:selected,mode:'START_ZERO'},idempotencyKey:onboardingReceipt.current.key,
+  });
+  if(result.ok||result.error.outcome==='unknown'||result.error.code==='AUTHENTICATION_REQUIRED'){
+   await refresh();
+  }
+  if(result.ok){
+   onboardingReceipt.current=null;
+   setMessage('Настройка завершена.');
+  }else if(result.error.outcome==='unknown'){
+   setMessage('Ответ не получен. Проверьте обновлённое состояние настройки.');
+  }else{
+   setMessage(result.error.message+(result.error.retryAfterSeconds?` Повторите через ${result.error.retryAfterSeconds} с.`:''));
+   setRetryAt(Date.now()+(result.error.retryAfterSeconds??0)*1000);
+  }
+  setBusy(false);
+ }
  async function logout(){if(busy||blocked)return;setBusy(true);const r=await api.call('logout',{body:{}});if(r.ok){location.assign('/');return;}await refresh();setMessage('Не удалось подтвердить выход. Проверьте соединение и обновите страницу.');setBlocked(true);setBusy(false);}
  const [params,setParams]=useSearchParams();
- const section=params.get('section')==='account'?'account':params.get('section')==='security'?'security':'learn';
+ const requestedSection=params.get('section');
+ const section=requestedSection==='account'||requestedSection==='security'||requestedSection==='history'||requestedSection==='progress'?requestedSection:'learn';
  const grade=grades.find(g=>g.id===user?.selected_grade_id);
- const sections=[{id:'learn',label:'Мой класс',icon:'book'},{id:'account',label:'Аккаунт',icon:'user'},{id:'security',label:'Безопасность',icon:'shield'}] as const;
+ const sections=[{id:'learn',label:'Мой класс',icon:'book'},{id:'progress',label:'Прогресс',icon:'progress'},{id:'history',label:'История',icon:'history'},{id:'account',label:'Аккаунт',icon:'user'},{id:'security',label:'Безопасность',icon:'shield'}] as const;
  const heading=sections.find(s=>s.id===section)!.label;
  const catalogueHref=grade?`/materials?grade=${grade.number}-klass`:'/materials';
  return <IdentityShell catalogueHref={catalogueHref} grades={grades.map(g=>({title:g.title,href:`/materials?grade=${g.number}-klass`}))}>
@@ -95,13 +124,21 @@ export function AccountPage(){
  <aside className="account-sidebar" aria-label="Личный кабинет"><div className="account-profile">{status==='ready'&&user&&<><strong>{user.username}</strong><span>Ваш аккаунт</span></>}</div>
  <nav className="account-nav" aria-label="Разделы кабинета">{sections.map(s=><button type="button" key={s.id} disabled={busy} aria-current={section===s.id?'page':undefined} onClick={()=>{setParams(s.id==='learn'?{}:{section:s.id});setMessage('');}}><IdentityIcon name={s.icon}/><span>{s.label}</span></button>)}</nav>
  {status==='ready'&&user&&<button className="account-logout" disabled={busy||blocked} onClick={()=>void logout()}><IdentityIcon name="logout"/><span>Выйти</span></button>}</aside>
- <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2><p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p></header>
+ <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
  {status==='checking'?null:status==='error'?<div className="account-pane identity-retry"><p role="status">Не удалось проверить вход. Проверьте соединение.</p><button className="identity-button" onClick={()=>void refresh()}>Попробовать снова</button></div>:user&&<>
  {message&&<p className="account-feedback" data-tone={message==='Класс сохранён.'?'success':undefined} role="status">{message}</p>}
  {section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
  <div className="orbit-learning-intro"><h2>{grade?grade.title:'С чего начнём?'}</h2><p className="identity-hint">Выберите класс и сохраните изменения.</p></div>
  {grades.length>0&&<GradeForm key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
+ <div className="account-learning-actions">
+ {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
+ <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>
+ <Link to="/account/?section=progress" className="identity-secondary">Посмотреть прогресс</Link>
+ {!user.onboarding_complete&&<p className="identity-hint">Диагностика пока недоступна.</p>}
+ </div>
  </section>}
+ {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}
+ {section==='progress'&&<AccountProgress key={user.id} gradeId={user.selected_grade_id}/>}
  {section==='account'&&<section className="account-pane" aria-label="Настройки аккаунта"><dl className="account-login"><dt>Логин</dt><dd>{user.username}</dd></dl><h3>Почта для восстановления</h3>
  {!state?message&&<button className="identity-secondary" onClick={()=>void load()}>Повторить</button>:<><p className="account-email">{state.email??'Почта не добавлена'}{state.email&&<span>{state.email_verified?'Подтверждена':'Ожидает подтверждения'}</span>}</p><p className="identity-hint">Почта необязательна. Без подтверждённого адреса восстановить доступ по email невозможно.</p>
  {!state.mail_available&&<p className="identity-notice">Почтовая отправка пока не подключена. Добавить и подтвердить адрес можно будет после подключения сервиса.</p>}

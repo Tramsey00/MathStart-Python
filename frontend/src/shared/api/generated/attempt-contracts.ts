@@ -1,5 +1,6 @@
 // Generated canonical Attempt types and operation policy.
 import type {components} from './openapi';
+import type {components as historyComponents} from './attempt-history-contracts';
 export interface AttemptContracts {
 create_attempt:{request:components['schemas']['CreateAttemptRequest'];response:components['schemas']['AttemptResponse']};
 list_attempts:{request:never;response:components['schemas']['AttemptListResponse']};
@@ -9,6 +10,7 @@ submit_attempt:{request:components['schemas']['SubmitRequest'];response:componen
 request_hint:{request:components['schemas']['HintRequest'];response:components['schemas']['HintResultResponse']};
 reveal_attempt:{request:components['schemas']['RevealRequest'];response:components['schemas']['RevealResultResponse']};
 abandon_attempt:{request:components['schemas']['AbandonRequest'];response:components['schemas']['AttemptResponse']};
+list_attempt_history:{request:never;response:historyComponents['schemas']['AttemptHistoryResponse']};
 }
 export const attemptOperations={
   "create_attempt": {
@@ -66,5 +68,12 @@ export const attemptOperations={
     "receipt": true,
     "request": "AbandonRequest",
     "response": "AttemptResponse"
+  },
+  "list_attempt_history": {
+    "path": "/api/v1/attempts/history/",
+    "method": "GET",
+    "receipt": false,
+    "request": null,
+    "response": "AttemptHistoryResponse"
   }
 } as const;

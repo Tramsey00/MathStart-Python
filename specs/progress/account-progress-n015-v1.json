@@ -1,0 +1,57 @@
+{
+  "operations": [
+    {"path": "/api/v1/progress/account/skills/", "method": "get", "operation_id": "list_account_progress_skills", "tag": "Progress", "request": null, "response": "AccountSkillProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/topics/", "method": "get", "operation_id": "list_account_progress_topics", "tag": "Progress", "request": null, "response": "AccountTopicProgressResponse", "idempotency": false}
+  ],
+  "$defs": {
+    "AccountProgressMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {"type": "string", "format": "uuid"},
+        "version": {"const": "http-v1"},
+        "pagination": {"$ref": "#/$defs/Pagination"}
+      },
+      "required": ["request_id", "version", "pagination"]
+    },
+    "AccountSkillProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "has_assessed_evidence": {"type": "boolean"},
+        "self_report_available": {"type": "boolean"},
+        "progress": {"$ref": "#/$defs/SkillProgress"}
+      },
+      "required": ["name", "has_assessed_evidence", "self_report_available", "progress"]
+    },
+    "AccountTopicProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "pattern": "^/(?!/)[A-Za-z0-9/_-]+/?$"},
+        "progress": {"$ref": "#/$defs/TopicProgress"}
+      },
+      "required": ["title", "url", "progress"]
+    },
+    "AccountSkillProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountSkillProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    },
+    "AccountTopicProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountTopicProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    }
+  }
+}

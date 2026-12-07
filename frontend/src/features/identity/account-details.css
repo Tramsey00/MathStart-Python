@@ -95,3 +95,53 @@
 @media(max-width:360px) {
     .account-page-content .lesson-header-inner { padding-inline: 16px; gap: 8px; }
 }
+
+.account-attempt-list,
+.account-progress-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.account-attempt-row,
+.account-progress-list > li {
+    padding-block: 16px;
+    border-block-start: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.account-attempt-meta,
+.account-learning-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 16px;
+}
+
+.account-attempt-meta time { color: var(--muted-foreground); }
+.account-attempt-statement { margin: 8px 0; }
+.account-attempt-answer { white-space: pre-wrap; }
+.account-attempt-row summary {
+    width: fit-content;
+    padding-block: 10px;
+    color: var(--primary);
+    cursor: pointer;
+}
+.account-attempt-row summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.account-progress { display: grid; gap: 16px; }
+.account-progress-list h4 { margin: 0; font-size: 1rem; }
+.account-progress-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-block: 12px;
+}
+.account-progress-numbers dt { color: var(--muted-foreground); }
+.account-progress-numbers dd { margin: 0; font-variant-numeric: tabular-nums; }
+.account-learning-actions { margin-block-start: 24px; }
+.account-learning-actions > p { flex-basis: 100%; margin: 0; }
+
+@media(max-width:760px) {
+    .orbit-account .account-nav { flex-wrap: wrap; }
+    .orbit-account .account-nav button { flex: 1 0 auto; }
+}
