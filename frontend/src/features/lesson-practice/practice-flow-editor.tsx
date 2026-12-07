@@ -4,6 +4,7 @@ import { isRetryPractice, type PublicExercise } from '../../shared/exercise/disp
 import { LessonSource } from '../../shared/lesson/source-renderer';
 import { fractionNode, mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
 import { Button } from '../../shared/ui/components';
+import { useProgressSummary } from '../identity/progress-summary';
 import type { SolutionDocument, SolutionEditorHandle } from './solution-editor';
 import './practice-flow.css';
 
@@ -166,6 +167,7 @@ export function PracticeFlowEditor({
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
+  const {refresh: refreshProgressSummary} = useProgressSummary();
   const path = '/api/v1/practice/' + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
   const withSolution = exercise.practice_kind === 'ANSWER_AND_SOLUTION';
   const staged = isRetryPractice(exercise);
@@ -251,6 +253,9 @@ export function PracticeFlowEditor({
         check && {body: check.body, owner}, expectedOwner);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
+      if (check?.kind === 'assess' && next.state.answer_result && next.state.answer_result !== 'PENDING') {
+        void refreshProgressSummary();
+      }
       focusResult = staged && check?.kind === 'assess' && next.state.answer_result === 'CORRECT';
       if (check && (check.kind !== 'assess' || next.state.answer_result !== 'PENDING')) {
         delete retries.current[check.kind];
@@ -304,6 +309,9 @@ export function PracticeFlowEditor({
           const latest = await exchange(path, signal, undefined, expectedOwner);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
+          if (active.kind === 'assess' && latest.state.answer_result && latest.state.answer_result !== 'PENDING') {
+            void refreshProgressSummary();
+          }
           delete retries.current[active.kind];
           if (staged && latest.state.answer_result === 'CORRECT') {
             focusResult = true;

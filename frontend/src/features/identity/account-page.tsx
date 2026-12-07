@@ -1,5 +1,5 @@
 import {PasswordChangeForm} from './password-change-form';
-import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {AuthModeTransition} from './auth-mode-transition';
 import {Link,useSearchParams} from 'react-router';
 import {AccountAttemptHistory} from './account-attempt-history';
@@ -16,6 +16,9 @@ import type {ApiResult} from '../../shared/api/client';
 import './identity.css';
 import './account-details.css';
 import './auth-appearance.css';
+const HostDevProfileReset = import.meta.env.DEV && import.meta.env.VITE_MATHSTART_HOST_DEV_PROFILE_RESET === '1'
+ ? lazy(() => import('./host-dev-profile-reset').then(module => ({default: module.HostDevProfileReset})))
+ : null;
 export function IdentityShell({children,grades=[],catalogueHref='/materials'}:{children:ReactNode;grades?:readonly {title:string;href:string}[];catalogueHref?:string}){return <OrbitShell mainId="identity-main" grades={grades} catalogueHref={catalogueHref}><ValidationScope className="identity-page orbit-account">{children}</ValidationScope></OrbitShell>;}
 export function AuthPage(){
  const [params]=useSearchParams(),{user,status,refresh,sessionChanged}=useSession();const raw=params.get('mode'),mode=['register','recover','verify','reset'].includes(raw??'')?raw:'login';
@@ -147,5 +150,7 @@ export function AccountPage(){
  {section==='security'&&<section className="account-pane" aria-label="Защита аккаунта"><h3>Сменить пароль</h3><p className="identity-hint">После смены все устройства выйдут из аккаунта, включая это. Затем войдите с новым паролем.</p><PasswordChangeForm disabled={busy||blocked} onSubmit={e=>void perform(e,'password')}/>
  <div className="account-devices"><h3>Выйти со всех устройств</h3><p className="identity-hint">Завершите все сеансы, если входили на чужом устройстве. Это устройство тоже выйдет из аккаунта.</p><form onSubmit={e=>void perform(e,'sessions')}><fieldset disabled={busy||blocked}><PasswordField name="current_password" label="Текущий пароль"/><button className="identity-secondary" type="submit">Выйти везде</button></fieldset></form></div></section>}
  </>}
+ {HostDevProfileReset && section==='learn' &&
+  <Suspense fallback={null}><HostDevProfileReset disabled={busy||blocked} onBusy={setBusy}/></Suspense>}
  </main></div></IdentityShell>;
 }
