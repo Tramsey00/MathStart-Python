@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import re
 
-from .package import BankError, PRIMARY_TOPICS
+from backend.knowledge.vocabulary import LABELS
+from .package import BankError
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'specs/exercises/proposed-bank-grades-5-10.md'
@@ -51,7 +52,14 @@ def compile_rows():
     index, cards = text.split('## 3. Карточки\n')
     cards = cards.split('## 4. Итоговая проверка покрытия')[0]
     lessons = catalogue()
-    names = dict(re.findall(r'^\| `(\w+)` \| ([^|]+?) \|', index, re.M))
+    # Reviewed amendments to the private editorial map. Never reuse these IDs for the draft slice.
+    revisions = {
+        'b5b3': ('distributive_property', 'arithmetic_laws'),
+        'b5d2': ('combine_like_terms', 'expression_value'),
+        'b6g1': ('linear_one_step', 'sign_rules_mul_div'),
+        'b6g2': ('linear_parentheses', 'expand_parentheses'),
+        'b6g3': ('linear_one_step', 'sign_rules_add_sub'),
+    }
     links = {}
     for line in index.splitlines():
         if '](/materials/' not in line:
@@ -84,11 +92,16 @@ def compile_rows():
                  for line in raw_solution.splitlines() if line and not line.startswith(('   ', '**Вопрос'))]
         note = re.search(r'Вопрос реализации · ([^.]+)\.', check)
         suffix = '-' + FORMS[note[1]] if note else ''
+        if code in revisions:
+            primary, prior = revisions[code]
+            if prior != skill:
+                raise BankError('Unexpected skill revision')
+            secondary = [prior]
         row = dict(code=code, version=1, topic=doc['slug'], primary=primary, secondary=secondary,
                    schema=f'practice-retry-{MODES[mode]}{suffix}-v1',
-                   difficulty=4 if secondary else 2 if mode == 'Только ответ' else 3,
+                   difficulty=4 if code.endswith(("geo4", "stat4")) else 2 if mode == 'Только ответ' else 3,
                    provenance='grades-5-10-v1/' + code, statement=statement, answer=answer,
-                   variants=[], solution=steps, card={'title': names[primary]},
+                   variants=[], solution=steps, card={'title': LABELS[primary][0]},
                    catalogue={k: doc[k] for k in ('grade', 'subject', 'section')} | {'url': url})
         if 'geo4' in code:
             row['card']['figure'] = figure(intro, code, 'statement')
@@ -106,11 +119,11 @@ def main():
         raise BankError('Frontend discovery list differs from the editorial topic map')
     OUTPUT.mkdir(parents=True, exist_ok=True)
     archive = read(ROOT / 'specs/exercises/grades-5-10-archive.json')
-    for name, items in [('full', rows), ('compatible', [r for r in rows if r['primary'] in PRIMARY_TOPICS])]:
-        payload = {'bank_version': 'grades-5-10-v1', 'exercises': items, 'archive': archive}
-        (OUTPUT / f'{name}.json').write_bytes(json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                                                         indent=2).encode('utf-8'))
-        print(name, len(items), len({r['topic'] for r in items}))
+    payload = {'bank_version': 'grades-5-10-v1', 'exercises': rows, 'archive': archive,
+               'knowledge': LABELS}
+    (OUTPUT / 'full-skills.json').write_bytes(json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                                        indent=2).encode('utf-8'))
+    print(len(rows), len({r['topic'] for r in rows}), len(LABELS))
 
 
 if __name__ == '__main__':

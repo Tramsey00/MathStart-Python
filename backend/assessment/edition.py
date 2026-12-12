@@ -1,11 +1,12 @@
-"""Operator-only publication of the reviewed edition. Never install Knowledge here."""
-from collections import Counter
+"""Operator-only publication of the reviewed edition. Knowledge, Content and Assessment share one transaction."""
+from collections import Counter, defaultdict
 
 import sqlalchemy as sa
 
 from backend.content.topic_skill_model import content_page
-from backend.knowledge.graph import PILOT_VERSION
-from backend.knowledge.models import skill
+from backend.content.topic_skills import store_grade_mappings
+from backend.knowledge.grades import install_grades
+from backend.knowledge.vocabulary import LABELS
 from backend.math_validation.bank_answers import normalize
 from backend.models.baseline import metadata
 
@@ -13,6 +14,21 @@ from .bank import lock_bank, store_candidate
 from .models import exercise, version
 from .package import BankError, PRIMARY_TOPICS, retirement_targets, summarize, validate_row
 from .templates import TEMPLATES
+
+
+def skill_plan(rows):
+    grades = defaultdict(set)
+    roles = {}
+    for row in rows:
+        grade = int(row['catalogue']['grade'].split('-')[0])
+        for code in [row['primary'], *row['secondary']]:
+            grades[code].add(grade)
+            key = row['topic'], code
+            if code == row['primary']:
+                roles[key] = 'PRIMARY'
+            else:
+                roles.setdefault(key, 'SECONDARY')
+    return grades, roles
 
 
 def validate_edition(rows, archive):
@@ -31,10 +47,19 @@ def validate_edition(rows, archive):
         counts[template.practice_kind] += 1
     summary = summarize(rows)
     sizes = (len(rows), len(summary['topics']), counts['ANSWER_ONLY'], counts['ANSWER_AND_SOLUTION'])
-    if sizes not in ((150, 66, 84, 66), (25, 9, 14, 11)):
+    if sizes != (150, 66, 84, 66) or summary['primary'].keys() != LABELS.keys():
         raise BankError('Edition coverage differs from reviewed plan')
     summary['practice'] = dict(counts)
-    summary['pending_skills'] = sorted(set(summary['primary']) - PRIMARY_TOPICS.keys())
+    grades, roles = skill_plan(rows)
+    if grades.keys() != LABELS.keys():
+        raise BankError('Unexpected secondary skill')
+    summary['knowledge'] = {
+        code: dict(name=LABELS[code][0], grades=sorted(grades[code]),
+                   action='reuse' if code in PRIMARY_TOPICS else 'activate')
+        for code in sorted(grades)
+    }
+    summary['topic_skills'] = [dict(topic=slug, skill=code, role=role)
+                               for (slug, code), role in sorted(roles.items())]
     return summary
 
 
@@ -57,19 +82,15 @@ def resolve(connection, rows):
 
 
 def publish_edition(engine, rows, archive):
-    if validate_edition(rows, archive)['pending_skills']:
-        raise BankError('Full edition awaits a reviewed Knowledge and Progress contract')
+    validate_edition(rows, archive)
+    grades, roles = skill_plan(rows)
     incoming = {row['code']: row['version'] for row in rows}
     targets = retirement_targets(rows, archive)
     with engine.connect().execution_options(isolation_level='READ COMMITTED') as connection, connection.begin():
         lock_bank(connection)
         topics = resolve(connection, rows)
-        codes = {row['primary'] for row in rows}
-        skills = dict(connection.execute(sa.select(skill.c.code, skill.c.id).where(
-            skill.c.code.in_(codes), skill.c.active.is_(True), skill.c.graph_version == PILOT_VERSION
-        ).order_by(skill.c.id).with_for_update(read=True)).all())
-        if skills.keys() != codes:
-            raise BankError('Missing active Knowledge skill')
+        skills = install_grades(connection, grades)
+        store_grade_mappings(connection, roles, topics, skills)
         e, v = exercise.c, version.c
         current = dict(connection.execute(sa.select(e.code, v.version).join(version, v.exercise_id == e.id)
             .where(e.topic_id.in_(list(topics.values())), v.status == 'PUBLISHED')).all())

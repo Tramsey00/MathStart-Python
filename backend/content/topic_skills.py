@@ -6,6 +6,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 
 from backend.knowledge.models import skill
+from backend.knowledge.vocabulary import LABELS, VERSION
 from backend.models.baseline import metadata
 
 from .topic_skill_model import content_page, topic_skill
@@ -44,7 +45,7 @@ def read_topic_skills(database, content_page_id: int) -> tuple[TopicSkillRead, .
         .order_by(link.position, node.code)).all()
     if not rows:
         return None
-    return tuple(TopicSkillRead(*row) for row in rows if row.code is not None)
+    return tuple(TopicSkillRead(row.code, LABELS.get(row.code, (row.name,))[0], *row[2:]) for row in rows if row.code is not None)
 
 
 def validate_pilot_mappings(package) -> tuple[tuple[str, str], ...]:
@@ -107,3 +108,30 @@ def store_pilot_mappings(connection, pairs, pages, skills) -> int:
         for page_id, skill_id in sorted(keys)
     ])
     return len(keys)
+
+
+def store_grade_mappings(connection, roles, pages, skills):
+    """Reuse exact pilot pairs. A topic can exercise several primary skills."""
+    pairs = {(pages[slug], skills[code]): role for (slug, code), role in roles.items()}
+    link = topic_skill.c
+    existing = connection.execute(sa.select(topic_skill).where(sa.or_(
+        link.content_page_id.in_(list(pages.values())), link.mapping_version == VERSION
+    )).with_for_update()).mappings()
+    pilot = {(pages[slug], skills[code]) for slug, code in APPROVED_PAIRS}
+    found = set()
+    for row in existing:
+        key = row['content_page_id'], row['skill_id']
+        if (row['mapping_version'] != (MAPPING_VERSION if key in pilot else VERSION)
+                or row['role'] != pairs.get(key) or row['importance'] != 1
+                or row['position'] != (0 if key in pilot else 1 if row['role'] == 'PRIMARY' else 2)):
+            raise TopicSkillError('Unexpected topic skill mapping')
+        found.add(key)
+    if found != pilot and found != pairs.keys():
+        raise TopicSkillError('Incomplete topic skill inventory')
+    if found == pilot:
+        connection.execute(topic_skill.insert(), [
+            dict(id=uuid4(), content_page_id=page, skill_id=node, role=pairs[page, node],
+                 importance=Decimal(1), position=1 if pairs[page, node] == 'PRIMARY' else 2,
+                 mapping_version=VERSION)
+            for page, node in sorted(pairs.keys() - found)
+        ])

@@ -180,6 +180,8 @@ def read_package(path, *, include_scope=False):
         raise BankError('Oversized bank package')
     data = decode_json(raw)
     required = {'bank_version', 'exercises'}
+    if isinstance(data, dict) and data.get('bank_version') == 'grades-5-10-v1':
+        required.add('knowledge')
     if (not isinstance(data, dict) or not required <= data.keys() <= required | {'archive'}
             or data['bank_version'] not in {'pilot-v1', 'practice-v2-slice', PRACTICE_TOPIC_SLICE,
                                             PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY, 'grades-5-10-v1'}
@@ -190,10 +192,9 @@ def read_package(path, *, include_scope=False):
     bank_version = data['bank_version']
     scoped = bank_version != 'pilot-v1'
     if bank_version == 'grades-5-10-v1':
-        # Pin the two reviewed inputs (including both SVGs per figure) separately from operator approval.
-        if sha256(raw).hexdigest() not in {
-                '16180328bdd026e4889caa5dcdcdc0eed70488c98b7845128490ab466503b9c8',
-                'e8018afb9f6127a211bb2d1c47d7692f44770d4bf2cc582df64bf92a6a9703b3'}:
+        from backend.knowledge.vocabulary import LABELS
+        if (sha256(raw).hexdigest() != 'fc03e8605c4bf36a58e4f58f848fd048be6b30b3c99dad793a7d236f821819d4'
+                or data['knowledge'] != {k: list(v) for k, v in LABELS.items()}):
             raise BankError('Unrecognized grades 5–10 edition')
         from .edition import validate_edition
         coverage = validate_edition(rows, archive)
