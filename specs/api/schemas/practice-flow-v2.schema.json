@@ -1,5 +1,14 @@
 {
   "$defs": {
+    "PracticeFigure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alt", "svg"],
+      "properties": {
+        "alt": {"type": "string", "minLength": 1, "maxLength": 512},
+        "svg": {"type": "string", "maxLength": 32768, "pattern": "^[A-Za-z0-9+/]+={0,2}$"}
+      }
+    },
     "PracticeSolutionDocument": {
       "type": "object",
       "additionalProperties": false,
@@ -313,6 +322,7 @@
                       "type": "string",
                       "maxLength": 512
                     },
+                    "figure": {"$ref": "#/$defs/PracticeFigure"},
                     "steps": {
                       "type": "array",
                       "minItems": 1,

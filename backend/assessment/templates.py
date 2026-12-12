@@ -1,6 +1,8 @@
 """Pilot v1 public input templates. Field metadata describes input shape only."""
 from dataclasses import dataclass
 
+from backend.math_validation.bank_answers import FORMS
+
 PRACTICE_POLICY = "two-errors-v1"
 PRACTICE_FLOW = "answer-first-v2"
 RETRY_PRACTICE_FLOW = "answer-first-retry-v1"
@@ -19,6 +21,11 @@ def matches_public_contract(template, public):
     immutable version, never patching an already published exercise.
     """
     expected = template.public_contract()
+    if template.retry_flow and isinstance(public, dict) and 'practice_card' in public:
+        card = public['practice_card']
+        if not isinstance(card, dict) or set(card) not in ({'title'}, {'title', 'figure'}):
+            return False
+        expected['practice_card'] = card
     if public == expected:
         return True
     if template.practice or template.practice_kind or not isinstance(public, dict) or set(public) != set(expected) | {'hint_policy'}:
@@ -44,6 +51,7 @@ class Template:
     free_solution: bool = False
     practice_kind: str | None = None
     retry_flow: bool = False
+    answer_form: str = 'INTEGER'
 
     def public_contract(self):
         input_schema, step_schema = self.schemas()
@@ -56,7 +64,7 @@ class Template:
                             allowed_help_actions=[])
         if self.practice_kind:
             flow = RETRY_PRACTICE_FLOW if self.retry_flow else PRACTICE_FLOW
-            contract.update(practice_flow=flow, practice_kind=self.practice_kind, answer_form='INTEGER',
+            contract.update(practice_flow=flow, practice_kind=self.practice_kind, answer_form=self.answer_form,
                             reveal_policy={'allowed': False, 'confirmation_required': True}, allowed_help_actions=[])
         return contract
 
@@ -136,4 +144,10 @@ TEMPLATES.update({
                    practice_kind=kind, retry_flow=True)
     for name, kind in RETRY_PRACTICE_SCHEMAS.items()
 })
+for form in FORMS:
+    for name, kind in RETRY_PRACTICE_SCHEMAS.items():
+        TEMPLATES[name.replace('-v1', '-' + form.lower() + '-v1')] = Template(
+            'FINAL_ANSWER', 'bank-exact-v1', 'bank_exact', ANSWER,
+            practice_kind=kind, retry_flow=True, answer_form=form)
+
 DIFFICULTY_BANDS = {1: 'easy', 2: 'easy', 3: 'medium', 4: 'hard'}

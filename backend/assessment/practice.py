@@ -81,7 +81,10 @@ def pilot_author_solution(session, version_id):
             or not isinstance(steps, list) or not steps
             or not all(text_value(step, 512) for step in steps)):
         return None
-    return {'answer': answer, 'steps': steps}
+    material = {'answer': answer, 'steps': steps}
+    if 'solution_figure' in private.validation_spec:
+        material['figure'] = private.validation_spec['solution_figure']
+    return material
 
 
 def record_pilot_reveal(session, row, completed_at):

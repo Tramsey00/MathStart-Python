@@ -45,13 +45,18 @@ def references(connection, rows):
 def candidate(row, skill_ids):
     template = TEMPLATES[row['schema']]
     private = validation_data(row)
+    contract = template.public_contract()
+    if 'card' in row:
+        contract['practice_card'] = row['card']
     version_data = {'version': row['version'], 'mode': template.mode, 'difficulty': row['difficulty'],
                     'statement': row['statement'], 'schema_code': row['schema'],
-                    'public_schema': template.public_contract(), 'provenance': row['provenance'],
-                    'digest': digest({'exercise': row, 'public': template.public_contract(),
+                    'public_schema': contract, 'provenance': row['provenance'],
+                    'digest': digest({'exercise': row, 'public': contract,
                                       'validation': private})}
     links = {skill_ids[row['primary']]: 'PRIMARY'}
-    links.update({skill_ids[code]: 'SECONDARY' for code in row['secondary']})
+    # Editorial secondary links stay in the edition map. They are not scoring weights.
+    if 'card' not in row:
+        links.update({skill_ids[code]: 'SECONDARY' for code in row['secondary']})
     return version_data, {**private, 'digest': digest(private)}, links
 
 

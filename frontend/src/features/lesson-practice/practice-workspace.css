@@ -37,6 +37,27 @@
   --practice-workspace-error: #ffa9b3;
 }
 
+.practice-figure {
+  max-inline-size: 100%;
+  overflow: auto;
+  margin-block: 1rem;
+  border-radius: .75rem;
+  background: white;
+}
+
+.practice-figure:focus-visible {
+  outline: 2px solid var(--practice-workspace-accent);
+  outline-offset: 3px;
+}
+
+.practice-workspace .practice-figure img {
+  display: block;
+  margin-inline: auto;
+  min-inline-size: 30rem;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
 .practice-workspace-picker {
   display: grid;
   align-content: start;

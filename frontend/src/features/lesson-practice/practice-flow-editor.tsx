@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createApiClient } from '../../shared/api/client';
-import { isRetryPractice, type PublicExercise } from '../../shared/exercise/dispatcher';
+import { BankFigure } from './bank-figure';
+import { isRetryPractice, type PracticeFigure, type PublicExercise } from '../../shared/exercise/dispatcher';
 import { LessonSource } from '../../shared/lesson/source-renderer';
 import { fractionNode, mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
 import { Button } from '../../shared/ui/components';
@@ -32,7 +33,7 @@ type Work = {
   completed_after_reveal?: boolean;
   diagnosis_target?: string;
   check_receipt?: {answer_revision: number};
-  answer_help?: {hint?: string | null; revealed?: {answer: string; steps: string[]}};
+  answer_help?: {hint?: string | null; revealed?: {answer: string; steps: string[]; figure?: PracticeFigure}};
 };
 type SubmittedWork = {state: Work; next_answer_revision: number; next_solution_revision: number};
 type Check =
@@ -419,7 +420,15 @@ export function PracticeFlowEditor({
 
   const answerFeedbackId = id + '-answer-status';
   const solutionHintId = id + '-solution-hint';
-  const formatHint = exercise.practice_flow === 'answer-first-v2' && !withSolution
+  const formatHint = exercise.answer_form && exercise.answer_form !== 'INTEGER' ? ({
+    FRACTION: 'Запиши дробь в виде a/b с положительным знаменателем.',
+    REDUCED: 'Запиши несократимую дробь a/b с положительным знаменателем.',
+    PAIR: 'Запиши координаты по порядку через точку с запятой.',
+    ROOTS: 'Раздели два различных корня точкой с запятой.',
+    RADICAL: 'Используй запись a√b или a*sqrt(b).',
+    INTERVAL: 'Раздели границы точкой с запятой и укажи скобки.',
+    UNION: 'Соедини два промежутка знаком ∪ или U. Раздели границы точкой с запятой.',
+  })[exercise.answer_form] : exercise.practice_flow === 'answer-first-v2' && !withSolution
     ? 'Запиши координату целым числом.' : 'Запиши ответ целым числом.';
   const feedback = { WRONG: 'Пока не сходится', UNSUPPORTED: formatHint,
     INDETERMINATE: 'Не удалось однозначно проверить запись. ' + formatHint,
@@ -467,6 +476,7 @@ export function PracticeFlowEditor({
       </div>
     </div> : <div className="practice-field practice-flow-answer">
       <label htmlFor={id + '-answer'}>Ответ</label>
+      {exercise.answer_form && exercise.answer_form !== 'INTEGER' && <p className="practice-help">{formatHint}</p>}
       <div className="practice-flow-actions">
         <input ref={input} id={id + '-answer'} name="answer" type="text" value={answer} maxLength={512}
           autoComplete="off" spellCheck={false} readOnly={busy || answerAccepted}
@@ -526,6 +536,7 @@ export function PracticeFlowEditor({
       {singleAuthorStep !== undefined
         ? <p className="ms-math-row">{authorStep(singleAuthorStep, staged)}</p>
         : <ol>{authorSolution.steps.map((step, index) => <li className="ms-math-row" key={index}>{authorStep(step, staged, staged)}</li>)}</ol>}
+      {authorSolution.figure && <BankFigure figure={authorSolution.figure}/>}
       <p className="practice-flow-final-answer">
         {staged ? <span>Правильный ответ:</span> : <strong>Ответ</strong>}{' '}
         <span className="practice-flow-final-value">

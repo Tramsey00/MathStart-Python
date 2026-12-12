@@ -1,5 +1,4 @@
 """Version-bound exact answer checks and a local solution-review simulator."""
-import re
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -7,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.uow import UnitOfWork
+from backend.math_validation.bank_answers import normalize
 from backend.users.rate_limits import admit_assessment_action
 from backend.users.service import receipt_digest, receipt_key
 from .attempt_models import action, analysis_record, attempt, event, exposure
@@ -18,7 +18,6 @@ from .practice_flow_models import answer_check, solution_check, work
 from .practice_review import (ReviewInput, diagnose_solution, evaluate_retry_review,
                               has_solution, simulate_review, substantive_document)
 from .reads import public_rows
-from .package import PRACTICE_TOPICS
 from .templates import PRACTICE_FLOW, PRACTICE_FLOWS, retry_practice
 
 
@@ -62,8 +61,7 @@ class PracticeFlow:
         published = session.execute(public_rows().where(version.c.id == version_id)).first()
         if published is None:
             raise conflict('VERSION_CONFLICT')
-        if submitted and (published.slug not in PRACTICE_TOPICS
-                          or (v.public_schema['practice_flow'] == PRACTICE_FLOW and v.version < 3)):
+        if submitted and v.public_schema['practice_flow'] == PRACTICE_FLOW and v.version < 3:
             raise wire.missing()
         page = self.attempts.public_page(uow, published.slug)
         if page['id'] != published.topic_id or page['page_type'] != 'topic':
@@ -196,8 +194,6 @@ class PracticeFlow:
             return state
 
     def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False):
-        if operation == 'assess' and not re.fullmatch(r'[+−-]?[ \t]*[0-9]+', body['answer'].strip()):
-            raise wire.invalid()
         accepted = None
         fresh_assessment = False
         with UnitOfWork(self.attempts.engine) as uow:
@@ -205,6 +201,11 @@ class PracticeFlow:
             owner = self.attempts.current(session, identity)
             v = self.version(uow, version_id, lock=True, submitted=submitted)
             staged = retry_practice(v.public_schema, v.version)
+            if operation == 'assess':
+                try:
+                    normalize(v.public_schema['answer_form'], body['answer'])
+                except ValueError:
+                    raise wire.invalid() from None
             if staged and (not submitted or operation not in ('assess', 'diagnose')):
                 raise wire.missing()
             document = body.get('solution') if operation == 'assess' else None
