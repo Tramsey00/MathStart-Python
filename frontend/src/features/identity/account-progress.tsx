@@ -1,7 +1,6 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
-import {createProgressClient, type AccountSkillProgress, type AccountTopicProgress,
-  type ProgressResult, type SkillProgress} from '../../shared/api/progress-client';
+import {createProgressClient, type GradeSkill, type RecentPractice, type SkillProgress} from '../../shared/api/progress-client';
 import {RequestScope} from '../../shared/api/request-scope';
 import {useProgressSummary} from './progress-summary';
 import {skillLabel} from './skill-labels';
@@ -15,69 +14,21 @@ const skillStatus: Record<SkillProgress['status'], string> = {
   MASTERED: 'Освоен',
 };
 
-type Page<T> = {data: T[]; meta: {pagination: {next_cursor: string | null}}};
-type PageReader<T> = (cursor: string | null, signal: AbortSignal) => Promise<ProgressResult<Page<T>>>;
 
-function useProgressPage<T>(read: PageReader<T>) {
-  const [scope] = useState(() => new RequestScope());
-  const [items, setItems] = useState<T[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async (cursor: string | null) => {
-    const request = scope.begin();
-    setLoading(true);
-    setError(false);
-    if (!cursor) {
-      setItems([]);
-      setNext(null);
-    }
-    const response = await read(cursor, request.signal);
-    if (!request.isCurrent()) return;
-    if (response.ok) {
-      setItems(items => cursor ? [...items, ...response.value.data] : response.value.data);
-      setNext(response.value.meta.pagination.next_cursor);
-    } else {
-      if (response.status === 401) {
-        setItems([]);
-        setNext(null);
-      }
-      setError(true);
-    }
-    setLoading(false);
-  }, [read, scope]);
-
-  useEffect(() => {
-    void load(null);
-    return () => scope.dispose();
-  }, [load, scope]);
-  return {items, next, loading, error, load};
+function resultLabel(item: RecentPractice) {
+  if (item.outcome === 'WRONG') return 'Пока неверно';
+  if (item.outcome !== 'CORRECT') return 'Без оценки';
+  if (item.reason === 'REVEAL_EXPOSURE') return 'Верно после раскрытия';
+  if (item.reason === 'HINT_EXPOSURE') return 'Верно с подсказкой';
+  return item.independent ? 'Решено самостоятельно' : 'Верно, повтор';
 }
 
-function PageStatus<T>({page, empty}: {page: ReturnType<typeof useProgressPage<T>>; empty: string}) {
-  return <>
-    {page.loading && <p role="status">Загружаем прогресс…</p>}
-    {page.error && <p role="status">Не удалось загрузить прогресс.</p>}
-    {!page.loading && !page.error && page.items.length === 0 && <p>{empty}</p>}
-    {(page.error || page.next) && <button className="identity-secondary" type="button" disabled={page.loading}
-      onClick={() => void page.load(page.next)}>{page.error ? 'Повторить' : 'Показать ещё'}</button>}
-  </>;
+function Scale({value}: {value:number}) {
+  return <span className="grade-track" aria-hidden="true"><span style={{transform: `scaleX(${value / 100})`}}/></span>;
 }
 
-function ProgressNumbers({mastery, confidence}: {mastery: number; confidence: number}) {
-  return <dl className="account-progress-numbers">
-    <div><dt>Владение</dt><dd>{percent.format(mastery)} / 100</dd></div>
-    <div><dt>Уверенность оценки</dt><dd>{percent.format(confidence)} / 100</dd></div>
-  </dl>;
-}
-
-const readSkills: PageReader<AccountSkillProgress> = (cursor, signal) =>
-  api.call('list_account_progress_skills', {signal, query: {page_size: 20, ...(cursor ? {cursor} : {})}});
-
-function SkillProgressList({refreshTopics}: {refreshTopics: () => void}) {
-  const page = useProgressPage(readSkills);
-  const {refresh: refreshSummary} = useProgressSummary();
+export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
+  const {summary, refresh, failed} = useProgressSummary();
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [mutationScope] = useState(() => new RequestScope());
@@ -97,65 +48,74 @@ function SkillProgressList({refreshTopics}: {refreshTopics: () => void}) {
     if (result.ok || result.outcome !== 'unknown') receiptKeys.current.delete(code);
     if (result.ok || result.code === 'STATE_CONFLICT') {
       setMessage(result.ok ? 'Самооценка сохранена.' : 'У навыка уже есть оценённая работа. Самооценка недоступна.');
-      refreshTopics();
-      void refreshSummary();
-      await page.load(null);
+      await refresh();
     } else {
       setMessage('Не удалось подтвердить самооценку. Попробуйте ещё раз.');
     }
     if (request.isCurrent()) setPending(null);
   }
 
-  return <section className="account-pane" aria-labelledby="account-skills" aria-busy={page.loading}>
-    <h3 id="account-skills">Навыки</h3>
-    {message && <p role="status">{message}</p>}
-    {page.items.length > 0 && <ul className="account-progress-list">
-      {page.items.map(({name, has_assessed_evidence, self_report_available, progress}) => {
-        const label = skillLabel(progress.skill_code, name);
-        return <li key={progress.skill_code}>
-          <h4>{label}</h4>
-          <p>{skillStatus[progress.status]}</p>
-          <ProgressNumbers mastery={progress.mastery} confidence={progress.confidence}/>
-          {!has_assessed_evidence && <p className="identity-hint">Оценённых подтверждений пока нет.</p>}
-          {progress.self_reported && <p className="identity-hint">Отмечен вами как знакомый.</p>}
-          {self_report_available && <button className="identity-secondary" type="button"
-            disabled={pending !== null} aria-label={`Отметить знакомым: ${label}`}
-            onClick={() => void report(progress.skill_code)}>
-            {pending === progress.skill_code ? 'Сохраняем…' : 'Отметить знакомым'}
-          </button>}
-        </li>;
-      })}
-    </ul>}
-    <PageStatus page={page} empty="Навыки пока не опубликованы."/>
-  </section>;
-}
+  if (gradeId == null) return <p><Link to="/account/">Выберите класс</Link>, чтобы увидеть навыки и задания.</p>;
+  if (failed) return <p role="status">Не удалось загрузить прогресс. <button className="identity-secondary" onClick={()=>void refresh()}>Повторить</button></p>;
+  if (!summary) return <p role="status">Загружаем прогресс…</p>;
+  if (summary.average_mastery == null) return <p>Для этого класса пока нет заданий с навыками.</p>;
 
-function TopicProgressList({gradeId}: {gradeId: string | number | null}) {
-  const read = useCallback<PageReader<AccountTopicProgress>>((cursor, signal) =>
-    api.call('list_account_progress_topics', {signal, query: {
-      page_size: 15, ...(gradeId === null ? {} : {grade_id: gradeId}), ...(cursor ? {cursor} : {}),
-    }}), [gradeId]);
-  const page = useProgressPage(read);
-  return <section className="account-pane" aria-labelledby="account-topics" aria-busy={page.loading}>
-    <h3 id="account-topics">{gradeId === null ? 'Темы' : 'Темы моего класса'}</h3>
-    {page.items.length > 0 && <ul className="account-progress-list">
-      {page.items.map(({title, url, progress}) => <li key={progress.topic.id}>
-        <h4><Link to={url}>{title}</Link></h4>
-        {progress.total_skill_count === 0 ? <p className="identity-hint">Для темы пока не заданы основные навыки.</p> : <>
-          <ProgressNumbers mastery={progress.mastery} confidence={progress.confidence}/>
-          <p>Оценено основных навыков: {progress.assessed_skill_count} из {progress.total_skill_count}</p>
-          {progress.assessed_skill_count === 0 && <p className="identity-hint">По основным навыкам пока нет оценённых работ.</p>}
-        </>}
-      </li>)}
-    </ul>}
-    <PageStatus page={page} empty="Опубликованных тем пока нет."/>
-  </section>;
-}
-
-export function AccountProgress({gradeId}: {gradeId: string | number | null}) {
-  const [revision, setRevision] = useState(0);
-  return <div className="account-progress">
-    <SkillProgressList refreshTopics={() => setRevision(value => value + 1)}/>
-    <TopicProgressList key={`${gradeId ?? 'all'}-${revision}`} gradeId={gradeId}/>
+  const subjects = new Map<string, GradeSkill[]>();
+  for (const skill of summary.skills) {
+    for (const subject of new Set(skill.links.map(link => link.subject))) {
+      if (!subjects.has(subject)) subjects.set(subject, []);
+      subjects.get(subject)!.push(skill);
+    }
+  }
+  return <div className="grade-map">
+    <section className="grade-overview">
+      <h3>Прогресс {summary.grade} класса</h3>
+      <div className="grade-line"><span>Владение навыками</span>
+        <strong>{percent.format(summary.average_mastery)} из 100</strong></div>
+      <Scale value={summary.average_mastery}/>
+      <div className="grade-totals">
+        <span>Освоено навыков <b>{summary.mastered_skill_count} из {summary.active_skill_count}</b></span>
+        <span>Пройдено заданий <b>{summary.completed_count} из {summary.task_count}</b></span>
+      </div>
+      <p>Владение — средняя оценка всех навыков класса. Чтобы освоить навык, нужно решать задания самостоятельно.</p>
+    </section>
+    <section>
+      <div className="grade-line"><h3>Недавняя практика</h3><Link to="/account/?section=history">Вся история</Link></div>
+      {!summary.recent.length && <p>Здесь появятся результаты проверок. Выберите тему в карте навыков.</p>}
+      {summary.recent.map((item,i)=><div className="grade-line grade-result" key={item.at+i}>
+        <a href={item.url}>{item.title}</a><span>{resultLabel(item)}</span>
+      </div>)}
+    </section>
+    <section>
+      <h3>Карта навыков</h3>
+      <p>Откройте навык, чтобы выбрать задание или отметить, что вы уже знакомы с темой.</p>
+      <div role="status">{message}</div>
+      {[...subjects].map(([subject,skills])=><section className="grade-subject" key={subject}>
+        <h4>{subject}</h4>
+        {skills.map(skill=>{
+          const label = skillLabel(skill.code, skill.name);
+          const links = skill.links.filter(link=>link.subject===subject);
+          const topics = new Set(links.map(link=>link.title));
+          return <details key={skill.code}>
+            <summary>
+              <span>{label}<small>{skillStatus[skill.status]}{skill.assessed ? ' · Проверено на практике' : ''}
+                {skill.reported ? ' · Самооценка' : ''}</small></span>
+              <span className="grade-meter"><Scale value={skill.mastery}/>{percent.format(skill.mastery)}</span>
+            </summary>
+            <div className="grade-actions">
+              {[...topics].map(title=>{
+                const tasks = links.filter(link=>link.title===title);
+                const next = tasks.find(t=>!t.done && t.primary) ?? tasks.find(t=>!t.done);
+                return next ? <a key={title} href={next.url}>{title} · К заданию</a>
+                  : <span key={title}>{title} · Пройдено</span>;
+              })}
+              {skill.available && <button className="identity-secondary" type="button" disabled={pending!==null}
+                aria-label={`Отметить знакомым: ${label}`} onClick={()=>void report(skill.code)}>
+                {pending===skill.code ? 'Сохраняем…' : 'Уже знакомо'}</button>}
+            </div>
+          </details>;
+        })}
+      </section>)}
+    </section>
   </div>;
 }

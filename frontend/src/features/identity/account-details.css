@@ -145,3 +145,39 @@
     .orbit-account .account-nav { flex-wrap: wrap; }
     .orbit-account .account-nav button { flex: 1 0 auto; }
 }
+
+.orbit-account .grade-map {
+  display:grid;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  gap:32px;
+  overflow-wrap:anywhere;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+}
+.grade-map :is(h3,h4,p) {margin:0}
+.grade-map :is(p,small) {color:var(--muted-foreground);font-size:.9rem}
+.grade-map p {margin-top:10px}
+.grade-map a {color:var(--primary);text-underline-offset:4px}
+.grade-overview {background:var(--card);border-radius:16px;padding:clamp(16px,3vw,30px)}
+.grade-line,.grade-totals {display:flex;align-items:baseline;justify-content:space-between;gap:6px 20px;flex-wrap:wrap}
+.grade-overview .grade-line {margin:16px 0 8px}
+.grade-line strong {font-size:1.55rem;color:var(--primary)}
+.grade-track {display:block;height:8px;background:var(--border);border-radius:8px;overflow:hidden}
+.grade-track > span {display:block;height:100%;background:var(--primary);transform-origin:left}
+.grade-totals {margin-top:16px}
+.grade-result {padding:12px 0;border-bottom:1px solid var(--border)}
+.grade-result a {flex:1 1 260px}
+.grade-subject h4 {font-size:1.12rem;margin:22px 0 8px;color:var(--primary)}
+.grade-subject details {border-top:1px solid var(--border)}
+.grade-subject summary {display:grid;grid-template-columns:12px minmax(0,1fr) 32%;align-items:center;gap:12px;padding:16px 0;cursor:pointer;font-weight:600;list-style:none}
+.grade-subject summary::before {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.grade-subject details[open] summary::before {transform:rotate(45deg)}
+.grade-map small {display:block;font-weight:400}
+.grade-meter {display:grid;grid-template-columns:1fr 4em;align-items:center;text-align:right}
+.grade-actions {display:grid;justify-items:start;gap:12px;padding:0 0 20px 24px}
+.grade-map :focus-visible {outline:2px solid var(--primary);outline-offset:3px}
+@media(max-width:680px){
+  .grade-subject summary {grid-template-columns:12px minmax(0,1fr)}
+  .grade-meter {grid-column:2}
+}
