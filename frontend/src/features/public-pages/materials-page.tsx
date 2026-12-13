@@ -102,6 +102,25 @@ export function MaterialsPage() {
   const [dark, setDark] = useSiteTheme();
   const [activeSection, setActiveSection] = useState<Section | null>(null);
   const topicDialog = useRef<HTMLDialogElement>(null);
+  const sectionGrid = useRef<HTMLDivElement>(null);
+  const seenSections = useRef(false);
+  const searching = Boolean(query.trim());
+  useEffect(() => {
+    const grid = sectionGrid.current;
+    if (!grid || seenSections.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (seenSections.current || !entries.some(entry => entry.isIntersecting)) return;
+      seenSections.current = true;
+      observer.disconnect();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      grid.querySelectorAll('[data-practice-section]:not(:empty)').forEach(label => {
+        label.classList.add('practice-enter');
+        label.addEventListener('animationend', () => label.classList.remove('practice-enter'), { once: true });
+      });
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [searching]);
   // The production gateway fills this slot in the verified document before hydration.
   const [practiceTopics] = useState(() => new Set(catalogue.assistedTopics ??
     (typeof document === 'undefined' ? [] :
@@ -197,15 +216,20 @@ export function MaterialsPage() {
       <section className="materials" aria-labelledby="materials-title">
         <div className="materials-heading"><div><h2 id="materials-title">{query.trim() ? 'Найденные темы' : 'С чего начнём?'}</h2><p>{query.trim() ? `${results.length} ${plural(results.length)}` : 'Выберите раздел, затем нужную тему.'}</p></div></div>
         {query.trim() ? <div className="search-results" aria-live="polite">{results.length ? results.map(topic => <a key={topic.slug} className="result-row" href={topicLink(topic)}><div><span className="result-grade">{catalogue.grades.find(item => item.slug === topic.grade)?.title} · {catalogue.subjects.find(item => item.grade === topic.grade && item.slug === topic.subject)?.title}</span><h3>{topic.title}</h3></div></a>) : <SearchEmpty onReset={clearSearch} />}</div>
-          : <><div className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
+          : <><div ref={sectionGrid} className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
             const children = topics.filter(topic => topic.section === section.slug);
             const count = children.filter(topic => practiceTopics.has(topic.slug)).length;
             const singular = count % 10 === 1 && count % 100 !== 11;
-            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}><span className="card-number">{sections.indexOf(section) + 1}.</span><div className="card-copy"><h3>{section.title}</h3>
-              <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
-                {count > 0 ? `Практика в ${count} ${singular ? 'теме' : 'темах'}` : null}
+            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}>
+              <span className="card-number">{sections.indexOf(section) + 1}.</span>
+              <h3>{section.title}</h3>
+              <span className="card-meta">
+                <span className="card-topic-count">{children.length} {plural(children.length)}</span>
+                <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
+                  {count > 0 ? `Практика в ${count} ${singular ? 'теме' : 'темах'}` : null}
+                </span>
               </span>
-            </div><span className="card-topic-count">{children.length} {plural(children.length)}</span></button>;
+            </button>;
           })}</div></>}
       </section>
     </main>
