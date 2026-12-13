@@ -91,15 +91,15 @@ function authorMath(expression: string) {
     mathToken(/^\d+$/.test(token) ? 'mn' : token === 'x' ? 'mi' : 'mo', token === '-' ? '−' : token)))]}/>;
 }
 
-// Match only the notation used by the two pilots, leaving prose and punctuation intact.
+// Keep Latin variables and mathematical operators in MathML, outside Cyrillic prose.
 const fractionSource = /\\frac\{[+\-−\dxх() \t.,]+\}\{[+\-−\dxх() \t.,]+\}/u.source;
 const practiceMathRun = new RegExp(
-  String.raw`((?<![\p{L}\p{N}])(?:[+\-−][ \t]*)?(?:${fractionSource}|[\dxхAB]|\((?=[ \t]*[+\-−\dxхAB(]))`
-  + String.raw`(?:(?:${fractionSource}|[\dxхAB()+\-−=×·*/ \t.,])*(?:${fractionSource}|[\dxхAB)]))?)(?![\p{L}\p{N}])`,
+  String.raw`((?<![\p{L}\p{N}])(?:[+\-−][ \t]*)?(?:${fractionSource}|[\da-zA-Zх]|\((?=[ \t]*[+\-−\da-zA-Zх(]))`
+  + String.raw`(?:(?:${fractionSource}|[\da-zA-Zх²³√±≤≥<>()+\-−=×·*/ \t.,])*(?:${fractionSource}|[\da-zA-Zх²³)]))?)(?![\p{L}\p{N}])`,
   'u',
 );
 const formulaToken = new RegExp(
-  fractionSource + String.raw`|\d+(?:[.,]\d+)?|[xхAB+\-−=×·*()/.,]`,
+  fractionSource + String.raw`|\d+(?:[.,]\d+)?|[a-zA-Zх²³√±≤≥<>+\-−=×·*()/.,]`,
   'gu',
 );
 
@@ -108,7 +108,7 @@ function practiceMathNodes(expression: string): ReturnType<typeof mathToken>[] {
     const fraction = /^\\frac\{([^{}]+)\}\{([^{}]+)\}$/u.exec(token);
     if (fraction) return fractionNode(practiceMathNodes(fraction[1]!), practiceMathNodes(fraction[2]!));
     if (/^\d/u.test(token)) return mathToken('mn', token);
-    if (/^[xхAB]$/u.test(token)) return mathToken('mi', token === 'х' ? 'x' : token);
+    if (/^[a-zA-Zх]$/u.test(token)) return mathToken('mi', token === 'х' ? 'x' : token);
     return mathToken('mo', token === '-' ? '−' : token);
   });
 }
@@ -132,11 +132,19 @@ function renderMathRun(text: string, keepEndPunctuation: boolean) {
   const parts = text.split(practiceMathRun);
   return parts.map((part, index) => {
     if (index % 2 === 0) return keepEndPunctuation && index > 0 ? part.replace(/^[.,;:!?]/u, '') : part;
-    const nodes = practiceMathNodes(part);
-    if (!nodes.length) return part;
-    const math = <LessonSource key={index} nodes={[mathExpression(nodes)]}/>;
     const punctuation = keepEndPunctuation ? parts[index + 1]?.match(/^[.,;:!?]/u)?.[0] : undefined;
-    return punctuation ? <span key={index}>{math}{punctuation}</span> : math;
+    // Keep fractions atomic. Allow long equalities to wrap between operations.
+    const chunks = part.length > 14 && !part.includes('\\frac')
+      ? part.split(/(?<=[=≤≥<>]| [−+·])\s*/u).filter(Boolean) : [part];
+    return chunks.map((chunk, position) => {
+      const nodes = practiceMathNodes(chunk);
+      if (!nodes.length) return chunk;
+      return <span key={position}>
+        {position > 0 && <wbr/>}
+        <LessonSource nodes={[mathExpression(nodes)]}/>
+        {position === chunks.length - 1 && punctuation}
+      </span>;
+    });
   });
 }
 

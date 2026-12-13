@@ -2,6 +2,43 @@
   max-width: 55rem;
 }
 
+.lesson-section.practice-section {
+  font: normal 400 1rem/1.5 'Golos Text', sans-serif;
+  letter-spacing: normal;
+}
+
+.practice-section :is(h2, h3, h4, p, li, button, input, textarea, select, .practice-raw) {
+  font-family: inherit;
+  font-style: normal;
+}
+
+.practice-section .practice-flow-revealed .ms-math-row {
+  font: normal 400 1rem/1.6 'Golos Text', sans-serif;
+}
+
+.practice-section math.lesson-math,
+.practice-section .practice-preview math {
+  font: normal 400 1.125rem/normal 'STIX Two Math', math;
+  letter-spacing: normal;
+  math-style: normal;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.practice-section .practice-workspace-expression math.lesson-math {
+  font-size: inherit;
+}
+
+.practice-workspace-task-content {
+  container-type: inline-size;
+}
+
+@container (max-width: 22rem) {
+  .practice-section math.practice-long-fraction {
+    math-style: compact;
+  }
+}
+
 .practice-section :is(.practice-exercise, .practice-gate) {
   margin: 0;
   padding: clamp(1rem, 3vw, 1.5rem);

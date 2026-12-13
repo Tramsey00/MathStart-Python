@@ -56,9 +56,9 @@ export function renderFractions(text: string, plain: (part: string) => ReactNode
   for (const match of text.matchAll(notation)) {
     const index = match.index!;
     if (index > start) result.push(<Fragment key={start}>{plain(text.slice(start, index))}</Fragment>);
-    result.push(<span className="practice-fraction" key={index}>
-      <LessonSource nodes={[mathExpression(nodes(match[0]))]}/>
-    </span>);
+    // Inline MathML contributes its own ascent and descent to the surrounding line.
+    const attrs: Record<string, string> = match[0].length > 24 ? { class: 'practice-long-fraction' } : {};
+    result.push(<LessonSource key={index} nodes={[mathExpression(nodes(match[0]), { attrs })]}/>);
     start = index + match[0].length;
   }
   if (!start) return plain(text);
