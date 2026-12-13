@@ -154,7 +154,7 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
             slugs = assisted_topic_slugs(uow.session, release)
         return wire.success(request, slugs)
 
-    register('/api/v1/practice/topics/', practice_topics, 'list_practice_topics')
+    register('/api/v1/assisted-topics/', practice_topics, 'list_practice_topics')
 
     def topic_exercises(request: Request):
         method(request)

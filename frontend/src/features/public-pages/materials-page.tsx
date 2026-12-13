@@ -108,7 +108,7 @@ export function MaterialsPage() {
     const controller = new AbortController();
     async function readAvailability() {
       try {
-        const response = await fetch('/api/v1/practice/topics/', {
+        const response = await fetch('/api/v1/assisted-topics/', {
           signal: controller.signal, credentials: 'omit', cache: 'no-store',
         });
         if (!response.ok) return;
