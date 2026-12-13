@@ -18,7 +18,7 @@ from backend.infrastructure.http import transport as wire
 from uuid import UUID
 from backend.assessment.practice_flow import submitted_status
 from backend.assessment.templates import retry_practice
-from backend.assessment.reads import get_exercise, list_exercises, public_rows
+from backend.assessment.reads import assisted_topic_slugs, get_exercise, list_exercises, public_rows
 from backend.assessment.models import exercise
 from backend.content.grades import list_grades
 from backend.content.releases import active_descriptor, active_page, active_release, safe_public_path
@@ -145,6 +145,16 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
     def exercise_user(request):
         identity = authenticate(request) if authenticate is not None else None
         return identity.user_id if identity is not None else None
+
+    def practice_topics(request: Request):
+        method(request)
+        wire.singleton_query(request.query_params, set())
+        with operation() as uow:
+            release = active_release(uow, release_store, namespace)
+            slugs = assisted_topic_slugs(uow.session, release)
+        return wire.success(request, slugs)
+
+    register('/api/v1/practice/topics/', practice_topics, 'list_practice_topics')
 
     def topic_exercises(request: Request):
         method(request)

@@ -25,6 +25,18 @@ def public_rows():
     ).where(v.status == 'PUBLISHED', p.page_type == 'topic', p.is_published.is_(True))
 
 
+def assisted_topic_slugs(session, release):
+    """Public availability only. Never fetch exercise content or learner state."""
+    schemas = [code for code, template in TEMPLATES.items()
+               if template.practice_kind in ('ANSWER_ONLY', 'ANSWER_AND_SOLUTION')]
+    query = public_rows().with_only_columns(content_page.c.id, content_page.c.slug).where(
+        version.c.mode == 'FINAL_ANSWER', version.c.schema_code.in_(schemas)
+    ).distinct()
+    published = set(session.execute(query).tuples())
+    return sorted(topic['slug'] for topic in release.index['catalogue']['topics']
+                  if (topic['id'], topic['slug']) in published)
+
+
 def public_dto(row, codes):
     template = TEMPLATES.get(row.schema_code)
     if template is None or row.mode != template.mode or not codes:

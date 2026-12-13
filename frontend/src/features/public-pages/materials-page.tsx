@@ -102,6 +102,27 @@ export function MaterialsPage() {
   const [dark, setDark] = useSiteTheme();
   const [activeSection, setActiveSection] = useState<Section | null>(null);
   const topicDialog = useRef<HTMLDialogElement>(null);
+  const [practiceTopics, setPracticeTopics] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!activeSection) return;
+    const controller = new AbortController();
+    async function readAvailability() {
+      try {
+        const response = await fetch('/api/v1/practice/topics/', {
+          signal: controller.signal, credentials: 'omit', cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const { data } = await response.json();
+        if (!controller.signal.aborted && Array.isArray(data) && data.every(item => typeof item === 'string')) {
+          setPracticeTopics(new Set(data));
+        }
+      } catch {
+        // The catalogue remains usable when Assessment is unavailable.
+      }
+    }
+    void readAvailability();
+    return () => controller.abort();
+  }, [activeSection]);
   const topicBackdropPress = useRef(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -200,7 +221,10 @@ export function MaterialsPage() {
       </section>
     </main>
     <SiteFooter cataloguePage />
-    <dialog ref={topicDialog} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
+    <dialog ref={topicDialog} onClose={() => {
+      setActiveSection(null);
+      setPracticeTopics(new Set());
+    }} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
       onPointerDown={event => { topicBackdropPress.current = event.button === 0 && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event.clientX, event.clientY); }}
       onPointerCancel={() => { topicBackdropPress.current = false; }}
       onClick={event => {
@@ -209,7 +233,17 @@ export function MaterialsPage() {
         if (startedOutside && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event.clientX, event.clientY)) event.currentTarget.close();
       }}>
       <div className="topics-dialog-header"><div className="topics-context"><p className="eyebrow">{catalogue.grades.find(item => item.slug === activeSection?.grade)?.title} · {catalogue.subjects.find(item => item.grade === activeSection?.grade && item.slug === activeSection?.subject)?.title}</p><button className="icon-button" aria-label="Закрыть раздел" onClick={() => topicDialog.current?.close()}><Icon name="close" /></button></div><h2 id="topics-dialog-title">{activeSection?.title}</h2></div>
-      <div className="topics-dialog-body"><div className="topics-list-heading"><h3 id="topics-dialog-help">Темы раздела</h3><span>{sectionTopics.length} {plural(sectionTopics.length)}</span></div><ol className="dialog-topic-list">{sectionTopics.map((topic, index) => <li key={topic.slug}><a href={topicLink(topic)}><span className="topic-index" aria-hidden="true">{index + 1}.</span><span>{topic.title}</span></a></li>)}</ol></div>
+      <div className="topics-dialog-body"><div className="topics-list-heading"><h3 id="topics-dialog-help">Темы раздела</h3><span>{sectionTopics.length} {plural(sectionTopics.length)}</span></div><ol className="dialog-topic-list">
+        {sectionTopics.map((topic, index) => <li key={topic.slug}>
+          <a href={topicLink(topic)}>
+            <span className="topic-index" aria-hidden="true">{index + 1}.</span>
+            <span className="topic-label">
+              <span>{topic.title}</span>
+              {practiceTopics.has(topic.slug) && <span className="topic-practice">Практика с помощником</span>}
+            </span>
+          </a>
+        </li>)}
+      </ol></div>
     </dialog>
   </>;
 }

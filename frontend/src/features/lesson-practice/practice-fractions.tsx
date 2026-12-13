@@ -8,8 +8,12 @@ const group = /\((?=[^()]*[\daxn])[\daxn√∛²±+−· \t-]+\)/u.source;
 const atom = String.raw`(?:⁴?√(?:${group}|\d+)|∛\d+|${group}²?|\d+|[abnx]²?)`;
 const product = /(?:\d+(?:√\d+)?|[A-Z]{2})[ \t]*·[ \t]*(?:\d+|√\d+|[A-Z]{2}|h)/u.source;
 const power = String.raw`(?:${group}|\d+|x|\(\d+\/\d+\))\^\([−+-]?\d+\/\d+\)`;
+// Only spaced arithmetic colons in the edition. Bare number pairs require a
+// calculation on the right, so a ratio such as BD : DC = 2 : 5 stays intact.
+const factor = String.raw`(?:${power}|${atom}°?)`;
+const division = String.raw`${factor}(?: +· +${factor})*(?: +: +${factor})+`;
 const notation = new RegExp(
-  String.raw`(?<![\p{L}\p{N}/])(?:${power}|√\(\d+\/\d+\)|\(\d+\/\d+\)⁴|`
+  String.raw`(?<![\p{L}\p{N}/])(?:${division}|${power}|√\(\d+\/\d+\)|\(\d+\/\d+\)⁴|`
   + String.raw`${product}[ \t]+/[ \t]+\d+|[+−-]?${atom}[ \t]*/[ \t]*${atom})(?![\p{L}\p{N}/])`,
   'gu',
 );
@@ -42,7 +46,22 @@ function fraction(value: string): Node[] {
     fractionNode(operand(strip(top!.slice(sign ? 1 : 0))), operand(strip(bottom!)))];
 }
 
+function divisionNodes(value: string): Node[] {
+  const [first, ...divisors] = value.split(/ +: +/u);
+  function factorNodes(part: string) {
+    if (part.includes('^')) return nodes(part);
+    return operand(part.replace(/^\((.*)\)$/u, '$1'));
+  }
+  const product = first!.split(/ +· +/u);
+  let numerator = product.length === 1 ? factorNodes(first!) : product.flatMap((part, index) =>
+    [...(index ? [op('·')] : []), ...factorNodes(part)]);
+  // Division associates to the left: a : b : c = (a / b) / c.
+  for (const divisor of divisors) numerator = [fractionNode(numerator, factorNodes(divisor))];
+  return numerator;
+}
+
 function nodes(value: string): Node[] {
+  if (value.includes(':')) return divisionNodes(value);
   const exponent = /^(.+)\^\((.+)\)$/u.exec(value);
   if (exponent) return [powerNode(operand(exponent[1]!), fraction(exponent[2]!))];
   if (value.endsWith('⁴')) return [powerNode(operand(value.slice(0, -1)), [mathToken('mn', 4)])];
@@ -55,6 +74,8 @@ export function renderFractions(text: string, plain: (part: string) => ReactNode
   let start = 0;
   for (const match of text.matchAll(notation)) {
     const index = match.index!;
+    if (/^\d+ +: +\d+$/u.test(match[0]) &&
+        !/^\s*(?:\+ *\d+ *)?=/u.test(text.slice(index + match[0].length))) continue;
     if (index > start) result.push(<Fragment key={start}>{plain(text.slice(start, index))}</Fragment>);
     // Inline MathML contributes its own ascent and descent to the surrounding line.
     const attrs: Record<string, string> = match[0].length > 24 ? { class: 'practice-long-fraction' } : {};

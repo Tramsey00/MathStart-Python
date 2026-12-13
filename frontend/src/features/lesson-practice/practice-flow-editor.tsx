@@ -151,7 +151,7 @@ function renderMathRun(text: string, keepEndPunctuation: boolean) {
 function authorStep(text: string, staged: boolean, formulaRow = false) {
   if (staged) {
     // The legacy row splitter cannot see the boundaries of compound quotients.
-    if (formulaRow && !text.includes('/')) {
+    if (formulaRow && !/[/:]/u.test(text)) {
       const parts = text.split(practiceMathRun);
       const formula = parts.at(-2);
       const ending = parts.at(-1) ?? '';
