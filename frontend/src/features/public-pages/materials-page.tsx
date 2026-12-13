@@ -233,7 +233,6 @@ export function MaterialsPage() {
               <span className="card-number">{sections.indexOf(section) + 1}.</span>
               <h3>{section.title}</h3>
               <span className="card-meta">
-                <span className="card-topic-count">{children.length} {plural(children.length)}</span>
                 <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
                   {hasPractice && <>
                     <span className="sr-only">{practiceWord}</span>
@@ -243,6 +242,7 @@ export function MaterialsPage() {
                     </span>
                   </>}
                 </span>
+                <span className="card-topic-count">{children.length} {plural(children.length)}</span>
               </span>
             </button>;
           })}</div></>}
