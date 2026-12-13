@@ -19,16 +19,22 @@ export async function loadPublicPage(path:string):Promise<PublicPageView> {
   if (import.meta.env.DEV && process.env.MATHSTART_DEV_MODE === '1') {
     const { currentLessonView } = await import('./dev-public-input.server');
     if (view.public_design === 'catalogue' && view.public_catalogue) {
-      // The dev proxy validates this loopback origin. Never mutate the cached release.
-      const response = await fetch(new URL('/api/v1/assisted-topics/', process.env.MATHSTART_DEV_API_ORIGIN), {
-        cache: 'no-store', redirect: 'error',
-      });
-      if (!response.ok) throw new Response('Practice catalogue unavailable', {status: 503});
-      const { data } = await response.json();
-      if (!Array.isArray(data) || !data.every(slug => typeof slug === 'string')) {
-        throw new Response('Invalid practice catalogue', {status: 503});
+      // Use the ordinary proxy so the API receives the trusted public Host.
+      // Keep the cached projection intact and navigation available during API restarts.
+      try {
+        const response = await fetch(new URL('/api/v1/assisted-topics/', process.env.MATHSTART_DEV_ORIGIN), {
+          cache: 'no-store', redirect: 'error',
+        });
+        if (response.ok) {
+          const { data } = await response.json();
+          if (Array.isArray(data) && data.every(slug => typeof slug === 'string')) {
+            return { ...view, public_catalogue: { ...view.public_catalogue, assistedTopics: data } };
+          }
+        }
+      } catch {
+        // No availability information for this request.
       }
-      return { ...view, public_catalogue: { ...view.public_catalogue, assistedTopics: data } };
+      return view;
     }
     return currentLessonView(view);
   }
