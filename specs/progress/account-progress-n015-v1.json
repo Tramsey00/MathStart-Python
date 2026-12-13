@@ -6,7 +6,7 @@
   ],
   "$defs": {
     "AccountProgressSummaryResponse": {
-      "description": "Returns the current owner's progress across all active skills, including those without a stored state.",
+      "description": "Returns the current owner's progress across distinct active skills of published practice in the selected grade, including those without a stored state.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -14,6 +14,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "grade_id": {"type": ["string", "null"]},
+            "grade": {"type": ["string", "null"]},
+            "task_count": {"type": "integer", "minimum": 0},
+            "completed_count": {"type": "integer", "minimum": 0},
+            "skills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"code": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "mastery": {"type": "number", "minimum": 0, "maximum": 100}, "status": {"enum": ["NOT_STARTED", "WEAK", "LEARNING", "MASTERED"]}, "reported": {"type": "boolean"}, "assessed": {"type": "boolean"}, "available": {"type": "boolean"}, "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "primary": {"type": "boolean"}, "done": {"type": "boolean"}}, "required": ["title", "subject", "url", "primary", "done"]}}}, "required": ["code", "name", "mastery", "status", "reported", "assessed", "available", "links"]}},
+            "recent": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "at": {"type": "string", "minLength": 1}, "outcome": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "independent": {"type": "boolean"}}, "required": ["title", "url", "at", "outcome", "reason", "independent"]}},
             "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
             "active_skill_count": {"type": "integer", "minimum": 0},
             "mastered_skill_count": {"type": "integer", "minimum": 0},
@@ -24,7 +30,7 @@
               "maximum": 100
             }
           },
-          "required": ["user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+          "required": ["grade_id", "grade", "task_count", "completed_count", "skills", "recent", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
         },
         "meta": {"$ref": "#/$defs/Meta"}
       },

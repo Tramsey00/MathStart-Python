@@ -25,13 +25,14 @@ def public_rows():
     ).where(v.status == 'PUBLISHED', p.page_type == 'topic', p.is_published.is_(True))
 
 
-def assisted_topic_slugs(session, release):
-    """Public availability only. Never fetch exercise content or learner state."""
+def assisted_rows():
     schemas = [code for code, template in TEMPLATES.items()
                if template.practice_kind in ('ANSWER_ONLY', 'ANSWER_AND_SOLUTION')]
-    query = public_rows().with_only_columns(content_page.c.id, content_page.c.slug).where(
-        version.c.mode == 'FINAL_ANSWER', version.c.schema_code.in_(schemas)
-    ).distinct()
+    return public_rows().where(version.c.mode == 'FINAL_ANSWER', version.c.schema_code.in_(schemas))
+
+
+def assisted_topic_slugs(session, release):
+    query = assisted_rows().with_only_columns(content_page.c.id, content_page.c.slug).distinct()
     published = set(session.execute(query).tuples())
     return sorted(topic['slug'] for topic in release.index['catalogue']['topics']
                   if (topic['id'], topic['slug']) in published)
@@ -113,3 +114,37 @@ def list_exercises(session, page, params, signer, user_id):
         next_cursor = signer.dumps({'scope': scope, 'created_at': wire.timestamp(last.created_at),
                                     'id': str(last.id)}, CURSOR_SALT)
     return project(session, rows), {'page_size': size, 'has_more': more, 'next_cursor': next_cursor}
+
+
+def grade_practice(session, owner, topics):
+    """Only public links and the owner's finalized results, pinned to current versions."""
+    from .attempt_models import attempt, analysis_record
+    rows = session.execute(assisted_rows().with_only_columns(
+        exercise.c.id, version.c.id.label('vid'), content_page.c.id.label('tid'),
+        content_page.c.slug, exercise_skill.c.skill_id, exercise_skill.c.role)
+        .join(exercise_skill, exercise_skill.c.version_id == version.c.id)
+        .where(content_page.c.id.in_(topics)).order_by(exercise.c.created_at, exercise.c.id))
+    tasks = {}
+    for row in rows:
+        topic = topics[row.tid]
+        if topic['slug'] != row.slug:
+            continue
+        task = tasks.setdefault(row.vid, dict(topic=topic, url=topic['url'] + '#practice-exercise-' + str(row.id),
+                                              skills={}, done=False))
+        task['skills'][row.skill_id] = row.role
+    recent = []
+    results = session.execute(sa.select(attempt.c.version_id, attempt.c.completed_at,
+        analysis_record.c.result['outcome'].as_string().label('outcome'), analysis_record.c.eligibility)
+        .select_from(attempt.join(analysis_record, analysis_record.c.attempt_id == attempt.c.id))
+        .where(attempt.c.user_id == owner, analysis_record.c.user_id == owner,
+               attempt.c.state == 'COMPLETED', attempt.c.version_id.in_(tasks))
+        .order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()))
+    for row in results:
+        task = tasks[row.version_id]
+        if row.outcome == 'CORRECT':
+            task['done'] = True
+        if len(recent) < 4:
+            recent.append(dict(title=task['topic']['title'], url=task['url'],
+                               at=wire.timestamp(row.completed_at), outcome=row.outcome,
+                               reason=row.eligibility['reason'], independent=row.eligibility['independent']))
+    return list(tasks.values()), recent

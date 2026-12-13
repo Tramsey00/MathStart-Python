@@ -141,7 +141,7 @@ export function AccountPage(){
  </div>
  </section>}
  {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}
- {section==='progress'&&<AccountProgress key={user.id} gradeId={user.selected_grade_id}/>}
+ {section==='progress'&&<AccountProgress key={user.id+'-'+user.selected_grade_id} gradeId={user.selected_grade_id}/>}
  {section==='account'&&<section className="account-pane" aria-label="Настройки аккаунта"><dl className="account-login"><dt>Логин</dt><dd>{user.username}</dd></dl><h3>Почта для восстановления</h3>
  {!state?message&&<button className="identity-secondary" onClick={()=>void load()}>Повторить</button>:<><p className="account-email">{state.email??'Почта не добавлена'}{state.email&&<span>{state.email_verified?'Подтверждена':'Ожидает подтверждения'}</span>}</p><p className="identity-hint">Почта необязательна. Без подтверждённого адреса восстановить доступ по email невозможно.</p>
  {!state.mail_available&&<p className="identity-notice">Почтовая отправка пока не подключена. Добавить и подтвердить адрес можно будет после подключения сервиса.</p>}

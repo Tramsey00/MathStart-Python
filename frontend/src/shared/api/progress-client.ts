@@ -8,7 +8,12 @@ export type SkillProgress={skill_code:string;mastery:number;confidence:number;ev
 export type TopicProgress={topic:{id:number|string;slug:string};mastery:number;confidence:number;assessed_skill_count:number;total_skill_count:number};
 export type AccountSkillProgress={name:string;has_assessed_evidence:boolean;self_report_available:boolean;progress:SkillProgress};
 export type AccountTopicProgress={title:string;url:string;progress:TopicProgress};
-export type AccountProgressSummary={user_id:string;active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};
+export type PracticeLink={title:string;subject:string;url:string;primary:boolean;done:boolean};
+export type GradeSkill={code:string;name:string;mastery:number;status:SkillProgress['status'];
+  reported:boolean;assessed:boolean;available:boolean;links:PracticeLink[]};
+export type RecentPractice={title:string;url:string;at:string;outcome:string;reason:string;independent:boolean};
+export type AccountProgressSummary={user_id:string;grade_id:string|null;grade:string|null;
+  task_count:number;completed_count:number;skills:GradeSkill[];recent:RecentPractice[];active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};
 export type ProgressEventRead={event_id:string;skill_code:string;event_kind:string;occurred_at:string;
   attempt_id:string|null;evidence_ref:string;policy_version:'progress-v1'};
 export type CompletionRead={completion_id:string;attempt_id:string;skill_code:string;

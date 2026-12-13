@@ -31,18 +31,39 @@ def active_skills():
     return skill.c.active.is_(True)
 
 
-def account_skill_summary(session, owner):
-    total, mastered, mastery_sum = session.execute(
-        sa.select(sa.func.count(skill.c.id),
-                  sa.func.count(state.c.skill_id).filter(state.c.status == 'MASTERED'),
-                  sa.func.sum(state.c.mastery))
+def account_skill_summary(session, owner, catalogue):
+    from backend.models.baseline import StudentProfile
+    from backend.assessment.reads import grade_practice
+
+    grade_id = session.scalar(sa.select(StudentProfile.selected_grade_id).where(StudentProfile.user_id == owner))
+    grade = next((g for g in catalogue['grades'] if g['id'] == grade_id), None)
+    topics = {t['id']: t for t in catalogue['topics'] if grade and t['grade_id'] == grade_id}
+    subjects = {s['id']: s['title'] for s in catalogue['subjects']}
+    tasks, recent = grade_practice(session, owner, topics)
+    links = {}
+    for task in tasks:
+        topic = task['topic']
+        for sid, role in task['skills'].items():
+            links.setdefault(sid, []).append(dict(subject=subjects[topic['subject_id']], title=topic['title'],
+                url=task['url'], primary=role == 'PRIMARY', done=task['done']))
+    finished = sa.exists(sa.select(completion.c.completion_id).where(
+        completion.c.user_id == owner, completion.c.skill_id == skill.c.id))
+    reported = sa.exists(sa.select(event.c.event_id).where(event.c.user_id == owner,
+        event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN'))
+    rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code, state.c.mastery, state.c.status,
+        reported.label('reported'), finished.label('finished'), has_assessed_event(owner, skill.c.id).label('assessed'))
         .select_from(skill.outerjoin(state, sa.and_(state.c.skill_id == skill.c.id, state.c.user_id == owner)))
-        .where(active_skills())
-    ).one()
-    average = ((mastery_sum or Decimal(0)) / total).quantize(
+        .where(active_skills(), skill.c.id.in_(links)).order_by(skill.c.code))
+    skills = [dict(code=r.code, name=r.name, mastery=r.mastery or Decimal(0), status=r.status or 'NOT_STARTED',
+                   reported=r.reported, assessed=r.assessed, available=not (r.reported or r.finished or r.assessed),
+                   links=links[r.id]) for r in rows]
+    total = len(skills)
+    average = (sum(s['mastery'] for s in skills) / total).quantize(
         Decimal('0.1'), rounding=ROUND_HALF_UP) if total else None
-    return {'user_id': str(owner), 'active_skill_count': total, 'mastered_skill_count': mastered,
-            'average_mastery': average}
+    return dict(user_id=str(owner), grade_id=str(grade_id) if grade_id else None,
+                grade=grade['slug'].split('-')[0] if grade else None, active_skill_count=total,
+                mastered_skill_count=sum(s['status'] == 'MASTERED' for s in skills), average_mastery=average,
+                task_count=len(tasks), completed_count=sum(t['done'] for t in tasks), skills=skills, recent=recent)
 
 
 def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None):

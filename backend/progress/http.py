@@ -54,7 +54,7 @@ def install(app, identity, signer, public_release):
             validate_current(session, auth, user, identity.security.keys)
             if action == 'account/summary':
                 wire.singleton_query(params, set())
-                return {'data': account_skill_summary(session, user.id),
+                return {'data': account_skill_summary(session, user.id, public_release(uow).index['catalogue']),
                         'meta': {'request_id': request_id, 'version': 'http-v1'}}
             if action != 'self-reports':
                 catalogue = public_release(uow).index['catalogue']['topics'] if action.endswith('topics') else None
