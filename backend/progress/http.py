@@ -1,5 +1,6 @@
 """Closed Progress HTTP surface. Clients cannot submit events, facts or mastery."""
 from decimal import Decimal
+from functools import lru_cache
 import json
 from starlette.responses import Response
 from starlette.concurrency import run_in_threadpool
@@ -12,7 +13,7 @@ from backend.users.service import validate_current, receipt_digest, receipt_key
 from .models import receipt
 from .service import ProgressService, locks
 from ._r03_v1 import ContractError, IdentityConflict
-from .reads import list_progress
+from .reads import account_skill_summary, list_progress
 import sqlalchemy as sa
 from jsonschema import Draft202012Validator, FormatChecker
 from backend.infrastructure.http.contracts import document
@@ -29,10 +30,15 @@ def decimal_json(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
+@lru_cache(maxsize=None)
+def read_validator(schema):
+    base = document('specs/progress/schemas/read-v1.schema.json')['$defs']
+    account = document('specs/progress/account-progress-n015-v1.json')['$defs']
+    return Draft202012Validator({'$defs': base | account, '$ref': '#/$defs/' + schema}, format_checker=FormatChecker())
+
+
 def response(value, schema):
-    bundle = document('specs/progress/schemas/read-v1.schema.json')
-    check = Draft202012Validator({'$defs': bundle['$defs'], '$ref': '#/$defs/' + schema}, format_checker=FormatChecker())
-    if not check.is_valid(value): raise wire.unavailable()
+    if not read_validator(schema).is_valid(value): raise wire.unavailable()
     return Response(decimal_json(value), headers={'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store'})
 
 
@@ -46,8 +52,12 @@ def install(app, identity, signer, public_release):
             user = session.get(User, auth.user_id)
             if user is None or not user.is_active: raise wire.authentication_required()
             validate_current(session, auth, user, identity.security.keys)
+            if action == 'account/summary':
+                wire.singleton_query(params, set())
+                return {'data': account_skill_summary(session, user.id),
+                        'meta': {'request_id': request_id, 'version': 'http-v1'}}
             if action != 'self-reports':
-                catalogue = public_release(uow).index['catalogue']['topics'] if action == 'topics' else None
+                catalogue = public_release(uow).index['catalogue']['topics'] if action.endswith('topics') else None
                 data, pagination = list_progress(session, user.id, action, params, signer, topic_catalogue=catalogue)
                 result = {'data': data, 'meta': {'request_id': request_id, 'version': 'http-v1', 'pagination': pagination}}
                 return result
@@ -71,7 +81,7 @@ def install(app, identity, signer, public_release):
             uow.commit()
             return result
 
-    def handler(action):
+    def handler(action, schema):
         async def endpoint(request: Request):
             auth = await run_in_threadpool(identity.authenticated, request)
             mutation = action == 'self-reports'
@@ -87,13 +97,14 @@ def install(app, identity, signer, public_release):
                 raise wire.APIError(409, 'IDEMPOTENCY_CONFLICT', 'Request conflicts with saved source.') from None
             except ContractError:
                 raise wire.APIError(409, 'STATE_CONFLICT', 'Progress state does not allow this request.') from None
-            return response(result, {'skills': 'SkillProgressListResponse', 'topics': 'TopicProgressListResponse',
-                'events': 'ProgressEventListResponse', 'completions': 'CompletionHistoryListResponse',
-                'self-reports': 'SelfReportResultResponse'}[action])
+            return response(result, schema)
         return endpoint
 
-    for action in ('skills', 'topics', 'events', 'completions', 'self-reports'):
-        path = f'/api/v1/progress/{action}/'
-        app.add_api_route(path, handler(action), methods=['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS','TRACE'], include_in_schema=False)
-        app.state.implemented_routes.append({'path': path, 'method': 'POST' if action == 'self-reports' else 'GET',
-            'operation_id': 'create_self_report' if action == 'self-reports' else 'list_progress_' + action})
+    for contract in ('http-n012-v1.json', 'account-progress-n015-v1.json'):
+        for operation in document('specs/progress/' + contract)['operations']:
+            path = operation['path']
+            action = path.removeprefix('/api/v1/progress/').rstrip('/')
+            app.add_api_route(path, handler(action, operation['response']),
+                              methods=['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS','TRACE'], include_in_schema=False)
+            app.state.implemented_routes.append({'path': path, 'method': operation['method'].upper(),
+                                                 'operation_id': operation['operation_id']})

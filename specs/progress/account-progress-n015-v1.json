@@ -1,0 +1,83 @@
+{
+  "operations": [
+    {"path": "/api/v1/progress/account/skills/", "method": "get", "operation_id": "list_account_progress_skills", "tag": "Progress", "request": null, "response": "AccountSkillProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/topics/", "method": "get", "operation_id": "list_account_progress_topics", "tag": "Progress", "request": null, "response": "AccountTopicProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/summary/", "method": "get", "operation_id": "get_account_progress_summary", "tag": "Progress", "request": null, "response": "AccountProgressSummaryResponse", "idempotency": false}
+  ],
+  "$defs": {
+    "AccountProgressSummaryResponse": {
+      "description": "Returns the current owner's progress across all active skills, including those without a stored state.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+            "active_skill_count": {"type": "integer", "minimum": 0},
+            "mastered_skill_count": {"type": "integer", "minimum": 0},
+            "average_mastery": {
+              "description": "Mean stored mastery on a 0–100 scale, rounded half up to one decimal place. Active skills without a state contribute zero. Null when there are no active skills.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+        },
+        "meta": {"$ref": "#/$defs/Meta"}
+      },
+      "required": ["data", "meta"]
+    },
+    "AccountProgressMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {"type": "string", "format": "uuid"},
+        "version": {"const": "http-v1"},
+        "pagination": {"$ref": "#/$defs/Pagination"}
+      },
+      "required": ["request_id", "version", "pagination"]
+    },
+    "AccountSkillProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "has_assessed_evidence": {"type": "boolean"},
+        "self_report_available": {"type": "boolean"},
+        "progress": {"$ref": "#/$defs/SkillProgress"}
+      },
+      "required": ["name", "has_assessed_evidence", "self_report_available", "progress"]
+    },
+    "AccountTopicProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "pattern": "^/(?!/)[A-Za-z0-9/_-]+/?$"},
+        "progress": {"$ref": "#/$defs/TopicProgress"}
+      },
+      "required": ["title", "url", "progress"]
+    },
+    "AccountSkillProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountSkillProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    },
+    "AccountTopicProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountTopicProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    }
+  }
+}

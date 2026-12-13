@@ -5,20 +5,27 @@ import {parseJson,isJsonTree} from './json-boundary';
 
 export type SkillProgress={skill_code:string;mastery:number;confidence:number;evidence_count:number;
   status:'NOT_STARTED'|'LEARNING'|'WEAK'|'MASTERED';last_updated:string|null;reducer_version:'progress-v1.1';self_reported:boolean};
-export type TopicProgress={topic:{id:number;slug:string};mastery:number;confidence:number;assessed_skill_count:number;total_skill_count:number};
+export type TopicProgress={topic:{id:number|string;slug:string};mastery:number;confidence:number;assessed_skill_count:number;total_skill_count:number};
+export type AccountSkillProgress={name:string;has_assessed_evidence:boolean;self_report_available:boolean;progress:SkillProgress};
+export type AccountTopicProgress={title:string;url:string;progress:TopicProgress};
+export type AccountProgressSummary={user_id:string;active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};
 export type ProgressEventRead={event_id:string;skill_code:string;event_kind:string;occurred_at:string;
   attempt_id:string|null;evidence_ref:string;policy_version:'progress-v1'};
 export type CompletionRead={completion_id:string;attempt_id:string;skill_code:string;
   outcome:'CORRECT'|'WRONG'|'UNSUPPORTED'|'INDETERMINATE';independent_correct:boolean;completed_at:string;policy_version:'progress-v1.1'};
 type Meta={request_id:string;version?:string;pagination:{next_cursor:string|null;has_more:boolean;page_size:number}};
 type Contracts={list_progress_skills:{data:SkillProgress[];meta:Meta};list_progress_topics:{data:TopicProgress[];meta:Meta};
+  list_account_progress_skills:{data:AccountSkillProgress[];meta:Meta};
+  list_account_progress_topics:{data:AccountTopicProgress[];meta:Meta};
+  get_account_progress_summary:{data:AccountProgressSummary;meta:Omit<Meta,'pagination'>};
   list_progress_events:{data:ProgressEventRead[];meta:Meta};
   list_progress_completions:{data:CompletionRead[];meta:Meta};
   create_self_report:{data:{accepted_skill_codes:string[];already_reported_skill_codes:string[]};meta:Omit<Meta,'pagination'>}};
 type Operation=keyof Contracts;
 type Options<K extends Operation>={signal?:AbortSignal}&(K extends 'create_self_report'
   ?{body:{skill_codes:string[]};idempotencyKey:string;query?:never}
-  :{body?:never;idempotencyKey?:never;query?:{page_size?:number;cursor?:string}});
+  :{body?:never;idempotencyKey?:never;query?:K extends 'get_account_progress_summary'?never:
+    {page_size?:number;cursor?:string;grade_id?:K extends 'list_account_progress_topics'?string|number:never}});
 export type ProgressResult<T>={ok:true;value:T}|{ok:false;code:string;status:number|null;outcome:'not-sent'|'unknown'|'rejected'};
 type Fetcher=(input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>;
 
@@ -46,13 +53,16 @@ export function createProgressClient(fetcher:Fetcher=globalThis.fetch.bind(globa
         headers['Content-Type']='application/json';
       }else if(options.body!==undefined||options.idempotencyKey!==undefined)return fail('INVALID_REQUEST');
       if(options.query){
-        if(operation==='create_self_report'||!isJsonTree(options.query)||Object.keys(options.query).some(k=>k!=='page_size'&&k!=='cursor'))return fail('INVALID_REQUEST');
-        const {page_size,cursor}=options.query;
+        if(operation==='create_self_report'||operation==='get_account_progress_summary'||!isJsonTree(options.query)||Object.keys(options.query).some(
+          k=>k!=='page_size'&&k!=='cursor'&&!(k==='grade_id'&&operation==='list_account_progress_topics')))return fail('INVALID_REQUEST');
+        const {page_size,cursor,grade_id}=options.query;
         if((page_size!==undefined&&(!Number.isInteger(page_size)||page_size<1||page_size>100))
-          ||(cursor!==undefined&&(!cursor.length||cursor.length>1024)))return fail('INVALID_REQUEST');
+          ||(cursor!==undefined&&(!cursor.length||cursor.length>1024))
+          ||(grade_id!==undefined&&!/^[1-9][0-9]{0,18}$/.test(String(grade_id))))return fail('INVALID_REQUEST');
         const q=new URLSearchParams();
         if(page_size!==undefined)q.set('page_size',String(page_size));
         if(cursor!==undefined)q.set('cursor',cursor);
+        if(grade_id!==undefined)q.set('grade_id',String(grade_id));
         if(q.size)path+='?'+q;
       }
       if(options.signal?.aborted)return fail('CANCELLED');

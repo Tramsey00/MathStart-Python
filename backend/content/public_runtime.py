@@ -221,7 +221,7 @@ def create_public_app(engine, signer, *, release_root, artifact_root, artifact_d
     return app
 
 
-def application():
+def application(*, install_local_identity_routes=None):
     key, origin = os.environ['MATHSTART_HTTP_SIGNING_KEY'], os.environ['MATHSTART_PUBLIC_ORIGIN']
     fallbacks = json.loads(os.environ.get('MATHSTART_HTTP_SIGNING_FALLBACK_KEYS', '[]'))
     digests = json.loads(os.environ['MATHSTART_PUBLIC_ARTIFACT_DIGESTS'])
@@ -238,6 +238,9 @@ def application():
                                         trusted_proxies=json.loads(os.environ.get('MATHSTART_TRUSTED_PROXIES', '[]')),
                                         cutover_digest=os.environ.get('MATHSTART_IDENTITY_CUTOVER_DIGEST'),
                                         legacy_writer_role=os.environ.get('MATHSTART_LEGACY_WRITER_ROLE')))
-    return create_public_app(engine, Signer(key, fallbacks), release_root=os.environ['MATHSTART_RELEASE_ROOT'],
+    app = create_public_app(engine, Signer(key, fallbacks), release_root=os.environ['MATHSTART_RELEASE_ROOT'],
             artifact_root=os.environ['MATHSTART_PUBLIC_ARTIFACT_ROOT'], artifact_digests=digests, origin=origin,
             identity_service=identity)
+    if install_local_identity_routes is not None:
+        install_local_identity_routes(app, identity)
+    return app

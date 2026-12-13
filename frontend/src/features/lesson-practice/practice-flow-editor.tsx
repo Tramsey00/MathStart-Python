@@ -6,6 +6,7 @@ import { isRetryPractice, type PracticeFigure, type PublicExercise } from '../..
 import { LessonSource } from '../../shared/lesson/source-renderer';
 import { fractionNode, mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
 import { Button } from '../../shared/ui/components';
+import { useProgressSummary } from '../identity/progress-summary';
 import type { SolutionDocument, SolutionEditorHandle } from './solution-editor';
 import './practice-flow.css';
 
@@ -33,7 +34,7 @@ type Work = {
   revealed_without_work?: boolean;
   completed_after_reveal?: boolean;
   diagnosis_target?: string;
-  check_receipt?: {answer_revision: number};
+  check_receipt?: {answer_revision: number; outcome: NonNullable<Work['answer_result']> | Review['outcome']};
   answer_help?: {hint?: string | null; revealed?: {answer: string; steps: string[]; figure?: PracticeFigure}};
 };
 type SubmittedWork = {state: Work; next_answer_revision: number; next_solution_revision: number};
@@ -181,6 +182,7 @@ export function PracticeFlowEditor({
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
+  const {refresh: refreshProgressSummary} = useProgressSummary();
   const path = '/api/v1/practice/' + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
   const withSolution = exercise.practice_kind === 'ANSWER_AND_SOLUTION';
   const staged = isRetryPractice(exercise);
@@ -266,6 +268,14 @@ export function PracticeFlowEditor({
         check && {body: check.body, owner}, expectedOwner);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
+      if (check?.kind === 'assess') {
+        const revision = check.body.answer_revision;
+        const receipt = next.state.check_receipt;
+        const outcome = receipt?.answer_revision === revision ? receipt.outcome
+          : next.state.answer_revision === revision ? next.state.answer_result : null;
+        // Assessment stores this result and the Progress projection in the same commit.
+        if (outcome && outcome !== 'PENDING') void refreshProgressSummary();
+      }
       focusResult = staged && check?.kind === 'assess' && next.state.answer_result === 'CORRECT';
       if (check && (check.kind !== 'assess' || next.state.answer_result !== 'PENDING')) {
         delete retries.current[check.kind];
@@ -319,6 +329,10 @@ export function PracticeFlowEditor({
           const latest = await exchange(path, signal, undefined, expectedOwner);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
+          if (active.kind === 'assess' && latest.state.answer_revision >= active.body.answer_revision
+              && latest.state.answer_result && latest.state.answer_result !== 'PENDING') {
+            void refreshProgressSummary();
+          }
           delete retries.current[active.kind];
           if (staged && latest.state.answer_result === 'CORRECT') {
             focusResult = true;

@@ -12,5 +12,13 @@ export function runtimeDto(root) {
     }
     Object.assign(properties, fields);
   }
+  for (const [name, schema] of Object.entries(attemptHistoryContract(root).$defs)) {
+    if (Object.hasOwn(dto.$defs, name)) throw new Error("Attempt history schema overrides " + name);
+    dto.$defs[name] = schema;
+  }
   return dto;
+}
+
+export function attemptHistoryContract(root) {
+  return JSON.parse(readFileSync(resolve(root, "specs/api/schemas/attempt-history-v1.addendum.json"), "utf8"));
 }

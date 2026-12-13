@@ -34,5 +34,26 @@ export const progressOperations={
     "receipt": false,
     "request": null,
     "response": "CompletionHistoryListResponse"
+  },
+  "list_account_progress_skills": {
+    "path": "/api/v1/progress/account/skills/",
+    "method": "GET",
+    "receipt": false,
+    "request": null,
+    "response": "AccountSkillProgressResponse"
+  },
+  "list_account_progress_topics": {
+    "path": "/api/v1/progress/account/topics/",
+    "method": "GET",
+    "receipt": false,
+    "request": null,
+    "response": "AccountTopicProgressResponse"
+  },
+  "get_account_progress_summary": {
+    "path": "/api/v1/progress/account/summary/",
+    "method": "GET",
+    "receipt": false,
+    "request": null,
+    "response": "AccountProgressSummaryResponse"
   }
 } as const;
