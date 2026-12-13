@@ -296,6 +296,8 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
                 release = release_store.load(Descriptor(record.id, record.release_id, record.manifest_digest, record.fence_generation))
             else:
                 release = active_release(uow, release_store, namespace)
+            if path == '/materials':
+                assisted = assisted_topic_slugs(uow.session, release)
         if path == '/_content/index.json':
             if request.method not in {'GET', 'HEAD'}:
                 raise wire.invalid()
@@ -347,6 +349,8 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         if render_page is None:
             raise wire.unavailable()
         context = release.renderer_context(page, request.query_params)
+        if path == '/materials':
+            context['assisted_topics'] = assisted
         html = render_page(deepcopy(page), context, public_origin + page['seo']['canonical_path'])
         return Response(html if request.method != 'HEAD' else '', headers={'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache'})
 

@@ -102,27 +102,10 @@ export function MaterialsPage() {
   const [dark, setDark] = useSiteTheme();
   const [activeSection, setActiveSection] = useState<Section | null>(null);
   const topicDialog = useRef<HTMLDialogElement>(null);
-  const [practiceTopics, setPracticeTopics] = useState<Set<string>>(() => new Set());
-  useEffect(() => {
-    if (!activeSection) return;
-    const controller = new AbortController();
-    async function readAvailability() {
-      try {
-        const response = await fetch('/api/v1/assisted-topics/', {
-          signal: controller.signal, credentials: 'omit', cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const { data } = await response.json();
-        if (!controller.signal.aborted && Array.isArray(data) && data.every(item => typeof item === 'string')) {
-          setPracticeTopics(new Set(data));
-        }
-      } catch {
-        // The catalogue remains usable when Assessment is unavailable.
-      }
-    }
-    void readAvailability();
-    return () => controller.abort();
-  }, [activeSection]);
+  // The production gateway fills this slot in the verified document before hydration.
+  const [practiceTopics] = useState(() => new Set(catalogue.assistedTopics ??
+    (typeof document === 'undefined' ? [] :
+      document.querySelector('[data-assisted-topics]')?.getAttribute('data-assisted-topics')?.split(' ').filter(Boolean))));
   const topicBackdropPress = useRef(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -214,17 +197,20 @@ export function MaterialsPage() {
       <section className="materials" aria-labelledby="materials-title">
         <div className="materials-heading"><div><h2 id="materials-title">{query.trim() ? 'Найденные темы' : 'С чего начнём?'}</h2><p>{query.trim() ? `${results.length} ${plural(results.length)}` : 'Выберите раздел, затем нужную тему.'}</p></div></div>
         {query.trim() ? <div className="search-results" aria-live="polite">{results.length ? results.map(topic => <a key={topic.slug} className="result-row" href={topicLink(topic)}><div><span className="result-grade">{catalogue.grades.find(item => item.slug === topic.grade)?.title} · {catalogue.subjects.find(item => item.grade === topic.grade && item.slug === topic.subject)?.title}</span><h3>{topic.title}</h3></div></a>) : <SearchEmpty onReset={clearSearch} />}</div>
-          : <><div className="section-grid">{sections.map(section => {
+          : <><div className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
             const children = topics.filter(topic => topic.section === section.slug);
-            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}><span className="card-number">{sections.indexOf(section) + 1}.</span><div className="card-copy"><h3>{section.title}</h3></div><span className="card-topic-count">{children.length} {plural(children.length)}</span></button>;
+            const count = children.filter(topic => practiceTopics.has(topic.slug)).length;
+            const singular = count % 10 === 1 && count % 100 !== 11;
+            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}><span className="card-number">{sections.indexOf(section) + 1}.</span><div className="card-copy"><h3>{section.title}</h3>
+              <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
+                {count > 0 ? `Практика в ${count} ${singular ? 'теме' : 'темах'}` : null}
+              </span>
+            </div><span className="card-topic-count">{children.length} {plural(children.length)}</span></button>;
           })}</div></>}
       </section>
     </main>
     <SiteFooter cataloguePage />
-    <dialog ref={topicDialog} onClose={() => {
-      setActiveSection(null);
-      setPracticeTopics(new Set());
-    }} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
+    <dialog ref={topicDialog} onClose={() => setActiveSection(null)} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
       onPointerDown={event => { topicBackdropPress.current = event.button === 0 && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event.clientX, event.clientY); }}
       onPointerCancel={() => { topicBackdropPress.current = false; }}
       onClick={event => {
@@ -239,7 +225,7 @@ export function MaterialsPage() {
             <span className="topic-index" aria-hidden="true">{index + 1}.</span>
             <span className="topic-label">
               <span>{topic.title}</span>
-              {practiceTopics.has(topic.slug) && <span className="topic-practice">Практика с помощником</span>}
+              {practiceTopics.has(topic.slug) && <span className="practice-badge">Практика с помощником</span>}
             </span>
           </a>
         </li>)}
