@@ -95,11 +95,11 @@ function authorMath(expression: string) {
 const fractionSource = /\\frac\{[+\-−\dxх() \t.,]+\}\{[+\-−\dxх() \t.,]+\}/u.source;
 const practiceMathRun = new RegExp(
   String.raw`((?<![\p{L}\p{N}])(?:[+\-−][ \t]*)?(?:${fractionSource}|[\da-zA-Zх]|\((?=[ \t]*[+\-−\da-zA-Zх(]))`
-  + String.raw`(?:(?:${fractionSource}|[\da-zA-Zх²³√±≤≥<>()+\-−=×·*/ \t.,])*(?:${fractionSource}|[\da-zA-Zх²³)]))?)(?![\p{L}\p{N}])`,
+  + String.raw`(?:(?:${fractionSource}|[\da-zA-Zх²³√±≤≥<>:()+\-−=×·*/ \t.,])*(?:${fractionSource}|[\da-zA-Zх²³)]))?)(?![\p{L}\p{N}])`,
   'u',
 );
 const formulaToken = new RegExp(
-  fractionSource + String.raw`|\d+(?:[.,]\d+)?|[a-zA-Zх²³√±≤≥<>+\-−=×·*()/.,]`,
+  fractionSource + String.raw`|\d+(?:[.,]\d+)?|[a-zA-Zх²³√±≤≥<>:+\-−=×·*()/.,]`,
   'gu',
 );
 
