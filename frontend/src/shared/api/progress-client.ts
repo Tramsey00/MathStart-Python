@@ -12,7 +12,12 @@ export type PracticeLink={title:string;subject:string;url:string;primary:boolean
 export type GradeSkill={code:string;name:string;mastery:number;status:SkillProgress['status'];
   reported:boolean;assessed:boolean;available:boolean;links:PracticeLink[]};
 export type RecentPractice={title:string;url:string;at:string;outcome:string;reason:string;independent:boolean};
+export type GradeActivity={
+  results:Record<'independent'|'hinted'|'revealed'|'repeated'|'wrong'|'ungraded',number>;
+  week:{date:string;count:number}[];
+};
 export type AccountProgressSummary={user_id:string;grade_id:string|null;grade:string|null;
+  activity:GradeActivity;
   task_count:number;completed_count:number;skills:GradeSkill[];recent:RecentPractice[];active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};
 export type ProgressEventRead={event_id:string;skill_code:string;event_kind:string;occurred_at:string;
   attempt_id:string|null;evidence_ref:string;policy_version:'progress-v1'};

@@ -1,0 +1,106 @@
+import {useState} from 'react';
+import type {GradeSkill, PracticeLink} from '../../shared/api/progress-client';
+import {skillLabel} from './skill-labels';
+
+const score = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
+const status: Record<GradeSkill['status'], string> = {
+  NOT_STARTED:'Не начат', LEARNING:'В процессе', WEAK:'Стоит повторить', MASTERED:'Освоен',
+};
+
+function Topics({links}: {links:PracticeLink[]}) {
+  const topics = new Map<string,PracticeLink[]>();
+  for (const link of links) {
+    const url = link.url.slice(0, link.url.indexOf('#'));
+    if (!topics.has(url)) topics.set(url, []);
+    topics.get(url)!.push(link);
+  }
+  return <>{[...topics].map(([url,tasks]) => <div className="skill-topic" key={url}>
+    <a href={url}>{tasks[0]!.title}</a>
+    <div>{tasks.map((task,i) => <a href={task.url} key={task.url} data-done={task.done}>
+      {tasks.length === 1 ? 'К заданию' : `Задание ${i+1}`}{task.done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> пройдено</span></>}
+    </a>)}</div>
+  </div>)}</>;
+}
+
+type MapProps = {
+  skills:GradeSkill[];
+  report:(code:string)=>Promise<void>;
+  message:string;
+  pending:string|null;
+};
+
+export function SkillMap({skills, report, message, pending}:MapProps) {
+  const [subject,setSubject] = useState('');
+  const [order,setOrder] = useState('default');
+  const subjects = new Map<string,GradeSkill[]>();
+  for (const skill of skills) {
+    for (const name of new Set(skill.links.map(link => link.subject))) {
+      if (!subjects.has(name)) subjects.set(name, []);
+      subjects.get(name)!.push(skill);
+    }
+  }
+
+  return <section className="skill-map">
+    <div className="grade-heading">
+      <h3>Карта навыков</h3>
+      <select aria-label="Порядок навыков внутри предмета" value={order} onChange={e=>setOrder(e.target.value)}>
+        <option value="default">По предметам</option>
+        <option value="high">Сначала сильные</option>
+        <option value="low">Сначала низкие оценки</option>
+        <option value="review">Сначала на повторение</option>
+      </select>
+    </div>
+    <p>Откройте навык, чтобы выбрать задание или отметить знакомую тему. Владение показано по шкале от 0 до 100.</p>
+    {subjects.size > 1 && <div role="group" aria-label="Предмет" className="skill-filters">
+      {['', ...subjects.keys()].map(name => <button key={name} type="button" aria-pressed={name===subject}
+        onClick={()=>setSubject(name)}>{name || 'Все предметы'}</button>)}
+    </div>}
+    <div role="status">{message}</div>
+    {[...subjects].map(([name,group]) => {
+      if (subject && subject !== name) return null;
+      const tasks = new Map(group.flatMap(s=>s.links.filter(t=>t.subject===name).map(t=>[t.url,t.done] as const)));
+      const done = [...tasks.values()].filter(Boolean).length;
+      if (order === 'high') group.sort((a,b)=>b.mastery-a.mastery);
+      if (order === 'low') group.sort((a,b)=>a.mastery-b.mastery);
+      if (order === 'review') group.sort((a,b)=>Number(b.status==='WEAK')-Number(a.status==='WEAK'));
+      return <section className="skill-subject" key={name}>
+        <div className="grade-heading">
+          <h4>{name}</h4>
+          <div className="skill-coverage">
+            <small>Пройдено заданий · {done} из {tasks.size}</small>
+            <span aria-hidden="true" className="skill-blocks">
+              {tasks.size <= 36 ? [...tasks].map(([url,complete]) =>
+                <i key={url} data-complete={complete}/>) :
+                <i data-complete="true" style={{flex:'0 0 ' + (100 * done / tasks.size) + '%'}}/>}
+            </span>
+          </div>
+        </div>
+        {group.map(skill=>{
+          const label = skillLabel(skill.code,skill.name);
+          const links = skill.links.filter(t=>t.subject===name);
+          return <details key={skill.code}>
+            <summary>
+              <span>{label}<small>{status[skill.status]}{skill.assessed && ' · Проверено на практике'}
+                {skill.reported && ' · Самооценка'}</small></span>
+              <span className="skill-meter">
+                <span className="grade-track" aria-hidden="true"><span style={{width:skill.mastery+'%'}}/></span>
+                <span><span className="sr-only">Владение из 100 </span>{score.format(skill.mastery)}</span>
+              </span>
+              <span className="skill-count">Задания {links.filter(t=>t.done).length}/{links.length}</span>
+            </summary>
+            <div className="skill-work">
+              <Topics links={links}/>
+              {skill.available && <div className="skill-report">
+                <p>Знакомы с темой? Самооценку можно поставить один раз. Она повлияет на владение навыком.</p>
+                <button className="identity-secondary" type="button" disabled={pending!==null}
+                  aria-label={`Отметить знакомым: ${label}`} onClick={()=>void report(skill.code)}>
+                  {pending===skill.code ? 'Сохраняем…' : 'Уже знакомо'}
+                </button>
+              </div>}
+            </div>
+          </details>;
+        })}
+      </section>;
+    })}
+  </section>;
+}

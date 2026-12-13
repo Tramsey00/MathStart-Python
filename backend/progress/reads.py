@@ -39,7 +39,7 @@ def account_skill_summary(session, owner, catalogue):
     grade = next((g for g in catalogue['grades'] if g['id'] == grade_id), None)
     topics = {t['id']: t for t in catalogue['topics'] if grade and t['grade_id'] == grade_id}
     subjects = {s['id']: s['title'] for s in catalogue['subjects']}
-    tasks, recent = grade_practice(session, owner, topics)
+    tasks, recent, activity = grade_practice(session, owner, topics)
     links = {}
     for task in tasks:
         topic = task['topic']
@@ -63,7 +63,8 @@ def account_skill_summary(session, owner, catalogue):
     return dict(user_id=str(owner), grade_id=str(grade_id) if grade_id else None,
                 grade=grade['slug'].split('-')[0] if grade else None, active_skill_count=total,
                 mastered_skill_count=sum(s['status'] == 'MASTERED' for s in skills), average_mastery=average,
-                task_count=len(tasks), completed_count=sum(t['done'] for t in tasks), skills=skills, recent=recent)
+                task_count=len(tasks), completed_count=sum(t['done'] for t in tasks), skills=skills,
+                recent=recent, activity=activity)
 
 
 def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None):

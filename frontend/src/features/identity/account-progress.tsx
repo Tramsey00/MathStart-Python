@@ -1,20 +1,18 @@
 import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
-import {createProgressClient, type GradeSkill, type RecentPractice, type SkillProgress} from '../../shared/api/progress-client';
+import {createProgressClient, type GradeActivity, type GradeSkill, type RecentPractice} from '../../shared/api/progress-client';
+import {MasteryRing} from '../../shared/ui/mastery-ring';
+import {SkillMap} from './skill-map';
+import './grade-dashboard.css';
 import {RequestScope} from '../../shared/api/request-scope';
 import {useProgressSummary} from './progress-summary';
 import {skillLabel} from './skill-labels';
 
 const api = createProgressClient();
-const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-const percent = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2});
-const skillStatus: Record<SkillProgress['status'], string> = {
-  NOT_STARTED: 'Не начат',
-  LEARNING: 'В процессе',
-  WEAK: 'Требует повторения',
-  MASTERED: 'Освоен',
-};
-
+const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Moscow'});
+const number = new Intl.NumberFormat('ru-RU');
+const weekday = new Intl.DateTimeFormat('ru-RU', {weekday:'short', timeZone:'UTC'});
+const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'numeric', timeZone:'UTC'});
 
 function resultLabel(item: RecentPractice) {
   if (item.outcome === 'WRONG') return 'Пока неверно';
@@ -24,8 +22,67 @@ function resultLabel(item: RecentPractice) {
   return item.independent ? 'Решено самостоятельно' : 'Верно, повтор';
 }
 
-function Scale({value}: {value:number}) {
-  return <span className="grade-track" aria-hidden="true"><span style={{transform: `scaleX(${value / 100})`}}/></span>;
+function Metric({label, value, total}: {label:string; value:number; total:number}) {
+  return <div className="grade-metric">
+    <span>{label}</span><span><b>{value}</b> из {total}</span>
+    <span className="grade-track" aria-hidden="true"><span style={{width: total ? value / total * 100 + '%' : 0}}/></span>
+  </div>;
+}
+
+const outcomes = [
+  ['independent', 'Самостоятельно'],
+  ['hinted', 'С подсказкой'],
+  ['revealed', 'После раскрытия'],
+  ['repeated', 'Верные повторы'],
+  ['wrong', 'Неверно'],
+  ['ungraded', 'Без оценки'],
+] as const;
+
+function Activity({activity: {week, results}}: {activity:GradeActivity}) {
+  const peak = Math.max(1, ...week.map(d => d.count));
+  const total = Object.values(results).reduce((a,b) => a+b, 0);
+  const correct = total - results.wrong - results.ungraded;
+  const checks = week.reduce((n,d) => n + d.count, 0);
+  return <section className="grade-activity">
+    <div className="grade-heading"><h3>Практика</h3><span>Текущие задания класса</span></div>
+    <div className="grade-charts">
+      <section>
+        <h4>Последние 7 дней</h4>
+        <p>Проверок <b>{number.format(checks)}</b> · Дней с практикой <b>{week.filter(d => d.count).length}</b></p>
+        <ol className="grade-week">
+          {week.map(({date:day,count}) => <li key={day}>
+            <div><b>{number.format(count)}</b><span style={{height: 96 * count / peak + 'px'}}/></div>
+            <time dateTime={day}>{weekday.format(new Date(day))}<small>{shortDate.format(new Date(day))}</small></time>
+          </li>)}
+        </ol>
+        <small>Даты по Москве</small>
+      </section>
+      <section>
+        <h4>Результаты за всё время</h4>
+        {total ? <>
+          <p>Проверок <b>{number.format(total)}</b> · Верных ответов <b>{number.format(correct)}</b></p>
+          <div className="grade-stack" aria-hidden="true">{outcomes.map(([key]) =>
+            results[key] > 0 && <span key={key} data-kind={key} style={{flex:results[key]}}/>)}</div>
+          <dl>{outcomes.map(([key,label]) =>
+            (results[key] > 0 || key === 'independent' || key === 'wrong') &&
+            <div key={key}><dt><i data-kind={key}/>{label}</dt><dd>{number.format(results[key])}</dd></div>)}</dl>
+          <small>Повторы считаются отдельно. Верный ответ после раскрытия закрывает задание, но не считается самостоятельным.</small>
+        </> : <p className="grade-empty">После первой проверки здесь появится результат. Вы увидите, сколько ответов дали самостоятельно и где понадобилась помощь.</p>}
+      </section>
+    </div>
+  </section>;
+}
+
+function nextTask(skills:GradeSkill[]) {
+  // Prefer a weak skill, then unfinished work in a familiar skill.
+  function priority(s:GradeSkill) {
+    return s.status === 'WEAK' ? 0 : s.assessed || s.reported ? 1 : 2;
+  }
+  for (const skill of [...skills].sort((a,b) => priority(a) - priority(b))) {
+    const open = skill.links.filter(t => !t.done);
+    const task = open.find(t => t.primary) ?? open[0];
+    if (task) return {skill, task};
+  }
 }
 
 export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
@@ -61,63 +118,42 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
   if (!summary) return <p role="status">Загружаем прогресс…</p>;
   if (summary.average_mastery == null) return <p>Для этого класса пока нет заданий с навыками.</p>;
 
-  const subjects = new Map<string, GradeSkill[]>();
-  for (const skill of summary.skills) {
-    for (const subject of new Set(skill.links.map(link => link.subject))) {
-      if (!subjects.has(subject)) subjects.set(subject, []);
-      subjects.get(subject)!.push(skill);
-    }
-  }
+  const next = nextTask(summary.skills);
+  const assessed = summary.skills.filter(s => s.assessed).length;
+  const reported = summary.skills.filter(s => s.reported).length;
   return <div className="grade-map">
     <section className="grade-overview">
-      <h3>{summary.grade} класс</h3>
-      <div className="grade-line"><span>Владение навыками</span>
-        <strong>{percent.format(summary.average_mastery)} из 100</strong></div>
-      <Scale value={summary.average_mastery}/>
-      <div className="grade-totals">
-        <span>Освоено навыков <b>{summary.mastered_skill_count} из {summary.active_skill_count}</b></span>
-        <span>Пройдено заданий <b>{summary.completed_count} из {summary.task_count}</b></span>
+      <div className="grade-snapshot">
+        <div className="grade-dial">
+          <MasteryRing dial value={summary.average_mastery}/>
+          <div><strong>{number.format(summary.average_mastery)}</strong>из 100</div>
+        </div>
+        <div>
+          <h3>Владение навыками · {summary.grade} класс</h3>
+          <p>Это средняя оценка всех навыков класса с учётом самооценки. Для освоения нужны самостоятельные решения.</p>
+          {reported > 0 && <small>Навыков с самооценкой · {reported}</small>}
+        </div>
+        <div className="grade-metrics">
+          <Metric label="Пройдено заданий" value={summary.completed_count} total={summary.task_count}/>
+          <Metric label="Проверено навыков" value={assessed} total={summary.active_skill_count}/>
+          <Metric label="Освоено навыков" value={summary.mastered_skill_count} total={summary.active_skill_count}/>
+        </div>
       </div>
-      <p>Владение — средняя оценка навыков класса. Самооценка влияет на неё, но для освоения нужны самостоятельные решения.</p>
+      {next ? <a className="grade-next" href={next.task.url}>
+        <span><small>{next.skill.status === 'WEAK' ? 'Повторить' : next.skill.reported && !next.skill.assessed ? 'Проверить себя' : assessed ? 'Продолжить практику' : 'Начать практику'} · {next.task.subject}</small>
+          {skillLabel(next.skill.code, next.skill.name)}</span>
+        <span>К заданию <span aria-hidden="true">→</span></span>
+      </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
+    {summary.activity && <Activity activity={summary.activity}/>}
+    <SkillMap skills={summary.skills} message={message} pending={pending} report={report}/>
     <section>
-      <div className="grade-line"><h3>Недавняя практика</h3><Link to="/account/?section=history">Вся история</Link></div>
-      {!summary.recent.length && <p>Здесь появятся результаты проверок. Выберите тему в карте навыков.</p>}
-      {summary.recent.map((item,i)=><div className="grade-line grade-result" key={item.at+i}>
+      <div className="grade-heading"><h3>Последние проверки</h3><Link to="/account/?section=history">Вся история →</Link></div>
+      {!summary.recent.length && <p>Здесь появятся проверки заданий этого класса.</p>}
+      {summary.recent.map((item,i)=><div className="grade-result" key={item.at+i}>
         <a href={item.url}>{item.title}</a>
-        <span>{resultLabel(item)}<small><time dateTime={item.at}>{date.format(new Date(item.at))}</time></small></span>
+        <span>{resultLabel(item)}<small><time dateTime={item.at}>{date.format(new Date(item.at))} МСК</time></small></span>
       </div>)}
-    </section>
-    <section>
-      <h3>Карта навыков</h3>
-      <p>Откройте навык, чтобы выбрать задание или отметить, что вы уже знакомы с темой.</p>
-      <div role="status">{message}</div>
-      {[...subjects].map(([subject,skills])=><section className="grade-subject" key={subject}>
-        <h4>{subject}</h4>
-        {skills.map(skill=>{
-          const label = skillLabel(skill.code, skill.name);
-          const links = skill.links.filter(link=>link.subject===subject);
-          const topics = new Set(links.map(link=>link.title));
-          return <details key={skill.code}>
-            <summary>
-              <span>{label}<small>{skillStatus[skill.status]}{skill.assessed ? ' · Проверено на практике' : ''}
-                {skill.reported ? ' · Самооценка' : ''}</small></span>
-              <span className="grade-meter"><span className="sr-only">Владение из 100</span><Scale value={skill.mastery}/>{percent.format(skill.mastery)}</span>
-            </summary>
-            <div className="grade-actions">
-              {[...topics].map(title=>{
-                const tasks = links.filter(link=>link.title===title);
-                const next = tasks.find(t=>!t.done && t.primary) ?? tasks.find(t=>!t.done);
-                return next ? <a key={title} href={next.url}>{title} · К заданию</a>
-                  : <span key={title}>{title} · Пройдено</span>;
-              })}
-              {skill.available && <button className="identity-secondary" type="button" disabled={pending!==null}
-                aria-label={`Отметить знакомым: ${label}`} onClick={()=>void report(skill.code)}>
-                {pending===skill.code ? 'Сохраняем…' : 'Уже знакомо'}</button>}
-            </div>
-          </details>;
-        })}
-      </section>)}
     </section>
   </div>;
 }

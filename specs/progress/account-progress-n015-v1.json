@@ -18,6 +18,34 @@
             "grade": {"type": ["string", "null"]},
             "task_count": {"type": "integer", "minimum": 0},
             "completed_count": {"type": "integer", "minimum": 0},
+            "activity": {
+              "description": "Completed checks on current grade versions, including retries. All-time outcome categories and seven Moscow calendar days ending today, oldest first.",
+              "type": "object", "additionalProperties": false, "required": ["results", "week"],
+              "properties": {
+                "results": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["independent", "hinted", "revealed", "repeated", "wrong", "ungraded"],
+                  "properties": {
+                    "independent": {"type": "integer", "minimum": 0},
+                    "hinted": {"type": "integer", "minimum": 0},
+                    "revealed": {"type": "integer", "minimum": 0},
+                    "repeated": {"type": "integer", "minimum": 0},
+                    "wrong": {"type": "integer", "minimum": 0},
+                    "ungraded": {"type": "integer", "minimum": 0}
+                  }
+                },
+                "week": {
+                  "type": "array", "minItems": 7, "maxItems": 7,
+                  "items": {
+                    "type": "object", "additionalProperties": false, "required": ["date", "count"],
+                    "properties": {
+                      "date": {"type": "string", "format": "date"},
+                      "count": {"type": "integer", "minimum": 0}
+                    }
+                  }
+                }
+              }
+            },
             "skills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"code": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "mastery": {"type": "number", "minimum": 0, "maximum": 100}, "status": {"enum": ["NOT_STARTED", "WEAK", "LEARNING", "MASTERED"]}, "reported": {"type": "boolean"}, "assessed": {"type": "boolean"}, "available": {"type": "boolean"}, "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "primary": {"type": "boolean"}, "done": {"type": "boolean"}}, "required": ["title", "subject", "url", "primary", "done"]}}}, "required": ["code", "name", "mastery", "status", "reported", "assessed", "available", "links"]}},
             "recent": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "at": {"type": "string", "minLength": 1}, "outcome": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "independent": {"type": "boolean"}}, "required": ["title", "url", "at", "outcome", "reason", "independent"]}},
             "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
@@ -30,7 +58,7 @@
               "maximum": 100
             }
           },
-          "required": ["grade_id", "grade", "task_count", "completed_count", "skills", "recent", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+          "required": ["grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
         },
         "meta": {"$ref": "#/$defs/Meta"}
       },

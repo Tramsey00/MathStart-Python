@@ -185,56 +185,31 @@
     transition: background-color 180ms ease, color 180ms ease;
 }
 
+.mastery-ring { display:block; width:100%; color:#345bd5 }
+[data-theme=dark] .mastery-ring { color:#a5baff }
+@media (prefers-reduced-motion:no-preference) {
+    .mastery-ring circle { transition:stroke-dashoffset 320ms ease-out }
+}
 .orbit-site .orbit-header-progress {
-    display: grid;
-    align-content: center;
-    gap: 5px;
-    min-height: 44px;
-    padding: 6px 12px;
-    margin-inline-start: auto;
-    border-radius: 12px;
-    color: var(--foreground);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.25;
-    white-space: nowrap;
+    display:flex;
+    align-items:center;
+    gap:9px;
+    min-height:44px;
+    padding:5px 13px 5px 6px;
+    margin-inline-start:auto;
+    border-radius:28px;
+    background:color-mix(in srgb,var(--orbit-action-fill) 34%,transparent);
+    color:var(--foreground);
+    font-size:14px;
+    font-weight:600;
+    line-height:1.35;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
 }
-
-.orbit-site .orbit-header-progress:hover {
-    background: var(--muted);
-}
-
-.orbit-site .orbit-header-progress:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-}
-
-.orbit-header-progress-secondary {
-    color: var(--muted-foreground);
-    font-size: 11px;
-}
-
-.orbit-header-progress-track {
-    display: block;
-    height: 5px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--border);
-}
-
-.orbit-header-progress-fill {
-    display: block;
-    height: 100%;
-    background: var(--primary);
-    transform-origin: left center;
-    transition: transform 240ms ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .orbit-header-progress-fill {
-        transition: none;
-    }
-}
+.orbit-site .orbit-header-progress:hover { background:var(--orbit-action-fill) }
+.orbit-header-progress .mastery-ring { width:38px; height:38px }
+.orbit-header-progress-secondary { display:block; font-size:12px; font-weight:400; color:var(--muted-foreground) }
+.orbit-header-progress-secondary b { color:var(--foreground) }
 
 .orbit-site .lesson-theme-toggle {
     width: 46px;
@@ -1090,15 +1065,13 @@
     }
 
     .orbit-site .orbit-header-progress {
-        min-width: 76px;
-        padding-inline: 6px;
-        font-size: 12px;
-        text-align: center;
+        padding-inline:4px 10px;
+        gap:5px;
+        font-size:12px;
     }
 
-    .orbit-header-progress-word {
-        display: none;
-    }
+    .orbit-header-progress .mastery-ring { width:32px; height:32px }
+    .orbit-header-progress-word { display:none }
 
     .orbit-site .lesson-header-nav a {
         padding: 9px;

@@ -1,5 +1,5 @@
 """Exercise read projection. No query joins or selects the validation table."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
 from uuid import UUID
 
@@ -140,11 +140,33 @@ def grade_practice(session, owner, topics):
         .select_from(attempt.join(analysis_record, analysis_record.c.attempt_id == attempt.c.id))
         .where(attempt.c.user_id == owner, analysis_record.c.user_id == owner,
                attempt.c.state == 'COMPLETED', attempt.c.version_id.in_(tasks)))
-    for vid in session.scalars(results.with_only_columns(attempt.c.version_id).where(outcome == 'CORRECT').distinct()):
-        tasks[vid]['done'] = True
+    # Keep one bucket for older work. Retries count as checks, never extra tasks.
+    msk = timezone(timedelta(hours=3))
+    today = datetime.now(msk).date()
+    days = {(today - timedelta(days=i)).isoformat(): 0 for i in range(6, -1, -1)}
+    start = datetime.combine(today - timedelta(days=6), datetime.min.time(), msk)
+    day = sa.case((attempt.c.completed_at >= start,
+                   sa.cast(sa.func.timezone('Europe/Moscow', attempt.c.completed_at), sa.Date)))
+    reason = analysis_record.c.eligibility['reason'].as_string()
+    independent = analysis_record.c.eligibility['independent'].as_boolean()
+    totals = dict(independent=0, hinted=0, revealed=0, repeated=0, wrong=0, ungraded=0)
+    checks = results.with_only_columns(attempt.c.version_id, outcome.label('verdict'), reason.label('reason'),
+                                       independent.label('solo'), day.label('day')).subquery()
+    grouped = sa.select(*checks.c, sa.func.count()).group_by(*checks.c)
+    for vid, verdict, why, solo, date, count in session.execute(grouped):
+        if date and date.isoformat() in days:
+            days[date.isoformat()] += count
+        if verdict == 'CORRECT':
+            tasks[vid]['done'] = True
+            category = ('independent' if solo else 'hinted' if why == 'HINT_EXPOSURE' else
+                        'revealed' if why == 'REVEAL_EXPOSURE' else 'repeated')
+        else:
+            category = 'wrong' if verdict == 'WRONG' else 'ungraded'
+        totals[category] += count
     for row in session.execute(results.order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()).limit(4)):
         task = tasks[row.version_id]
         recent.append(dict(title=task['topic']['title'], url=task['url'],
                            at=wire.timestamp(row.completed_at), outcome=row.outcome,
                            reason=row.eligibility['reason'], independent=row.eligibility['independent']))
-    return list(tasks.values()), recent
+    week = [dict(date=date, count=count) for date, count in days.items()]
+    return list(tasks.values()), recent, dict(results=totals, week=week)
