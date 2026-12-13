@@ -6,7 +6,6 @@ legacy script/listener/timer/RAF, stylesheet and observer lifecycle.
 """
 from html import escape
 from itertools import groupby
-from collections import Counter
 import re
 from pathlib import Path
 
@@ -16,22 +15,18 @@ def esc(value):
 
 
 def with_practice(document, context):
-    """Fill the initial section counts and the React hydration slot from one snapshot."""
+    """Fill the initial section labels and the React hydration slot from one snapshot."""
     marker = 'data-assisted-topics=""'
     if marker not in document:
         return document  # Older approved artifacts have no practice slots.
     from frontend.public_design import public_catalogue
     assisted = set(context.get('assisted_topics', ()))
     topics = public_catalogue(context['catalogue_full'])['topics']
-    counts = Counter('/'.join((topic['grade'], topic['subject'], topic['section']))
-                     for topic in topics if topic['slug'] in assisted)
+    sections = {'/'.join((topic['grade'], topic['subject'], topic['section']))
+                for topic in topics if topic['slug'] in assisted}
 
     def label(match):
-        count = counts[match[2]]
-        if not count:
-            return match[0]
-        noun = 'теме' if count % 10 == 1 and count % 100 != 11 else 'темах'
-        return f'{match[1]}Практика в {count} {noun}</span>'
+        return f'{match[1]}Есть практика</span>' if match[2] in sections else match[0]
 
     document = document.replace(marker, 'data-assisted-topics="' + esc(' '.join(sorted(assisted))) + '"', 1)
     return re.sub(r'(<span class="practice-badge" data-practice-section="([^"]+)">)</span>', label, document)

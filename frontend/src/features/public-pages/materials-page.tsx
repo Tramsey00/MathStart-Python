@@ -218,15 +218,14 @@ export function MaterialsPage() {
         {query.trim() ? <div className="search-results" aria-live="polite">{results.length ? results.map(topic => <a key={topic.slug} className="result-row" href={topicLink(topic)}><div><span className="result-grade">{catalogue.grades.find(item => item.slug === topic.grade)?.title} · {catalogue.subjects.find(item => item.grade === topic.grade && item.slug === topic.subject)?.title}</span><h3>{topic.title}</h3></div></a>) : <SearchEmpty onReset={clearSearch} />}</div>
           : <><div ref={sectionGrid} className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
             const children = topics.filter(topic => topic.section === section.slug);
-            const count = children.filter(topic => practiceTopics.has(topic.slug)).length;
-            const singular = count % 10 === 1 && count % 100 !== 11;
+            const hasPractice = children.some(topic => practiceTopics.has(topic.slug));
             return <button key={section.slug} className="section-card" onClick={() => openSection(section)}>
               <span className="card-number">{sections.indexOf(section) + 1}.</span>
               <h3>{section.title}</h3>
               <span className="card-meta">
                 <span className="card-topic-count">{children.length} {plural(children.length)}</span>
                 <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
-                  {count > 0 ? `Практика в ${count} ${singular ? 'теме' : 'темах'}` : null}
+                  {hasPractice ? 'Есть практика' : null}
                 </span>
               </span>
             </button>;
