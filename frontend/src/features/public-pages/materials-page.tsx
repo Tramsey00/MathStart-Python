@@ -88,6 +88,8 @@ function isOutsideDialog(dialog: HTMLDialogElement, x: number, y: number) {
   const bounds = dialog.getBoundingClientRect();
   return x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom;
 }
+const practiceWord = 'Практика';
+
 export function MaterialsPage() {
   const catalogue = useCatalogue();
   const initialGrade = catalogue.grades.find(item => item.slug === '7-klass')?.slug ?? catalogue.grades[0]!.slug;
@@ -104,6 +106,7 @@ export function MaterialsPage() {
   const topicDialog = useRef<HTMLDialogElement>(null);
   const sectionGrid = useRef<HTMLDivElement>(null);
   const seenSections = useRef(false);
+  const [waveReady, setWaveReady] = useState(false);
   const searching = Boolean(query.trim());
   useEffect(() => {
     const grid = sectionGrid.current;
@@ -112,10 +115,17 @@ export function MaterialsPage() {
       if (seenSections.current || !entries.some(entry => entry.isIntersecting)) return;
       seenSections.current = true;
       observer.disconnect();
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      grid.querySelectorAll('[data-practice-section]:not(:empty)').forEach(label => {
+      const labels = grid.querySelectorAll('[data-practice-section]:not(:empty)');
+      if (!labels.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setWaveReady(true);
+        return;
+      }
+      labels.forEach(label => {
         label.classList.add('practice-enter');
-        label.addEventListener('animationend', () => label.classList.remove('practice-enter'), { once: true });
+        label.addEventListener('animationend', () => {
+          label.classList.remove('practice-enter');
+          setWaveReady(true);
+        }, { once: true });
       });
     });
     observer.observe(grid);
@@ -225,7 +235,13 @@ export function MaterialsPage() {
               <span className="card-meta">
                 <span className="card-topic-count">{children.length} {plural(children.length)}</span>
                 <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
-                  {hasPractice ? 'Есть практика' : null}
+                  {hasPractice && <>
+                    <span className="sr-only">{practiceWord}</span>
+                    <span aria-hidden="true" className={waveReady ? 'practice-wave' : undefined}>
+                      {Array.from(practiceWord, (letter, i) =>
+                        <span key={i}>{letter}</span>)}
+                    </span>
+                  </>}
                 </span>
               </span>
             </button>;

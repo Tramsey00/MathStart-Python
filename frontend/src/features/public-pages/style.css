@@ -635,10 +635,31 @@ dialog::backdrop {
   background:var(--primary)
 }
 
+.card-meta [aria-hidden="true"] > span {
+  display:inline-block
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .card-meta .practice-enter {
     animation:section-practice-in 280ms cubic-bezier(.215,.61,.355,1)
   }
+
+  .practice-wave > span {
+    animation:section-letter-wave 4s ease-in-out infinite
+  }
+  .practice-wave > :nth-child(2) { animation-delay:40ms }
+  .practice-wave > :nth-child(3) { animation-delay:80ms }
+  .practice-wave > :nth-child(4) { animation-delay:120ms }
+  .practice-wave > :nth-child(5) { animation-delay:160ms }
+  .practice-wave > :nth-child(6) { animation-delay:200ms }
+  .practice-wave > :nth-child(7) { animation-delay:240ms }
+  .practice-wave > :nth-child(8) { animation-delay:280ms }
+}
+
+/* 240 ms of movement per letter, then rest until the next wave. */
+@keyframes section-letter-wave {
+  0%, 6%, 100% { transform:translateY(0) }
+  3% { transform:translateY(-2px) }
 }
 
 @keyframes section-practice-in {

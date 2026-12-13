@@ -25,8 +25,12 @@ def with_practice(document, context):
     sections = {'/'.join((topic['grade'], topic['subject'], topic['section']))
                 for topic in topics if topic['slug'] in assisted}
 
+    word = 'Практика'
+    letters = ''.join(f'<span>{letter}</span>' for letter in word)
+    caption = f'<span class="sr-only">{word}</span><span aria-hidden="true">{letters}</span>'
+
     def label(match):
-        return f'{match[1]}Есть практика</span>' if match[2] in sections else match[0]
+        return f'{match[1]}{caption}</span>' if match[2] in sections else match[0]
 
     document = document.replace(marker, 'data-assisted-topics="' + esc(' '.join(sorted(assisted))) + '"', 1)
     return re.sub(r'(<span class="practice-badge" data-practice-section="([^"]+)">)</span>', label, document)
