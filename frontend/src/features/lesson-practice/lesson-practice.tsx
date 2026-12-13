@@ -7,6 +7,7 @@ import { IdentityIcon } from '../identity/identity-icon';
 import { safeReturn, useSession } from '../identity/session';
 import { exerciseForm } from './exercise-contract';
 import { PracticeEditor } from './practice-editor';
+import { renderFractions } from './practice-fractions';
 import { PracticeFlowEditor } from './practice-flow-editor';
 import { exerciseAnchor, PracticeWorkspace } from './practice-workspace';
 
@@ -200,7 +201,7 @@ function ExerciseList({ owner, slug, selected, choose, path, onSessionChange, se
           id={id} key={exercise.exercise_version.id}
           aria-labelledby={id + '-statement'} tabIndex={-1} data-pilot={pilot || undefined}
           data-open={flow ? open : undefined}>
-          <h3 id={id + '-statement'}>{exercise.statement}</h3>
+          <h3 id={id + '-statement'}>{renderFractions(exercise.statement)}</h3>
           {!owner ? <p>Самопроверка. Для показа ответа из банка <a href={loginHref(path, exercise.id, sectionId)}>войдите</a>.</p>
             : !form ? <p>Такая форма решения пока недоступна.</p> : flow ?
               <LegacyPracticeFlow exercise={exercise} id={id} owner={owner} open={open}

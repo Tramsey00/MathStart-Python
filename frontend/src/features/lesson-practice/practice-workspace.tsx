@@ -103,7 +103,7 @@ function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onS
       <header className="practice-workspace-prompt">
         <h3 id={id + '-statement'}>
           {equation ? <>
-            {equation.before && <span className="practice-workspace-instruction">{equation.before}</span>}
+            {equation.before && <span className="practice-workspace-instruction">{renderPracticeMath(equation.before, true)}</span>}
             <span className="practice-workspace-expression">{renderPracticeMath(equation.expression)}
               {equation.punctuation && <span className="practice-workspace-punctuation">{equation.punctuation}</span>}
             </span>

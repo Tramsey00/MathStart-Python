@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createApiClient } from '../../shared/api/client';
+import { renderFractions } from './practice-fractions';
 import { BankFigure } from './bank-figure';
 import { isRetryPractice, type PracticeFigure, type PublicExercise } from '../../shared/exercise/dispatcher';
 import { LessonSource } from '../../shared/lesson/source-renderer';
@@ -124,6 +125,10 @@ export function splitPracticeEquation(text: string) {
 }
 
 export function renderPracticeMath(text: string, keepEndPunctuation = false) {
+  return renderFractions(text, part => renderMathRun(part, keepEndPunctuation));
+}
+
+function renderMathRun(text: string, keepEndPunctuation: boolean) {
   const parts = text.split(practiceMathRun);
   return parts.map((part, index) => {
     if (index % 2 === 0) return keepEndPunctuation && index > 0 ? part.replace(/^[.,;:!?]/u, '') : part;
@@ -137,7 +142,8 @@ export function renderPracticeMath(text: string, keepEndPunctuation = false) {
 
 function authorStep(text: string, staged: boolean, formulaRow = false) {
   if (staged) {
-    if (formulaRow) {
+    // The legacy row splitter cannot see the boundaries of compound quotients.
+    if (formulaRow && !text.includes('/')) {
       const parts = text.split(practiceMathRun);
       const formula = parts.at(-2);
       const ending = parts.at(-1) ?? '';
@@ -152,7 +158,7 @@ function authorStep(text: string, staged: boolean, formulaRow = false) {
   }
 
   const match = /^(.*?)([-−+\dx() ]+=\s*[-−+\dx() ]+)([.]?)$/u.exec(text);
-  return match?.[2] ? <>{match[1]}{authorMath(match[2])}{match[3]}</> : text;
+  return match?.[2] ? <>{match[1]}{authorMath(match[2])}{match[3]}</> : renderFractions(text);
 }
 
 export function PracticeCheckmark() {
@@ -476,7 +482,10 @@ export function PracticeFlowEditor({
       </div>
     </div> : <div className="practice-field practice-flow-answer">
       <label htmlFor={id + '-answer'}>Ответ</label>
-      {exercise.answer_form && exercise.answer_form !== 'INTEGER' && <p className="practice-help">{formatHint}</p>}
+      {exercise.answer_form && exercise.answer_form !== 'INTEGER' && <p className="practice-help">
+        {renderFractions(formatHint)}
+        {formatHint.includes('a/b') && ' Для ввода используй знак «/».'}
+      </p>}
       <div className="practice-flow-actions">
         <input ref={input} id={id + '-answer'} name="answer" type="text" value={answer} maxLength={512}
           autoComplete="off" spellCheck={false} readOnly={busy || answerAccepted}
@@ -493,13 +502,16 @@ export function PracticeFlowEditor({
           {resumeAnswer ? 'Повторить проверку' : combined ? 'Отправить ответ и решение' : 'Проверить ответ'}
         </Button>
       </div>
+      {/\d\s*\/\s*\d/u.test(answer) && <div className="practice-answer-preview">
+        <span>Предпросмотр</span> {renderFractions(answer)}
+      </div>}
       <p id={answerFeedbackId} className={'practice-flow-feedback' + (retryFeedback ? ' practice-flow-retry-feedback' : '')} role="status">
         {answerAccepted && problem?.kind !== 'assess' ? success
           : retryFeedback ? <>
             <span className="practice-flow-wrong">{feedback.WRONG}.</span>{' '}
             <span className="practice-flow-retry-hint">{retryHint}</span>
           </> : verdict === 'WRONG' && problem?.kind !== 'assess'
-            ? <span className="practice-flow-wrong">{feedback.WRONG}</span> : answerMessage}
+            ? <span className="practice-flow-wrong">{feedback.WRONG}</span> : answerMessage && renderFractions(answerMessage)}
       </p>
     </div>}
     {!completion && showEditor && <div className="practice-flow-solution">
@@ -530,7 +542,7 @@ export function PracticeFlowEditor({
         <p role="status">{revealedReviewMessage}</p>
       </section>
       : authorSolution && state?.revealed_without_work && <p className="practice-flow-review" role="status">Ход решения не отправлен</p>}
-    {help?.hint && <p className="practice-help" role="status">{help.hint}</p>}
+    {help?.hint && <p className="practice-help" role="status">{renderFractions(help.hint)}</p>}
     {authorSolution && <section className={staged ? 'practice-flow-revealed' : 'lesson-reveal-content practice-flow-revealed'} aria-labelledby={id + '-author-title'}>
       <h4 id={id + '-author-title'} className={staged ? 'ms-example-title' : undefined}>{staged ? 'Решение:' : 'Авторское решение'}</h4>
       {singleAuthorStep !== undefined
@@ -541,7 +553,7 @@ export function PracticeFlowEditor({
         {staged ? <span>Правильный ответ:</span> : <strong>Ответ</strong>}{' '}
         <span className="practice-flow-final-value">
           {staged ? renderPracticeMath(authorSolution.answer)
-            : /^[+−-]?\d+$/u.test(authorSolution.answer) ? authorMath(authorSolution.answer) : authorSolution.answer}
+            : /^[+−-]?\d+$/u.test(authorSolution.answer) ? authorMath(authorSolution.answer) : renderFractions(authorSolution.answer)}
         </span>
       </p>
     </section>}
