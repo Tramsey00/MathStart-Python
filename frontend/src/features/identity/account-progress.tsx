@@ -6,6 +6,7 @@ import {useProgressSummary} from './progress-summary';
 import {skillLabel} from './skill-labels';
 
 const api = createProgressClient();
+const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
 const percent = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2});
 const skillStatus: Record<SkillProgress['status'], string> = {
   NOT_STARTED: 'Не начат',
@@ -69,7 +70,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
   }
   return <div className="grade-map">
     <section className="grade-overview">
-      <h3>Прогресс {summary.grade} класса</h3>
+      <h3>{summary.grade} класс</h3>
       <div className="grade-line"><span>Владение навыками</span>
         <strong>{percent.format(summary.average_mastery)} из 100</strong></div>
       <Scale value={summary.average_mastery}/>
@@ -77,13 +78,14 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
         <span>Освоено навыков <b>{summary.mastered_skill_count} из {summary.active_skill_count}</b></span>
         <span>Пройдено заданий <b>{summary.completed_count} из {summary.task_count}</b></span>
       </div>
-      <p>Владение — средняя оценка всех навыков класса. Чтобы освоить навык, нужно решать задания самостоятельно.</p>
+      <p>Владение — средняя оценка навыков класса. Самооценка влияет на неё, но для освоения нужны самостоятельные решения.</p>
     </section>
     <section>
       <div className="grade-line"><h3>Недавняя практика</h3><Link to="/account/?section=history">Вся история</Link></div>
       {!summary.recent.length && <p>Здесь появятся результаты проверок. Выберите тему в карте навыков.</p>}
       {summary.recent.map((item,i)=><div className="grade-line grade-result" key={item.at+i}>
-        <a href={item.url}>{item.title}</a><span>{resultLabel(item)}</span>
+        <a href={item.url}>{item.title}</a>
+        <span>{resultLabel(item)}<small><time dateTime={item.at}>{date.format(new Date(item.at))}</time></small></span>
       </div>)}
     </section>
     <section>
@@ -100,7 +102,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
             <summary>
               <span>{label}<small>{skillStatus[skill.status]}{skill.assessed ? ' · Проверено на практике' : ''}
                 {skill.reported ? ' · Самооценка' : ''}</small></span>
-              <span className="grade-meter"><Scale value={skill.mastery}/>{percent.format(skill.mastery)}</span>
+              <span className="grade-meter"><span className="sr-only">Владение из 100</span><Scale value={skill.mastery}/>{percent.format(skill.mastery)}</span>
             </summary>
             <div className="grade-actions">
               {[...topics].map(title=>{

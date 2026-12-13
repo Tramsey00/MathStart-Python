@@ -133,18 +133,18 @@ def grade_practice(session, owner, topics):
                                               skills={}, done=False))
         task['skills'][row.skill_id] = row.role
     recent = []
-    results = session.execute(sa.select(attempt.c.version_id, attempt.c.completed_at,
-        analysis_record.c.result['outcome'].as_string().label('outcome'), analysis_record.c.eligibility)
+    # Bound history reads even when a learner has retried a task many times.
+    outcome = analysis_record.c.result['outcome'].as_string()
+    results = (sa.select(attempt.c.version_id, attempt.c.completed_at, outcome.label('outcome'),
+                         analysis_record.c.eligibility)
         .select_from(attempt.join(analysis_record, analysis_record.c.attempt_id == attempt.c.id))
         .where(attempt.c.user_id == owner, analysis_record.c.user_id == owner,
-               attempt.c.state == 'COMPLETED', attempt.c.version_id.in_(tasks))
-        .order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()))
-    for row in results:
+               attempt.c.state == 'COMPLETED', attempt.c.version_id.in_(tasks)))
+    for vid in session.scalars(results.with_only_columns(attempt.c.version_id).where(outcome == 'CORRECT').distinct()):
+        tasks[vid]['done'] = True
+    for row in session.execute(results.order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()).limit(4)):
         task = tasks[row.version_id]
-        if row.outcome == 'CORRECT':
-            task['done'] = True
-        if len(recent) < 4:
-            recent.append(dict(title=task['topic']['title'], url=task['url'],
-                               at=wire.timestamp(row.completed_at), outcome=row.outcome,
-                               reason=row.eligibility['reason'], independent=row.eligibility['independent']))
+        recent.append(dict(title=task['topic']['title'], url=task['url'],
+                           at=wire.timestamp(row.completed_at), outcome=row.outcome,
+                           reason=row.eligibility['reason'], independent=row.eligibility['independent']))
     return list(tasks.values()), recent
