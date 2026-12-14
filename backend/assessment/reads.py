@@ -118,7 +118,7 @@ def list_exercises(session, page, params, signer, user_id):
 
 def grade_practice(session, owner, topics):
     """Only public links and the owner's finalized results, pinned to current versions."""
-    from .attempt_models import attempt, analysis_record
+    from .attempt_models import attempt, analysis_record, exposure
     rows = session.execute(assisted_rows().with_only_columns(
         exercise.c.id, version.c.id.label('vid'), content_page.c.id.label('tid'),
         content_page.c.slug, exercise_skill.c.skill_id, exercise_skill.c.role)
@@ -130,8 +130,14 @@ def grade_practice(session, owner, topics):
         if topic['slug'] != row.slug:
             continue
         task = tasks.setdefault(row.vid, dict(topic=topic, url=topic['url'] + '#practice-exercise-' + str(row.id),
-                                              skills={}, done=False))
+                                              version_id=str(row.vid), skills={}, done=False,
+                                              wrong=False, revealed=False, help='none'))
         task['skills'][row.skill_id] = row.role
+    # Exposure survives retries. It limits a future attempt, never revokes earlier credit.
+    for vid, level, revealed in session.execute(sa.select(
+            exposure.c.version_id, exposure.c.max_help_level, exposure.c.revealed_at
+    ).where(exposure.c.user_id == owner, exposure.c.version_id.in_(tasks))):
+        tasks[vid]['help'] = 'reveal' if revealed else 'hint' if level else 'none'
     recent = []
     # Bound history reads even when a learner has retried a task many times.
     outcome = analysis_record.c.result['outcome'].as_string()
@@ -158,9 +164,13 @@ def grade_practice(session, owner, topics):
             days[date.isoformat()] += count
         if verdict == 'CORRECT':
             tasks[vid]['done'] = True
+            if why == 'REVEAL_EXPOSURE':
+                tasks[vid]['revealed'] = True
             category = ('independent' if solo else 'hinted' if why == 'HINT_EXPOSURE' else
                         'revealed' if why == 'REVEAL_EXPOSURE' else 'repeated')
         else:
+            if verdict == 'WRONG':
+                tasks[vid]['wrong'] = True
             category = 'wrong' if verdict == 'WRONG' else 'ungraded'
         totals[category] += count
     for row in session.execute(results.order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()).limit(4)):

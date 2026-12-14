@@ -14,6 +14,11 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "policy": {"const": "bank-mastery-v2"},
+            "subjects": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false, "required": ["name", "average_mastery"],
+              "properties": {"name": {"type": "string"}, "average_mastery": {"type": "number", "minimum": 0, "maximum": 100}}
+            }},
             "grade_id": {"type": ["string", "null"]},
             "grade": {"type": ["string", "null"]},
             "task_count": {"type": "integer", "minimum": 0},
@@ -46,19 +51,19 @@
                 }
               }
             },
-            "skills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"code": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "mastery": {"type": "number", "minimum": 0, "maximum": 100}, "status": {"enum": ["NOT_STARTED", "WEAK", "LEARNING", "MASTERED"]}, "reported": {"type": "boolean"}, "assessed": {"type": "boolean"}, "available": {"type": "boolean"}, "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "primary": {"type": "boolean"}, "done": {"type": "boolean"}}, "required": ["title", "subject", "url", "primary", "done"]}}}, "required": ["code", "name", "mastery", "status", "reported", "assessed", "available", "links"]}},
+            "skills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"code": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "mastery": {"type": "number", "minimum": 0, "maximum": 100}, "status": {"enum": ["NOT_STARTED", "WEAK", "LEARNING", "MASTERED"]}, "reported": {"type": "boolean"}, "assessed": {"type": "boolean"}, "available": {"type": "boolean"}, "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "primary": {"type": "boolean"}, "done": {"type": "boolean"}, "result": {"enum": ["open", "wrong", "revealed", "hinted", "independent", "unverified"]}, "points": {"type": "number", "minimum": 0, "maximum": 100}, "help": {"enum": ["none", "hint", "reveal"]}}, "required": ["title", "subject", "url", "primary", "done", "result", "points", "help"]}}}, "required": ["code", "name", "mastery", "status", "reported", "assessed", "available", "links"]}},
             "recent": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "at": {"type": "string", "minLength": 1}, "outcome": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "independent": {"type": "boolean"}}, "required": ["title", "url", "at", "outcome", "reason", "independent"]}},
             "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
             "active_skill_count": {"type": "integer", "minimum": 0},
             "mastered_skill_count": {"type": "integer", "minimum": 0},
             "average_mastery": {
-              "description": "Mean stored mastery on a 0–100 scale, rounded half up to one decimal place. Active skills without a state contribute zero. Null when there are no active skills.",
+              "description": "Mean exact bank-mastery-v2 across unique active PRIMARY skills in the selected grade. Half up to tenths, 100 reserved for full independent coverage. Null without skills.",
               "type": ["number", "null"],
               "minimum": 0,
               "maximum": 100
             }
           },
-          "required": ["grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+          "required": ["policy", "subjects", "grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
         },
         "meta": {"$ref": "#/$defs/Meta"}
       },

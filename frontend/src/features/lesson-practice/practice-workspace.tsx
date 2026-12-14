@@ -140,7 +140,7 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
         const taskId = exerciseAnchor(exercise.id);
         const completionId = taskId + '-picker-completion';
         const assisted = status === 'assisted';
-        const completionLabel = assisted ? 'Выполнено с подсказкой' : status === 'independent' ? 'Выполнено' : null;
+        const completionLabel = assisted ? 'Выполнено после раскрытия' : status === 'independent' ? 'Выполнено' : null;
         return <button type="button" className="practice-workspace-choice" key={exercise.exercise_version.id}
           aria-pressed={exercise === current} aria-controls={taskId}
           aria-label={numberedTitle} aria-describedby={completionLabel ? completionId : undefined}

@@ -3,6 +3,10 @@ import type {GradeSkill, PracticeLink} from '../../shared/api/progress-client';
 import {skillLabel} from './skill-labels';
 
 const score = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
+const outcome:Record<PracticeLink['result'],string> = {
+  open:'', wrong:'Пока неверно', independent:'Самостоятельно', hinted:'С подсказкой',
+  revealed:'После раскрытия', unverified:'Без подтверждения самостоятельности',
+};
 const status: Record<GradeSkill['status'], string> = {
   NOT_STARTED:'Не начат', LEARNING:'В процессе', WEAK:'Стоит повторить', MASTERED:'Освоен',
 };
@@ -19,17 +23,25 @@ function Topics({links}: {links:PracticeLink[]}) {
     <div>{tasks.map((task,i) => <a href={task.url} key={task.url} data-done={task.done}>
       {tasks.length === 1 ? 'К заданию' : `Задание ${i+1}`}{task.done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> пройдено</span></>}
     </a>)}</div>
+    {tasks.map((task,i) => (task.result !== 'open' || task.help !== 'none') && <small key={task.url}>
+      {tasks.length > 1 && `№ ${i+1} · `}{outcome[task.result] || 'Нет проверки'} · за решение {score.format(task.points)} из 100
+      {!task.done && task.help === 'hint' && ' · Получена подсказка'}
+      {!task.done && task.help === 'reveal' && ' · Решение раскрыто'}
+      {task.result === 'wrong' && task.help === 'none' && ' · Можно попробовать снова'}
+      {(!task.done && task.help !== 'none' || task.result === 'hinted' || task.result === 'revealed') && ' · Для полного зачёта нужен новый вариант'}
+    </small>)}
   </div>)}</>;
 }
 
 type MapProps = {
   skills:GradeSkill[];
+  averages:{name:string;average_mastery:number}[];
   report:(code:string)=>Promise<void>;
   message:string;
   pending:string|null;
 };
 
-export function SkillMap({skills, report, message, pending}:MapProps) {
+export function SkillMap({skills, averages, report, message, pending}:MapProps) {
   const [subject,setSubject] = useState('');
   const [order,setOrder] = useState('default');
   const subjects = new Map<string,GradeSkill[]>();
@@ -65,7 +77,7 @@ export function SkillMap({skills, report, message, pending}:MapProps) {
       if (order === 'review') group.sort((a,b)=>Number(b.status==='WEAK')-Number(a.status==='WEAK'));
       return <section className="skill-subject" key={name}>
         <div className="grade-heading">
-          <h4>{name}</h4>
+          <h4>{name}{averages.map(a=>a.name===name && <small key={name}>Владение · {score.format(a.average_mastery)} из 100</small>)}</h4>
           <div className="skill-coverage">
             <small>Пройдено заданий · {done} из {tasks.size}</small>
             <span aria-hidden="true" className="skill-blocks">

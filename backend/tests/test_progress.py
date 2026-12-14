@@ -246,6 +246,19 @@ class PostgreSQLProgressTests(unittest.TestCase):
         with self.engine.connect() as c:
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(completion)),1)
 
+    def test_bank_credit_requires_owner_version_and_validated_mirror(self):
+        from backend.progress.bank_mastery import confirmed
+        delivery = self.delivery()
+        self.ingest(delivery)
+        self.ingest(delivery)
+        self.ingest(self.delivery(2, kind='CORRECT_AFTER_HINT', owner=self.other))
+        vid = str(self.vid)
+        with Session(self.engine) as s:
+            self.assertEqual(confirmed(s, self.owner.user_id, [vid]), {(vid, self.sid): 'independent'})
+            self.assertEqual(confirmed(s, self.other.user_id, [vid]), {(vid, self.sid): 'hinted'})
+            self.assertEqual(confirmed(s, self.owner.user_id, [str(uuid4())]), {})
+            self.assertEqual(self.projection().evidence_count, 1)
+
     def test_two_workers_concurrent_duplicate_and_different_sources(self):
         d=self.delivery()
         barrier=Barrier(2)

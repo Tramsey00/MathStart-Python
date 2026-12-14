@@ -130,7 +130,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
         </div>
         <div>
           <h3>Владение навыками · {summary.grade} класс</h3>
-          <p>Это средняя оценка всех навыков класса с учётом самооценки. Для освоения нужны самостоятельные решения.</p>
+          <p>Это среднее по навыкам класса. Навык освоен, когда все его задания решены самостоятельно. Самооценка учитывается только для непроверенных заданий.</p>
           {reported > 0 && <small>Навыков с самооценкой · {reported}</small>}
         </div>
         <div className="grade-metrics">
@@ -146,7 +146,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
       </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
     {summary.activity && <Activity activity={summary.activity}/>}
-    <SkillMap skills={summary.skills} message={message} pending={pending} report={report}/>
+    <SkillMap skills={summary.skills} averages={summary.subjects} message={message} pending={pending} report={report}/>
     <section>
       <div className="grade-heading"><h3>Последние проверки</h3><Link to="/account/?section=history">Вся история →</Link></div>
       {!summary.recent.length && <p>Здесь появятся проверки заданий этого класса.</p>}

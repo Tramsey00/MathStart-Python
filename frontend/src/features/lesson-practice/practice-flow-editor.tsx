@@ -483,7 +483,7 @@ export function PracticeFlowEditor({
   const checkmarkAfterText = trailingResultCheckmark && Boolean(completion);
   const success = <span className="practice-flow-success" data-assisted={assisted ? '' : undefined}>
     {!checkmarkAfterText && <PracticeCheckmark/>}
-    {assisted ? 'Верно с подсказкой' : checkmarkAfterText ? 'Верно' : feedback.CORRECT}
+    {assisted ? 'Верно после раскрытия' : checkmarkAfterText ? 'Верно' : feedback.CORRECT}
     {checkmarkAfterText && <PracticeCheckmark/>}
     {open && celebration && celebration === state?.confirmation_id && <span className="practice-success-burst"
       aria-hidden="true" onAnimationEnd={() => setCelebration(null)}>
