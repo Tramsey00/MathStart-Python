@@ -1,5 +1,4 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
-import './home-materials-link.css';
 
 // Sample the studio lights through a rounded rectangle. A single continuous
 // surface replaces the stretched displacement texture and masked highlights.

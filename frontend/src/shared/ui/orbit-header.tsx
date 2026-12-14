@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { AccountProgressSummary } from '../api/progress-client';
 import { Link } from 'react-router';
-import { AuthLink } from '../../features/identity/session';
+import { AuthLink, useSession } from '../../features/identity/session';
 import { useProgressSummary } from '../../features/identity/progress-summary';
 import { Brand } from './brand';
 import '../lesson/lesson-shell.css';
@@ -81,9 +81,14 @@ export function OrbitHeader({
   panel?: ReactNode;
   showCatalogueLink?: boolean;
 }) {
-  const {summary} = useProgressSummary();
+  const {summary, failed} = useProgressSummary();
+  const {status,user} = useSession();
   const header = <header className="lesson-header"><div className="lesson-header-inner">
     <div className="lesson-header-start">{leading}<Brand /></div>
+    {!summary && (status==='checking' || user) && <div className="orbit-progress-region">
+      <span className="orbit-header-progress" role="status" aria-busy={!failed}
+        aria-label={failed ? 'Прогресс недоступен' : 'Загружаем данные'}>{failed ? 'Нет данных' : null}</span>
+    </div>}
     {summary && <HeaderProgress key={summary.user_id+'-'+summary.grade_id} summary={summary}/>}
     <div className="lesson-header-end">
       {showCatalogueLink && <nav className="lesson-header-nav" aria-label="Основная навигация"><a href={catalogueHref}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg><span>Материалы</span></a></nav>}

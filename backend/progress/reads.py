@@ -17,14 +17,25 @@ def has_assessed_event(owner, sid):
         event.c.user_id == owner, event.c.skill_id == sid, event.c.event_kind.in_(ASSESSED_KINDS)))
 
 
-def skill_projection(session, owner, sid, code):
-    row = session.execute(sa.select(state).where(state.c.user_id == owner, state.c.skill_id == sid)).first()
-    reported = session.scalar(sa.select(sa.exists(sa.select(event.c.event_id).where(
-        event.c.user_id == owner, event.c.skill_id == sid, event.c.event_kind == 'SELF_REPORTED_KNOWN'))))
-    return dict(skill_code=code, mastery=row.mastery if row else Decimal('0.00'),
-        confidence=row.confidence if row else Decimal('0.00'), evidence_count=row.evidence_count if row else 0,
-        status=row.status if row else 'NOT_STARTED', last_updated=stamp(row.last_updated) if row else None,
-        reducer_version='progress-v1.1', self_reported=bool(reported))
+def skill_projection(row):
+    return dict(skill_code=row.code, mastery=row.mastery if row.mastery is not None else Decimal('0.00'),
+        confidence=row.confidence if row.confidence is not None else Decimal('0.00'),
+        evidence_count=row.evidence_count or 0, status=row.status or 'NOT_STARTED',
+        last_updated=stamp(row.last_updated), reducer_version='progress-v1.1', self_reported=row.reported)
+
+
+def owner_state(owner):
+    return sa.and_(state.c.user_id == owner, state.c.skill_id == skill.c.id)
+
+
+def reported_event(owner):
+    return sa.select(event.c.occurred_at).where(event.c.user_id == owner,
+        event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN')
+
+
+def finished_skill(owner):
+    return sa.exists(sa.select(completion.c.completion_id).where(
+        completion.c.user_id == owner, completion.c.skill_id == skill.c.id))
 
 
 def active_skills():
@@ -55,16 +66,16 @@ def grade_summary(session, owner, catalogue, grade_id, *, trend=False):
         grouped[task['topic']['grade_id']].append(task)
     slots = {gid: primary_slots(items, evidence) for gid, items in grouped.items()}
     skill_ids = {sid for group in slots.values() for sid in group}
-    finished = sa.exists(sa.select(completion.c.completion_id).where(
-        completion.c.user_id == owner, completion.c.skill_id == skill.c.id))
-    reported = sa.exists(sa.select(event.c.event_id).where(event.c.user_id == owner,
+    # At most one self-report per owner/skill (ix_progress_event_self_report).
+    source = skill.outerjoin(event, sa.and_(event.c.user_id == owner,
         event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN'))
+    times = [event.c.occurred_at] if trend else []
     rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code,
-        reported.label('reported'), finished.label('finished'), has_assessed_event(owner, skill.c.id).label('assessed'))
-        .where(active_skills(), skill.c.id.in_(skill_ids)).order_by(skill.c.code)).all()
+        event.c.event_id.is_not(None).label('reported'), finished_skill(owner).label('finished'),
+        has_assessed_event(owner, skill.c.id).correlate(skill).label('assessed'), *times)
+        .select_from(source).where(active_skills(), skill.c.id.in_(skill_ids)).order_by(skill.c.code)).all()
     if trend:
-        reports = dict(session.execute(sa.select(event.c.skill_id, event.c.occurred_at).where(
-            event.c.user_id == owner, event.c.skill_id.in_(skill_ids), event.c.event_kind == 'SELF_REPORTED_KNOWN')).all())
+        reports = {r.id: r.occurred_at for r in rows if r.reported}
 
     def project(gid):
         group = slots.get(gid, {})
@@ -107,19 +118,21 @@ def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None)
             raise wire.invalid()
         after = value['key']
     if kind in ('skills', 'account/skills'):
-        statement = sa.select(skill.c.id, skill.c.code, skill.c.name).where(active_skills()).order_by(skill.c.code)
+        flags = [has_assessed_event(owner, skill.c.id).label('assessed'),
+                 finished_skill(owner).label('completed')] if account else []
+        statement = (sa.select(skill.c.id, skill.c.code, skill.c.name, state.c.mastery, state.c.confidence,
+            state.c.evidence_count, state.c.status, state.c.last_updated,
+            reported_event(owner).exists().label('reported'), *flags)
+            .select_from(skill.outerjoin(state, owner_state(owner))).where(active_skills()).order_by(skill.c.code))
         if after: statement = statement.where(skill.c.code > after)
         rows = session.execute(statement.limit(size + 1)).all()
         keys = [row.code for row in rows]
         data = []
         for row in rows[:size]:
-            projection = skill_projection(session, owner, row.id, row.code)
+            projection = skill_projection(row)
             if account:
-                finished = sa.exists(sa.select(completion.c.completion_id).where(
-                    completion.c.user_id == owner, completion.c.skill_id == row.id))
-                assessed, completed = session.execute(sa.select(has_assessed_event(owner, row.id), finished)).one()
-                available = not (projection['self_reported'] or assessed or completed)
-                projection = {'name': row.name, 'has_assessed_evidence': assessed,
+                available = not (row.reported or row.assessed or row.completed)
+                projection = {'name': row.name, 'has_assessed_evidence': row.assessed,
                               'self_report_available': available, 'progress': projection}
             data.append(projection)
     elif kind in ('events', 'completions'):
@@ -163,16 +176,24 @@ def list_progress(session, owner, kind, params, signer, *, topic_catalogue=None)
                        and (not after or row['slug'] > after)), key=lambda row: row['slug'])[:size + 1]
         keys = [row['slug'] for row in rows]
         data = []
+        # Fetch only this page, including secondary skills in weighted averages.
+        grouped = {}
+        if rows:
+            mappings = (sa.select(topic_skill.c.content_page_id, topic_skill.c.importance, topic_skill.c.role,
+                        state.c.mastery, state.c.confidence, has_assessed_event(owner, skill.c.id).label('assessed'))
+                .select_from(topic_skill.join(skill, skill.c.id == topic_skill.c.skill_id)
+                             .outerjoin(state, owner_state(owner)))
+                .where(topic_skill.c.content_page_id.in_([t['id'] for t in rows[:size]]), active_skills()))
+            for mapping in session.execute(mappings):
+                grouped.setdefault(mapping.content_page_id, []).append(mapping)
         for row in rows[:size]:
-            mappings = session.execute(sa.select(topic_skill, skill.c.code).join(skill, skill.c.id == topic_skill.c.skill_id)
-                .where(topic_skill.c.content_page_id == row['id'], skill.c.active.is_(True))).all()
-            weighted = [(m, skill_projection(session, owner, m.skill_id, m.code)) for m in mappings]
-            total = sum((m.importance for m, _ in weighted), Decimal(0))
+            members = grouped.get(row['id'], [])
+            total = sum((m.importance for m in members), Decimal(0))
             def average(field):
-                return (sum((m.importance * p[field] for m, p in weighted), Decimal(0)) / total).quantize(
-                    Decimal('.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00')
-            primary = [m for m in mappings if m.role == 'PRIMARY']
-            assessed = sum(bool(session.scalar(sa.select(has_assessed_event(owner, m.skill_id)))) for m in primary)
+                weighted = sum((m.importance * (getattr(m, field) or Decimal(0)) for m in members), Decimal(0))
+                return (weighted / total).quantize(Decimal('.01'), rounding=ROUND_HALF_UP) if total else Decimal('0.00')
+            primary = [m for m in members if m.role == 'PRIMARY']
+            assessed = sum(m.assessed for m in primary)
             projection = dict(topic={'id': row['id'], 'slug': row['slug']}, mastery=average('mastery'),
                               confidence=average('confidence'), assessed_skill_count=assessed,
                               total_skill_count=len(primary))

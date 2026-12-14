@@ -1,3 +1,8 @@
+.orbit-artwork-svg[data-pending=true] { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+    .orbit-artwork-svg { transition: opacity 180ms ease-out }
+}
+
 .orbit-artwork-svg {
     --pulse-core: #102b99;
     --pulse-ice: #31c9ff;

@@ -70,6 +70,10 @@ export function safeReturn(value:string|null){
  if(!value||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020]/.test(value)||/%(?:2f|5c|0[0-9a-f]|1[0-9a-f]|20|25)/i.test(value))return '/account/';
  try{const url=new URL(value,'https://mathstart.invalid');if(url.origin!=='https://mathstart.invalid'||/^\/auth(?:\/|$)/i.test(decodeURIComponent(url.pathname)))return '/account/';return url.pathname+url.search+url.hash;}catch{return '/account/';}
 }
-export function AuthLink(){const {user,status}=useSession();const label=status==='ready'?(user?'Личный кабинет':'Войти'):status==='error'?'Вход недоступен':'Аккаунт';
- return <a className="site-auth-link" href={user||status!=='ready'?'/account/':'/auth?mode=login'} aria-label={label} data-authenticated={Boolean(user)} aria-busy={status==='checking'}><IdentityIcon name="user"/><span className="site-auth-full">{label}</span>{user&&<span className="site-auth-short" aria-hidden="true">Кабинет</span>}</a>;
+export function AuthLink(){const {user,status}=useSession();
+ if(status==='checking')return <span className="site-auth-link" aria-busy="true" role="status" aria-label="Проверяем сессию">
+  <IdentityIcon name="user"/><span aria-hidden="true" className="site-auth-full">Личный кабинет</span><span className="site-auth-short" aria-hidden="true">Кабинет</span>
+ </span>;
+ const label=status==='error'?'Вход недоступен':user?'Личный кабинет':'Войти';
+ return <a className="site-auth-link" href={user||status!=='ready'?'/account/':'/auth?mode=login'} aria-label={label} data-authenticated={Boolean(user)}><IdentityIcon name="user"/><span className="site-auth-full">{label}</span>{user&&<span className="site-auth-short" aria-hidden="true">Кабинет</span>}</a>;
 }

@@ -171,14 +171,13 @@ def grade_practice(session, owner, topics, *, grade_id, trend=False):
     independent = analysis_record.c.eligibility['independent'].as_boolean()
     totals = dict(independent=0, hinted=0, revealed=0, repeated=0, wrong=0, ungraded=0)
     checks = results.with_only_columns(attempt.c.version_id, outcome.label('verdict'), reason.label('reason'),
-                                       independent.label('solo'), day.label('day')).subquery()
-    grouped = sa.select(*checks.c, sa.func.count()).group_by(*checks.c)
-    if trend:
-        # A first graded answer replaces the provisional self-report on this slot.
-        first = results.with_only_columns(attempt.c.version_id, sa.func.min(attempt.c.completed_at))
-        for vid, at in session.execute(first.where(outcome.in_(('CORRECT', 'WRONG'))).group_by(attempt.c.version_id)):
-            tasks[vid]['first_check'] = at
-    for vid, verdict, why, solo, date, count in session.execute(grouped):
+        independent.label('solo'), day.label('day'), attempt.c.completed_at).subquery()
+    buckets = [checks.c.version_id, checks.c.verdict, checks.c.reason, checks.c.solo, checks.c.day]
+    first = sa.func.min(checks.c.completed_at) if trend else sa.null()
+    grouped = sa.select(*buckets, sa.func.count(), first).group_by(*buckets)
+    for vid, verdict, why, solo, date, count, at in session.execute(grouped):
+        if trend and verdict in ('CORRECT', 'WRONG'):
+            tasks[vid]['first_check'] = min(at, tasks[vid].get('first_check', at))
         if date and date.isoformat() in days:
             days[date.isoformat()] += count
         if verdict == 'CORRECT':

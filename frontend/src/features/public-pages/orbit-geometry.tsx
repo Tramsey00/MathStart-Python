@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { samplesPerTurn, spiralPoint, turns } from './orbit-curve';
-import './orbit-marker.css';
 
 function makeSpiral() {
     const sampleCount = turns * samplesPerTurn;
@@ -17,18 +16,21 @@ const { path, majorPaths } = makeSpiral();
 
 export function OrbitGeometry() {
     const canvas = useRef<HTMLCanvasElement>(null);
-    const [ready, setReady] = useState(false);
+    const [ready, setReady] = useState<boolean | null>(null);
     useEffect(() => {
         const node = canvas.current;
         const svg = node?.closest('svg');
-        if (!node || !svg || !window.WebGL2RenderingContext || !window.ResizeObserver) return;
+        if (!node || !svg || !window.WebGL2RenderingContext || !window.ResizeObserver || !window.IntersectionObserver) {
+            setReady(false);
+            return;
+        }
         let disposed = false;
         let release: (() => void) | undefined;
         const observer = new IntersectionObserver(([entry]) => {
             if (!entry?.isIntersecting) return;
             observer.disconnect();
             void import('./orbit-glass').then(({ mountOrbit }) => {
-                if (!disposed) release = mountOrbit(node, svg, setReady);
+                if (!disposed) release = mountOrbit(node, svg, value => { if (!disposed) setReady(value); });
             }).catch(() => { if (!disposed) setReady(false); });
         });
         observer.observe(svg);
@@ -39,7 +41,7 @@ export function OrbitGeometry() {
         };
     }, []);
 
-    return <svg className="orbit-artwork-svg" viewBox="-100 -100 1500 850" fill="none" aria-hidden="true" focusable="false">
+    return <svg className="orbit-artwork-svg" data-pending={ready === null} viewBox="-100 -100 1500 850" fill="none" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="orbit-impulse">
                 <stop stopColor="var(--pulse-ice)" stopOpacity="0" />
@@ -51,7 +53,7 @@ export function OrbitGeometry() {
         </defs>
         <ellipse className="orbit-hit-area" cx="0" cy="0" rx="680" ry="330" transform="translate(715 335) rotate(-26)" fill="transparent" />
         <g className="orbit-field"><g transform="translate(715 335) rotate(-26)">
-            <g visibility={ready ? 'hidden' : 'visible'}>
+            <g visibility={ready === false ? 'visible' : 'hidden'}>
                 <path d={path} className="orbit-line" />
                 {majorPaths.map(segment => <path key={segment} d={segment} className="orbit-line orbit-line-major" />)}
             </g>

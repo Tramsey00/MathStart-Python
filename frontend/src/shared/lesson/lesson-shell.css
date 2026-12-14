@@ -63,7 +63,7 @@
 .site-auth-link:hover { color: var(--lesson-accent-text); }
 .site-auth-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 .site-auth-short { display: none; }
-@media(max-width:640px) { .lesson-header-end { gap: 8px; } .site-auth-link { font-size: 12px; padding-inline: 10px; min-width: 0; } .site-auth-link svg { display: none; } .site-auth-link[data-authenticated=true] .site-auth-full { display: none; } .site-auth-short { display: inline; } }
+@media(max-width:640px) { .lesson-header-end { gap: 8px; } .site-auth-link { font-size: 12px; padding-inline: 10px; min-width: 0; } .site-auth-link svg { display: none; } .site-auth-link:is([data-authenticated=true],[aria-busy=true]) .site-auth-full { display: none; } .site-auth-short { display: inline; } }
 .lesson-theme-toggle { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--lesson-ink); cursor: pointer; }
 .lesson-theme-toggle:hover { background: var(--lesson-chrome-hover); }
 .lesson-footer { margin-top: 16px; background: var(--lesson-footer-surface); color: var(--lesson-ink); }

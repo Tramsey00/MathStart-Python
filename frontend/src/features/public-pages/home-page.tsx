@@ -18,7 +18,7 @@ export function HomePage() {
     useEffect(() => {
         // Remember only an explicit pause. A normal first visit starts animated.
         try { setPaused(localStorage.getItem('mathstart-orbit-paused') === 'true'); } catch {/* Optional storage. */ }
-        const element = hero.current; if (!element) return;
+        const element = hero.current; if (!element || !window.IntersectionObserver) return;
         let visible = true;
         const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; setOffscreen(!visible || document.hidden); }); observer.observe(element);
         const visibility = () => setOffscreen(!visible || document.hidden); document.addEventListener('visibilitychange', visibility);

@@ -40,8 +40,10 @@ export function ProgressSummaryProvider({children}: {children: ReactNode}) {
   }, [owner, grade, scope, trend]);
 
   useEffect(() => {
-    void refresh();
-    return () => scope.dispose();
+    // Ignore a discarded mount before starting a network request.
+    let active = true;
+    queueMicrotask(() => { if (active) void refresh(); });
+    return () => { active = false; scope.dispose(); };
   }, [refresh, scope, locationKey, user]);
 
   return <ProgressSummaryContext.Provider value={{summary, failed, refresh}}>
