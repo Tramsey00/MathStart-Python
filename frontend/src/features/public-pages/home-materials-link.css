@@ -1,125 +1,83 @@
-/* Only the hero link opts in. Keep Orbit's type, hit area and focus ring. */
+/* Keep the existing link geometry and focus ring. Only the glass moves. */
 .orbit-home .orbit-materials-action.home-materials {
     --cta-fill: transparent;
     --cta-hover: transparent;
     --cta-press: transparent;
-    --cta-ink: #193969;
-    --lens-tint: linear-gradient(112deg, #91d6ff82, #74abff96 58%, #879aff80);
-    --lens-light: rgb(243 253 255 / 78%);
-    --lens-outline: rgb(66 120 208 / 28%);
-    --lens-shadow: rgb(49 103 187 / 20%);
-    --lens-rim: .96;
-    --lens-hover: rgb(78 146 245 / 16%);
-    --lens-press: rgb(68 134 234 / 30%);
-    border-radius: 999px;
+    --cta-ink: #fff;
+    --glass: radial-gradient(ellipse at 12% -40%, #006baaf5, #174bcbed 53%, #2736b6ed);
+    --reflection: .94;
+    --beam: rgb(131 236 255 / 24%);
+    --outline: rgb(27 65 177 / 50%);
+    --shade: rgb(30 73 183 / 32%);
+    border-radius: 18px;
     overflow: visible;
     text-align: center;
 }
 
-[data-theme=dark] .orbit-home .home-materials.orbit-materials-action {
-    --cta-ink: #f3f8ff;
-    --lens-tint: linear-gradient(112deg, #3672a78c, #3e65ae94 58%, #5157a67a);
-    --lens-light: rgb(139 218 255 / 28%);
-    --lens-outline: rgb(169 209 255 / 34%);
-    --lens-shadow: rgb(4 13 40 / 42%);
-    --lens-rim: .7;
-    --lens-hover: rgb(116 159 240 / 14%);
-    --lens-press: rgb(9 26 74 / 32%);
+[data-theme=dark] .orbit-home .orbit-materials-action.home-materials {
+    --glass: radial-gradient(ellipse at 12% -40%, #195889eb, #253f98db 55%, #302d83dc);
+    --reflection: .78;
+    --beam: rgb(111 199 255 / 26%);
+    --outline: rgb(139 192 255 / 48%);
+    --shade: rgb(2 10 40 / 48%);
 }
 
 .home-materials > * { pointer-events: none }
 .home-materials .materials-label { position: relative }
 
-/* The surface can compress inside the stationary link. The light sits
-   below the refracting layer so it bends with the real backdrop. */
 .home-materials .materials-lens {
     position: absolute;
     inset: -1px;
     border-radius: inherit;
     overflow: hidden;
-    background: var(--lens-tint);
-    box-shadow: 0 0 0 1px var(--lens-outline), 0 7px 18px -6px var(--lens-shadow);
+    background: var(--glass);
+    backdrop-filter: saturate(135%) blur(3px);
+    box-shadow: 0 0 0 1px var(--outline), 0 7px 17px -6px var(--shade);
 }
 
-.home-materials .materials-lens::before {
-    content: "";
-    position: absolute;
-    inset: -50% 12%;
-    background: radial-gradient(ellipse, var(--lens-light), transparent 69%);
-    transform: translate(-36%, -18%) rotate(-24deg);
-    opacity: .56;
-}
-
-.home-materials :is(.materials-refraction, canvas, svg) {
-    position: absolute;
-    inset: 0;
-}
-
-.home-materials :is(.materials-refraction, canvas) {
+.home-materials canvas {
+    display: block;
     width: 100%;
     height: 100%;
     border-radius: inherit;
+    opacity: var(--reflection);
 }
 
-.home-materials canvas { opacity: var(--lens-rim) }
-
-/* A moving reflection along the lip only, never across the lettering. */
-@supports (mask-composite: exclude) {
-    .home-materials .materials-lens::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        padding: 1.5px;
-        border-radius: inherit;
-        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-        mask-composite: exclude;
-        background: radial-gradient(ellipse, var(--lens-light) 12%, transparent 68%)
-            76% 75% / 160% 280% no-repeat;
-        opacity: .6;
-    }
+.home-materials .materials-lens::after {
+    content: "";
+    position: absolute;
+    inset: -42% 14%;
+    background: radial-gradient(ellipse, var(--beam), transparent 68%);
+    transform: translate(-36%, -18%) rotate(-24deg);
+    opacity: .3;
 }
 
-.home-materials:focus-visible .materials-lens {
-    background-color: var(--lens-hover);
-}
+.home-materials:focus-visible .materials-lens::after { opacity: .85 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .home-materials[data-beam] .materials-lens {
-        background-color: var(--lens-hover);
-        box-shadow: 0 0 0 1px var(--lens-outline), 0 10px 24px -5px var(--lens-shadow);
+    .home-materials .materials-lens {
+        transition: transform 320ms cubic-bezier(.2, 1.4, .35, 1), box-shadow 220ms ease-out;
     }
-    .home-materials[data-beam] .materials-lens::before {
-        opacity: .94;
-        transform: translate(var(--beam-x, 0px), var(--beam-y, 0px)) rotate(-24deg);
+    .home-materials .materials-lens::after {
+        transition: opacity 240ms ease-out, transform 320ms ease-out;
+    }
+    .home-materials[data-beam] .materials-lens {
+        box-shadow: 0 0 0 1px var(--outline), 0 10px 24px -6px var(--shade);
     }
     .home-materials[data-beam] .materials-lens::after {
-        opacity: 1;
-        background-position: calc(50% + var(--beam-x, 0px)) calc(50% + var(--beam-y, 0px));
+        opacity: .92;
+        transform: translate(var(--beam-x), var(--beam-y)) rotate(-24deg);
+        transition-duration: 150ms, 105ms;
+    }
+    .home-materials:active .materials-lens {
+        transform: scale(.981, .95);
+        transition-duration: 85ms;
     }
 }
 
 .home-materials:active .materials-lens {
-    background-color: var(--lens-press);
-    box-shadow: 0 0 0 1px var(--lens-outline), 0 2px 6px -2px var(--lens-shadow);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .home-materials .materials-lens {
-        transition: transform 320ms cubic-bezier(.2, 1.5, .35, 1),
-            box-shadow 220ms ease-out, background-color 200ms ease-out;
-    }
-    .home-materials .materials-lens::before,
-    .home-materials .materials-lens::after {
-        transition: opacity 240ms ease-out, transform 320ms ease-out, background-position 320ms ease-out;
-    }
-    .home-materials[data-beam] .materials-lens::before,
-    .home-materials[data-beam] .materials-lens::after {
-        transition-duration: 150ms, 105ms, 105ms;
-    }
-    .home-materials:active .materials-lens {
-        transform: scale(.977, .94);
-        transition: transform 85ms ease-out, box-shadow 85ms ease-out, background-color 85ms ease-out;
-    }
+    background-color: #111e69;
+    box-shadow: 0 0 0 1px var(--outline), 0 2px 6px -2px var(--shade);
 }
 
 @media (forced-colors: active) {
