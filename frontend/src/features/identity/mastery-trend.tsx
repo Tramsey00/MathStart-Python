@@ -155,7 +155,6 @@ export function MasteryTrend({summary}:{summary:AccountProgressSummary}) {
       </div>
       {summary.trend===undefined?<p role="status">Загружаем динамику…</p>:
         <Plot key={String(compare)+days} compare={compare} series={data.map(s=>samples(s,start))}/>}
-      <small>Оценки за прошлые даты пересчитаны по текущим заданиям и правилам.</small>
     </div>
   </section>;
 }

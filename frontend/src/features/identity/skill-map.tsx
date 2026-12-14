@@ -1,4 +1,5 @@
 import {AccountDisclosure} from './account-disclosure';
+import {Select} from '@base-ui/react/select';
 import {useState} from 'react';
 import type {GradeSkill, PracticeLink} from '../../shared/api/progress-client';
 import {skillLabel} from './skill-labels';
@@ -58,6 +59,13 @@ type MapProps = {
   pending:string|null;
 };
 
+const sortItems = [
+  {value:'default', label:'По предметам'},
+  {value:'high', label:'Сначала сильные'},
+  {value:'low', label:'Сначала низкие оценки'},
+  {value:'review', label:'Сначала на повторение'},
+];
+
 export function SkillMap({skills, averages, report, message, pending}:MapProps) {
   const [subject,setSubject] = useState('');
   const [order,setOrder] = useState('default');
@@ -72,12 +80,30 @@ export function SkillMap({skills, averages, report, message, pending}:MapProps) 
   return <section className="skill-map">
     <div className="grade-heading">
       <h3>Карта навыков</h3>
-      <select aria-label="Порядок навыков внутри предмета" value={order} onChange={e=>setOrder(e.target.value)}>
-        <option value="default">По предметам</option>
-        <option value="high">Сначала сильные</option>
-        <option value="low">Сначала низкие оценки</option>
-        <option value="review">Сначала на повторение</option>
-      </select>
+      <Select.Root items={sortItems} value={order} modal={false} onValueChange={value=>{if(value) setOrder(value);}}>
+        <Select.Trigger className="skill-sort" aria-label="Сортировка навыков">
+          <Select.Value/>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="m4 7 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner className="skill-sort-position" align="end" alignItemWithTrigger={false} sideOffset={6} collisionPadding={10}>
+            <Select.Popup className="skill-sort-popup">
+              <Select.List className="skill-sort-list">
+                {sortItems.map(item=><Select.Item key={item.value} value={item.value} className="skill-sort-item">
+                  <Select.ItemText>{item.label}</Select.ItemText>
+                  <Select.ItemIndicator>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                      <path d="m3 9 4 4 8-8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </Select.ItemIndicator>
+                </Select.Item>)}
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
     </div>
     <p>Откройте навык, чтобы выбрать задание или отметить знакомую тему. Владение показано по шкале от 0 до 100.</p>
     {subjects.size > 1 && <div role="group" aria-label="Предмет" className="skill-filters">

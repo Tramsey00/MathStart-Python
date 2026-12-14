@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
 import {createProgressClient, type GradeActivity, type GradeSkill} from '../../shared/api/progress-client';
 import {MasteryRing} from '../../shared/ui/mastery-ring';
+import {CompactMaterialsAction} from '../public-pages/home-materials-link';
 import {SkillMap} from './skill-map';
 import {MasteryTrend} from './mastery-trend';
 import './grade-dashboard.css';
@@ -36,7 +37,7 @@ function Activity({activity: {week, results}}: {activity:GradeActivity}) {
   const correct = total - results.wrong - results.ungraded;
   const checks = week.reduce((n,d) => n + d.count, 0);
   return <section className="grade-activity">
-    <div className="grade-heading"><h3>Практика</h3><span>Текущие задания класса</span></div>
+    <div className="grade-heading"><h3>Практика</h3></div>
     <div className="grade-charts">
       <section>
         <h4>Последние 7 дней</h4>
@@ -134,7 +135,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
       {next ? <a className="grade-next" href={next.task.url}>
         <span><small>{next.skill.status === 'WEAK' ? 'Повторить' : next.skill.reported && !next.skill.assessed ? 'Проверить себя' : assessed ? 'Продолжить практику' : 'Начать практику'} · {next.task.subject}</small>
           {skillLabel(next.skill.code, next.skill.name)}</span>
-        <span>Открыть задание</span>
+        <CompactMaterialsAction>Открыть задание</CompactMaterialsAction>
       </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
     <MasteryTrend summary={summary}/>

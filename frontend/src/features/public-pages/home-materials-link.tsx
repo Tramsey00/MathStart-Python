@@ -59,20 +59,20 @@ function MaterialsLens() {
     </span>;
 }
 
-function aimLight({ currentTarget: link, clientX, clientY }: PointerEvent<HTMLAnchorElement>) {
+function aimLight({ currentTarget: link, clientX, clientY }: PointerEvent<HTMLElement>) {
     if (!link.hasAttribute('data-beam')) return;
     const rect = link.getBoundingClientRect();
     link.style.setProperty('--beam-x', `${(clientX - rect.left - rect.width / 2) * .84}px`);
     link.style.setProperty('--beam-y', `${(clientY - rect.top - rect.height / 2) * .72}px`);
 }
 
-function releaseLight({ currentTarget: link }: PointerEvent<HTMLAnchorElement>) {
+function releaseLight({ currentTarget: link }: PointerEvent<HTMLElement>) {
     link.removeAttribute('data-beam');
     link.style.removeProperty('--beam-x');
     link.style.removeProperty('--beam-y');
 }
 
-function startLight(event: PointerEvent<HTMLAnchorElement>) {
+function startLight(event: PointerEvent<HTMLElement>) {
     // A touch on a hybrid laptop can leave CSS :hover set after release.
     if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         releaseLight(event);
@@ -82,9 +82,20 @@ function startLight(event: PointerEvent<HTMLAnchorElement>) {
     aimLight(event);
 }
 
+const lightEvents = {
+    onPointerMove: aimLight, onPointerEnter: startLight, onPointerLeave: releaseLight, onPointerCancel: releaseLight,
+};
+
+export function CompactMaterialsAction({children}: {children: string}) {
+    return <span className="home-materials compact-materials" {...lightEvents}>
+        <MaterialsLens />
+        <span className="materials-label">{children}</span>
+    </span>;
+}
+
 export function HomeMaterialsLink() {
     return <a className="orbit-action orbit-materials-action home-materials" href="/materials"
-        onPointerMove={aimLight} onPointerEnter={startLight} onPointerLeave={releaseLight} onPointerCancel={releaseLight}>
+        {...lightEvents}>
         <MaterialsLens />
         <span className="materials-label">Открыть материалы</span>
     </a>;
