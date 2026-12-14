@@ -10,6 +10,7 @@ import { SkipLink } from "../shared/ui/components";
 import siteCss from "../../../static/mathstart/css/site.css?url";
 import type { PublicPageView } from "../server/public-types";
 import lessonRuntimeCss from '../shared/lesson/runtime.css?url';
+import homeFont from '../shared/styles/fonts/golos-text-variable.ttf?url';
 import publicDesignCss from '../features/public-pages/public-design.css?url';
 
 export const links: Route.LinksFunction = () => [{ rel: "stylesheet", href: siteCss }];
@@ -27,6 +28,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{__html:"try{var m=localStorage.getItem('mathstart-mode');document.documentElement.dataset.theme=m==='dark'||m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}"}}/>
         {(path==='/'||path.startsWith('/account/'))&&<style>{'body{margin:0;background:#f1f3fc}html[data-theme=dark] body{background:#141a31}'}</style>}
         {view ? <>
+          {view.public_design === 'home' && <link rel="preload" href={homeFont} as="font" type="font/ttf" crossOrigin="anonymous"/>}
           <title>{view.page.seo.title}</title>
           <meta name="description" content={view.page.seo.description}/>
           <meta name="robots" content="index, follow"/>
