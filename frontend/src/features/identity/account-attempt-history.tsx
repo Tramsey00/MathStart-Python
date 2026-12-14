@@ -210,6 +210,7 @@ export function AccountAttemptHistory({catalogueHref}: {catalogueHref: string}) 
   return <section className="account-pane account-history" aria-label="Недавние попытки" aria-busy={loading}>
     {items.length>0 && <DayGlassFilter/>}
     {groupDays(items).map(({day,rows})=><section className="attempt-day" key={rows[0]!.id}>
+      <div className="attempt-day-heading">
       <h3>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
@@ -218,6 +219,7 @@ export function AccountAttemptHistory({catalogueHref}: {catalogueHref: string}) 
         </svg>
         {day}
       </h3>
+      </div>
       <ol className="account-attempt-list">
         {rows.map(item => <AttemptHistoryRow item={item} key={item.id}/>)}
       </ol>
