@@ -17,45 +17,50 @@ class Spiral extends Curve<Vector3> {
     getTangentAt(t: number, out?: Vector3) { return this.getTangent(t, out); }
 }
 
-// Analytic studio instead of a texture of the page or a transmission
-// framebuffer per turn. The canvas remains transparent between strands.
+// The studio is sampled analytically. Integrate each softbox over the
+// pixel footprint so narrow reflections do not break up on diagonals.
 const fragmentShader = `
     uniform float night;
     varying vec3 surface;
     varying vec3 axisNormal;
     varying float accent;
 
-    float strip(float x, float width) {
-        return exp(-x*x / (width*width));
-    }
-
-    vec3 studio(vec3 ray) {
-        vec3 p = ray + surface * vec3(.43,.64,0.);
-        float sky = smoothstep(-.7,.8,p.y - .38*p.x);
-        vec3 color = mix(vec3(.10,.19,.68),vec3(.12,.73,.96),sky);
-        float key = strip(p.x - .42*p.y + .54, .16);
-        float fill = strip(p.y + .4*p.x + .46, .10);
-        return mix(color, vec3(.94,1.,1.), min(1.,key + .65*fill));
+    float softbox(float d, float width) {
+        float pixel = fwidth(d);
+        float spread = sqrt(width * width + pixel * pixel / 6.);
+        return width / spread * exp(-d * d / (spread * spread));
     }
 
     void main() {
         vec3 n = normalize(axisNormal);
-        vec3 view = vec3(0.,0.,1.);
-        float cosV = clamp(n.z,0.,1.);
-        float fresnel = .045 + .955 * pow(1. - cosV, 5.);
-        vec3 reflected = studio(reflect(-view,n));
-        vec3 ray = refract(-view,n,1./1.48);
-        vec3 transmitted = studio(ray);
-        transmitted.b = studio(refract(-view,n,1./1.50)).b;
-        float rim = 1. - smoothstep(.16,.88,cosV);
-        vec3 edge = mix(vec3(.055,.20,.63),vec3(.29,.50,.92),night);
-        vec3 tint = mix(transmitted,edge,.24 + .59*rim + .14*accent);
-        vec3 color = mix(tint,reflected,.28 + .58*fresnel);
-        float gleam = smoothstep(.55,.96,reflected.r);
-        color = mix(color,vec3(.89,.99,1.),gleam*.94);
-        color *= 1. - .18*night;
-        float alpha = mix(.48,.92,rim) + .36*gleam + .08*transmitted.r + .13*accent;
-        gl_FragColor = vec4(color, min(1.,alpha));
+        vec3 incident = vec3(0., 0., -1.);
+        vec3 reflected = reflect(incident, n);
+        vec3 refracted = refract(incident, n, 1. / 1.49);
+        float fresnel = .039 + .961 * pow(1. - clamp(n.z, 0., 1.), 5.);
+
+        // Model the depth of the studio in the spiral's own coordinates.
+        // Lower turns catch the cobalt flag, upper turns face a pale sky.
+        float front = 1. - smoothstep(-.38, .31, surface.y + .09 * surface.x);
+        float sky = smoothstep(-.85, .85, refracted.y - .46 * refracted.x
+                                + surface.y - .39 * surface.x);
+        vec3 cobalt = mix(vec3(.045,.15,.65), vec3(.23,.39,.86), night);
+        vec3 azure = mix(vec3(.025,.56,.91), vec3(.20,.64,.87), night);
+        vec3 glass = mix(cobalt, azure, sky * (.91 - .40 * front));
+
+        // Long, opposed studio panels. Use the reflected direction for
+        // the key and the transmitted ray for the softer internal return.
+        vec2 keyAxis = vec2(-.37,.929);
+        float key = softbox(dot(reflected.xy,keyAxis) + .28 * surface.x - .52, .23);
+        float fill = softbox(dot(refracted.xy,keyAxis) + .09 * surface.y - .18, .085);
+        float side = softbox(reflected.x + .21 * surface.y - .69, .26);
+        float rim = smoothstep(.34, .94, length(n.xy));
+        float light = key * (.78 - .28 * front) + fill * .39 + side * .24;
+        vec3 silver = mix(vec3(.89,.99,1.),vec3(.62,.85,1.),night);
+        vec3 edge = mix(cobalt, azure, .18 + .52 * sky);
+        vec3 color = mix(glass, edge, rim);
+        color = mix(color, silver, min(.94, light * (1. - .68 * rim) + .30 * fresnel));
+        float opacity = .24 + .16 * front + .09 * accent + .51 * rim + .28 * light;
+        gl_FragColor = vec4(color, min(.97, opacity) * (1. - .14 * night));
     }
 `;
 
@@ -66,9 +71,12 @@ export function mountOrbit(canvas: HTMLCanvasElement, svg: SVGSVGElement, show: 
     const camera = new OrthographicCamera(-640, 640, 290, -290, 1, 200);
     camera.position.z = 100;
     const curve = new Spiral();
-    const radius = compact ? 4.8 : 4.4;
-    const tube = new TubeGeometry(curve, turns * samplesPerTurn, radius, compact ? 8 : 14, false);
-    const cap = new SphereGeometry(radius, 16, 10);
+    // Subdivide the analytic curve without changing the SVG motion path.
+    const radius = compact ? 4.1 : 3.65;
+    const sides = compact ? 12 : 20;
+    const steps = turns * samplesPerTurn * (compact ? 1 : 2);
+    const tube = new TubeGeometry(curve, steps, radius, sides, false);
+    const cap = new SphereGeometry(radius, sides, sides / 2, 0, Math.PI);
     // Keep the original three stronger turns, easing into the clear glass.
     const uv = tube.getAttribute('uv');
     const weights = new Float32Array(uv.count);
@@ -100,6 +108,10 @@ export function mountOrbit(canvas: HTMLCanvasElement, svg: SVGSVGElement, show: 
     for (const t of [0, 1]) {
         const end = new Mesh(cap, material);
         curve.getPoint(t, end.position);
+        // Only the outward hemisphere is drawn. A whole transparent sphere
+        // would stack two layers of glass at the join.
+        const outward = curve.getTangent(t).multiplyScalar(t === 0 ? -1 : 1);
+        end.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), outward);
         scene.add(end);
     }
 
@@ -109,12 +121,18 @@ export function mountOrbit(canvas: HTMLCanvasElement, svg: SVGSVGElement, show: 
     renderer.debug.onShaderError = () => { failed = true; };
     function draw() {
         if (!visible || document.hidden || renderer.getContext().isContextLost()) return;
-        const scale = Math.min(svg.clientWidth / 1500, svg.clientHeight / 850);
+        // Include viewBox fitting and the desktop CSS scale, independent of
+        // the rotation of the animated group. Bound total MSAA storage.
+        const matrix = svg.getScreenCTM();
+        const scale = matrix ? Math.hypot(matrix.a, matrix.b) : Math.min(svg.clientWidth / 1500, svg.clientHeight / 850);
         if (!scale) return;
-        const density = Math.min(compact ? 1.5 : 2, Math.max(1.4, window.devicePixelRatio));
+        const density = Math.min(compact ? 2.5 : 3, Math.max(2, window.devicePixelRatio * 1.5));
+        const width = Math.min(compact ? 1440 : 2160, Math.round(1280 * scale * density));
         night.value = document.documentElement.dataset.theme === 'dark' ? 1 : 0;
         try {
-            renderer.setSize(1280 * scale * density, 580 * scale * density, false);
+            if (canvas.width !== width || canvas.height !== Math.round(width * 580 / 1280)) {
+                renderer.setSize(width, Math.round(width * 580 / 1280), false);
+            }
             renderer.render(scene, camera);
             show(!failed);
         } catch { show(false); }

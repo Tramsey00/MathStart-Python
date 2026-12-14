@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { samplesPerTurn, spiralPoint, turns } from './orbit-curve';
+import './orbit-marker.css';
 
 function makeSpiral() {
     const sampleCount = turns * samplesPerTurn;
@@ -40,10 +41,13 @@ export function OrbitGeometry() {
 
     return <svg className="orbit-artwork-svg" viewBox="-100 -100 1500 850" fill="none" aria-hidden="true" focusable="false">
         <defs>
-            <radialGradient id="orbit-bead" cx=".28" cy=".22" r=".82">
-                <stop stopColor="#f5ffff" /><stop offset=".27" stopColor="#70e6ff" />
-                <stop offset=".64" stopColor="#225cdb" /><stop offset="1" stopColor="#102d86" />
-            </radialGradient>
+            <linearGradient id="orbit-impulse">
+                <stop stopColor="var(--pulse-ice)" stopOpacity="0" />
+                <stop offset=".18" stopColor="var(--pulse-ice)" />
+                <stop offset=".5" stopColor="var(--pulse-core)" />
+                <stop offset=".82" stopColor="var(--pulse-ice)" />
+                <stop offset="1" stopColor="var(--pulse-ice)" stopOpacity="0" />
+            </linearGradient>
         </defs>
         <ellipse className="orbit-hit-area" cx="0" cy="0" rx="680" ry="330" transform="translate(715 335) rotate(-26)" fill="transparent" />
         <g className="orbit-field"><g transform="translate(715 335) rotate(-26)">
@@ -54,8 +58,10 @@ export function OrbitGeometry() {
             <foreignObject x="-640" y="-290" width="1280" height="580" pointerEvents="none" visibility={ready ? 'visible' : 'hidden'}>
                 <canvas ref={canvas} style={{display:'block', width:'100%', height:'100%'}} />
             </foreignObject>
-            <g className="orbit-traveller" style={{ offsetPath: `path("${path}")`, offsetRotate: '0deg' }}>
-                <circle r="9" fill="url(#orbit-bead)" stroke="var(--foreground)" strokeWidth="1.8" />
+            {/* One offset path anchors both the point and its short, tangential light. */}
+            <g className="orbit-traveller" style={{ offsetPath: `path("${path}")`, offsetRotate: 'auto' }}>
+                <path d="M-14 0 Q0 -8 14 0 Q0 8 -14 0Z" fill="url(#orbit-impulse)" />
+                <circle className="orbit-coordinate" r="6.8" fill="var(--pulse-core)" stroke="var(--pulse-halo)" strokeWidth="2" />
             </g>
         </g></g>
     </svg>;

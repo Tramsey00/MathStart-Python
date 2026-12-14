@@ -1,0 +1,19 @@
+.orbit-artwork-svg {
+    --pulse-core: #102b99;
+    --pulse-ice: #31c9ff;
+    --pulse-halo: #e6fcff;
+}
+
+[data-theme=dark] .orbit-artwork-svg {
+    --pulse-core: #f0ffff;
+    --pulse-ice: #59bfff;
+    --pulse-halo: #469de6;
+}
+
+@media (max-width: 760px) {
+    .orbit-artwork-svg .orbit-coordinate {
+        r: 8px;
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+    }
+}
