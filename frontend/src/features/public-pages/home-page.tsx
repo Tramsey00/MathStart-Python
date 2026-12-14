@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCatalogue } from './catalogue-context';
+import { HomeMaterialsLink } from './home-materials-link';
 import { OrbitShell } from './orbit-shell';
 
 import { OrbitGeometry } from './orbit-geometry';
@@ -30,7 +31,7 @@ export function HomePage() {
             <section ref={hero} className="orbit-hero" aria-labelledby="home-title" data-paused={paused || offscreen}>
                 <div className="orbit-copy"><h1 id="home-title">Разобраться в математике.<br />Тема за темой</h1>
                     <p>Объяснения, примеры и самопроверка.<br />В своём темпе, с любой темы.</p>
-                    <a className="orbit-action orbit-materials-action" href="/materials">Открыть материалы</a>
+                    <HomeMaterialsLink />
                 </div>
 
                 <OrbitArtwork paused={paused} onToggle={toggleMotion} />
