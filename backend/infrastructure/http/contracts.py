@@ -118,6 +118,15 @@ def runtime_dto():
     if practice.keys() & definitions.keys():
         raise ValueError("Practice flow schema overrides an existing DTO")
     definitions.update(practice)
+    guided = document("specs/api/schemas/adaptive-v1.addendum.json")
+    for name in ("DiagnosticSession", "PracticeSession"):
+        original = definitions[name]
+        definitions[name] = {**original, "properties": {**original["properties"], "results": guided["results"]},
+                             "required": [*original["required"], "results"]}
+    original = definitions["PracticeCreateRequest"]
+    definitions["PracticeCreateRequest"] = {**original, "properties": {
+        **original["properties"], "origin_exercise_id": guided["origin_exercise_id"]}}
+    definitions.update(guided["$defs"])
     history = document("specs/api/schemas/attempt-history-v1.addendum.json")["$defs"]
     if history.keys() & definitions.keys():
         raise ValueError("Attempt history schema overrides an existing DTO")

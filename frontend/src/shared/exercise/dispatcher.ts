@@ -39,7 +39,7 @@ export function isPublicExercise(value: unknown): value is PublicExercise {
             || f.svg.length > 32768 || !/^[A-Za-z0-9+/]+={0,2}$/.test(f.svg)) return false;
       }
     }
-    if (pilot_status !== undefined && (!isRetryPractice({practice_flow, version: typeof base.version === "number" ? base.version : undefined})
+    if (pilot_status !== undefined && (!isRetryPractice({practice_flow, ...(typeof base.version === "number" ? {version:base.version} : {})})
         || !["new", "started", "independent", "assisted"].some(status => status === pilot_status))) return false;
     if (!validate(base)) return false;
     const e=value as PublicExercise;

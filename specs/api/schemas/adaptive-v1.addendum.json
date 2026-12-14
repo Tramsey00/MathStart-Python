@@ -1,0 +1,157 @@
+{
+  "origin_exercise_id": {"type": "string", "format": "uuid"},
+  "$defs": {
+    "SessionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicExerciseDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "answered": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "position",
+        "exercise",
+        "attempt_id",
+        "name",
+        "answered",
+        "pending"
+      ]
+    },
+    "SessionOptionsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "diagnostics": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "practice": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "skill_codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maxItems": 10,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "diagnostics",
+            "practice",
+            "skill_codes"
+          ]
+        },
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        }
+      },
+      "required": [
+        "data",
+        "meta"
+      ]
+    }
+  },
+  "results": {
+    "type": "array",
+    "maxItems": 10,
+    "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "practice": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["skill","topic","slug","exercise"],
+          "properties": {
+            "skill": {"type":"string","minLength":1},
+            "topic": {"type":"string","minLength":1},
+            "slug": {"type":"string","minLength":1},
+            "exercise": {"type":"string","format":"uuid"}
+          }
+        },
+        "outcome": {
+          "enum": [
+            "CORRECT",
+            "WRONG",
+            "HELP",
+            "REVEALED",
+            "REPEAT",
+            "ARCHIVED",
+            "SKIP",
+            "UNSUPPORTED",
+            "INDETERMINATE"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "outcome"
+      ]
+    }
+  }
+}

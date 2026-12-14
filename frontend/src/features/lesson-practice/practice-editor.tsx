@@ -1,15 +1,16 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { PublicExercise } from '../../shared/exercise/dispatcher';
 import { Button } from '../../shared/ui/components';
 import { completeDraft, completeStep, maxSteps, maxText, stepField, stepLabels, structuredDraft, type Draft, type ExerciseForm, type StepType } from './exercise-contract';
 import { renderFractions } from './practice-fractions';
 import { useExerciseAttempt } from './use-exercise-attempt';
 
-export function PracticeEditor({ form, exercise, owner, login, onSessionChange }: {
+export function PracticeEditor({ form, exercise, owner, login, onSessionChange, guidedId, onAnswered }: {
+  guidedId?: string; onAnswered?: () => void;
   form: ExerciseForm; exercise: PublicExercise; owner: string; login: string; onSessionChange: () => void;
 }) {
   const id = useId();
-  const attempt = useExerciseAttempt(exercise, owner, onSessionChange);
+  const attempt = useExerciseAttempt(exercise, owner, onSessionChange, guidedId);
   const { work, remote, conflict, loading, ready, busy, storageFailed, message, locked, sent } = attempt;
   const [validation, setValidation] = useState('');
   const [confirmReveal, setConfirmReveal] = useState(false);
@@ -72,6 +73,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
   const hints = exercise.allowed_help_actions.includes('HINT') && exercise.hint_policy?.allowed
     && !remote?.exposure.revealed_at && !attempt.revealed ? exercise.hint_policy.levels : [];
   const canReveal = exercise.allowed_help_actions.includes('REVEAL') && exercise.reveal_policy.allowed && !attempt.revealed;
+  useEffect(() => { if (result) onAnswered?.(); }, [result, onAnswered]);
   const resultText = result && {
     CORRECT: practice ? 'Ответ верный!' : 'Верно',
     WRONG: practice ? 'Ответ неверный' : 'В решении есть ошибка',
@@ -152,7 +154,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
       <Button onClick={attempt.reload} disabled={Boolean(busy) || loading}>Проверить состояние</Button>
       {work.submitting && <Button type="submit" disabled={Boolean(busy) || loading}>Повторить отправку</Button>}
     </div>}
-    {result && (!practice || practiceState?.can_retry) && <Button className={practice ? 'practice-primary' : undefined}
+    {result && !guidedId && (!practice || practiceState?.can_retry) && <Button className={practice ? 'practice-primary' : undefined}
       onClick={() => { setConfirmReveal(false); void attempt.startOver(); }}
       disabled={Boolean(busy) || loading}>{practice ? 'Исправить ответ' : 'Новая попытка'}</Button>}
     {!conflict && ready && <div className="practice-help-block">
@@ -188,7 +190,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
 const solutionSymbols = [
   ['+', 'Плюс'], ['−', 'Минус'], ['×', 'Умножение'], ['÷', 'Деление'], ['=', 'Равно'],
   ['(', 'Открывающая скобка'], [')', 'Закрывающая скобка'], ['^', 'Степень'],
-];
+] as const;
 
 function SolutionEditor({ id, label, value, readOnly, onChange }: {
   id: string; label: string; value: string; readOnly: boolean; onChange: (text: string) => void;

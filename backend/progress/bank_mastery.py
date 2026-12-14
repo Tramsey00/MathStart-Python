@@ -36,12 +36,12 @@ def confirmed(session, owner, versions, *, credited_at=None):
         .select_from(attempt_binding.join(completion, f.attempt_id == a.attempt_id)
                      .join(event, sa.and_(e.attempt_id == f.attempt_id, e.skill_id == f.skill_id)))
         .where(a.user_id == owner, f.user_id == owner, e.user_id == owner,
-               a.version_id.in_(versions), e.event_kind.in_(('CORRECT_FIRST_TRY', 'CORRECT_AFTER_HINT'))))
+               a.version_id.in_(versions), e.event_kind.in_(('CORRECT_FIRST_TRY', 'DIAGNOSTIC_CORRECT', 'CORRECT_AFTER_HINT'))))
     evidence = {}
     for version_id, sid, kind, fact, source, at in session.execute(query):
         if fact.get('outcome') != 'CORRECT' or source.get('reveal_used') is not False:
             continue
-        solo = kind == 'CORRECT_FIRST_TRY'
+        solo = kind in ('CORRECT_FIRST_TRY', 'DIAGNOSTIC_CORRECT')
         hinted = kind == 'CORRECT_AFTER_HINT'
         if fact.get('independent_correct') is not solo or source.get('hint_used') is not hinted:
             continue

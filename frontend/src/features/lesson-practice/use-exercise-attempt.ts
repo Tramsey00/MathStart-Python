@@ -57,12 +57,15 @@ function submitted(attempt: Attempt) {
 
 type Failure = Extract<AttemptResult<unknown>, { ok: false }>;
 
-export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSessionChange: () => void) {
+export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSessionChange: () => void, guidedId?: string) {
   const {refresh: refreshProgressSummary} = useProgressSummary();
   const contract = exercise.contract_version;
   const version = exercise.exercise_version.id;
-  const key = ['mathstart.practice.v1', owner, version].join(':');
-  const [work, setWork] = useState(() => restore(key, contract));
+  const key = ['mathstart.practice.v1', owner, version, ...(guidedId ? [guidedId] : [])].join(':');
+  const [work, setWork] = useState(() => {
+    const saved = restore(key, contract);
+    return guidedId && saved.id !== guidedId ? {...initial, id: guidedId} : saved;
+  });
   const current = useRef(work);
   const [remote, setRemote] = useState<Attempt | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -96,7 +99,7 @@ export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSe
     onSessionChange();
   }
 
-  function report(error: Failure, context: 'load' | 'save' | 'submit' | 'help') {
+  function report(error: Pick<Failure, 'status'|'retryAfterSeconds'|'code'|'outcome'>, context: 'load' | 'save' | 'submit' | 'help') {
     if (error.status === 401 || error.status === 403) authChanged();
     if (error.retryAfterSeconds) {
       setMessage('Повторите через ' + error.retryAfterSeconds + ' с.');
@@ -215,7 +218,7 @@ export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSe
       let cursor: string | null = null;
       const seen = new Set<string>();
       do {
-        const result = await attempts.call('list_attempts', {
+        const result: AttemptResult<AttemptContracts['list_attempts']['response']> = await attempts.call('list_attempts', {
           query: cursor ? { page_size: 10, cursor } : { page_size: 10 }, signal: requestSignal(signal),
         });
         if (signal.aborted) return;

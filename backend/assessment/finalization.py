@@ -86,7 +86,7 @@ def analysis_payload(result):
     return data
 
 
-def record_decision(work, row, exposure_row, analysis, completed_at):
+def record_decision(work, row, exposure_row, analysis, completed_at, *, diagnostic=False):
     outcome = analysis.verdict
     hinted = bool(exposure_row.max_help_level)
     revealed = exposure_row.revealed_at is not None
@@ -100,7 +100,7 @@ def record_decision(work, row, exposure_row, analysis, completed_at):
         reason = 'ALREADY_CREDITED'
     else:
         reason = 'HINT_EXPOSURE' if hinted else 'ELIGIBLE'
-    awarded = reason in ('ELIGIBLE', 'HINT_EXPOSURE')
+    awarded = reason == 'ELIGIBLE' or (not diagnostic and reason == 'HINT_EXPOSURE')
     decision = {'independent': reason == 'ELIGIBLE', 'positive_credit_eligible': awarded, 'reason': reason}
     feedback = analysis.safe_feedback
     if (analysis.prefix_status is not None and outcome == Verdict.INDETERMINATE
@@ -114,11 +114,14 @@ def record_decision(work, row, exposure_row, analysis, completed_at):
               'first_error_step_id': str(first_error) if first_error else None,
               'misconception_code': analysis.misconception_code}
     progress_event = None
-    if awarded or (outcome == Verdict.WRONG and not revealed):
+    if awarded or (outcome == Verdict.WRONG and not revealed and not (diagnostic and hinted)):
         primary = next(m.code for m in work.skills if m.role == 'PRIMARY')
         code = analysis.misconception_code
         kind = ('CORRECT_AFTER_HINT' if hinted else 'CORRECT_FIRST_TRY') if awarded else (
             'MISCONCEPTION_DETECTED' if code else 'WRONG_ATTEMPT')
+        if diagnostic:
+            kind = 'DIAGNOSTIC_CORRECT' if awarded else 'DIAGNOSTIC_WRONG'
+            code = None
         time = timestamp(completed_at)
         progress_event = dict(event_id=str(uuid5(row.operation_id, 'progress-event')), user_id=str(row.user_id),
             skill_id=analysis.skill_codes[0] if code else primary, attempt_id=str(row.id), event_kind=kind,
@@ -195,7 +198,10 @@ class FinalizationService:
             if row.state != 'SUBMITTED' or work != load_input(session, row, v):
                 raise conflict()
             completed_at = max(row.submitted_at, session.scalar(sa.select(sa.func.clock_timestamp())))
-            result, eligibility, awarded, progress_event = record_decision(work, row, e, analysis, completed_at)
+            from .session_work import context
+            guided = context(session, row.id)
+            result, eligibility, awarded, progress_event = record_decision(
+                work, row, e, analysis, completed_at, diagnostic=bool(guided and guided.diagnostic))
             if is_practice(v):
                 result['practice'] = finalize_practice(session, row, e, analysis.verdict,
                                                        work.exercise.practice_hint, completed_at)

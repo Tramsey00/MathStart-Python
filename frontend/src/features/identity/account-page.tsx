@@ -16,6 +16,7 @@ import type {ApiResult} from '../../shared/api/client';
 import './identity.css';
 import './account-details.css';
 import './auth-appearance.css';
+const GuidedSession = lazy(()=>import('../lesson-practice/guided-session'));
 const HostDevProfileReset = import.meta.env.DEV && import.meta.env.VITE_MATHSTART_HOST_DEV_PROFILE_RESET === '1'
  ? lazy(() => import('./host-dev-profile-reset').then(module => ({default: module.HostDevProfileReset})))
  : null;
@@ -125,25 +126,28 @@ export function AccountPage(){
  const section=requestedSection==='account'||requestedSection==='security'||requestedSection==='history'||requestedSection==='progress'?requestedSection:'learn';
  const grade=grades.find(g=>g.id===user?.selected_grade_id);
  const sections=[{id:'learn',label:'Мой класс',icon:'book'},{id:'progress',label:'Прогресс',icon:'progress'},{id:'history',label:'История',icon:'history'},{id:'account',label:'Аккаунт',icon:'user'},{id:'security',label:'Безопасность',icon:'shield'}] as const;
- const heading=sections.find(s=>s.id===section)!.label;
+ const guided=requestedSection==='diagnostics'||requestedSection==='practice'?requestedSection:null;
+ const heading=guided?(guided==='diagnostics'?'Диагностика':'Тренировка'):sections.find(s=>s.id===section)!.label;
  const catalogueHref=grade?`/materials?grade=${grade.number}-klass`:'/materials';
  return <IdentityShell catalogueHref={catalogueHref} grades={grades.map(g=>({title:g.title,href:`/materials?grade=${g.number}-klass`}))}>
  <div className="orbit-account-heading"><h1>Личный кабинет</h1><p>Всё для занятий. И немного настроек.</p></div>
  <div className="account-layout">
  <aside className="account-sidebar" aria-label="Личный кабинет"><div className="account-profile">{status==='ready'&&user&&<><strong>{user.username}</strong><span>Ваш аккаунт</span></>}</div>
- <nav className="account-nav" aria-label="Разделы кабинета">{sections.map(s=><button type="button" key={s.id} disabled={busy} aria-current={section===s.id?'page':undefined} onClick={()=>{setParams(s.id==='learn'?{}:{section:s.id});setMessage('');}}><IdentityIcon name={s.icon}/><span>{s.label}</span></button>)}</nav>
+ <nav className="account-nav" aria-label="Разделы кабинета">{sections.map(s=><button type="button" key={s.id} disabled={busy} aria-current={!guided&&section===s.id?'page':undefined} onClick={()=>{setParams(s.id==='learn'?{}:{section:s.id});setMessage('');}}><IdentityIcon name={s.icon}/><span>{s.label}</span></button>)}</nav>
  {status==='ready'&&user&&<button className="account-logout" disabled={busy||blocked} onClick={()=>void logout()}><IdentityIcon name="logout"/><span>Выйти</span></button>}</aside>
- <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
+ <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{!guided&&section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
  {status==='checking'?null:status==='error'?<div className="account-pane identity-retry"><p role="status">Не удалось проверить вход. Проверьте соединение.</p><button className="identity-button" onClick={()=>void refresh()}>Попробовать снова</button></div>:user&&<>
  {message&&message!=='Класс сохранён.'&&<p className="account-feedback" role="status">{message}</p>}
- {section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
+ {guided&&<Suspense fallback={<p role="status">Загружаем занятие…</p>}><GuidedSession key={user.id+guided} kind={guided} user={user}/></Suspense>}
+ {!guided&&section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
  <div className="orbit-learning-intro"><h2>{grade?grade.title:'С чего начнём?'}</h2><p className="identity-hint">Выберите класс и сохраните изменения.</p></div>
  {grades.length>0&&<GradeForm saved={message==='Класс сохранён.'} onEdit={()=>setMessage(m=>m==='Класс сохранён.'?'':m)} key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
  <div className="account-learning-actions">
- {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
+ {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Начать без диагностики</button>}
  <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>
  <Link to="/account/?section=progress" className="identity-secondary">Посмотреть прогресс</Link>
- {!user.onboarding_complete&&<p className="identity-hint">Диагностика пока недоступна.</p>}
+ {user.selected_grade_id!==null&&<Link className="identity-secondary" to="/account/?section=diagnostics">Диагностика</Link>}
+ <Link className="identity-secondary" to="/account/?section=practice">Моя тренировка</Link>
  </div>
  </section>}
  {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}
@@ -156,7 +160,7 @@ export function AccountPage(){
  {section==='security'&&<section className="account-pane" aria-label="Защита аккаунта"><h3>Сменить пароль</h3><p className="identity-hint">После смены все устройства выйдут из аккаунта, включая это. Затем войдите с новым паролем.</p><PasswordChangeForm disabled={busy||blocked} onSubmit={e=>void perform(e,'password')}/>
  <div className="account-devices"><h3>Выйти со всех устройств</h3><p className="identity-hint">Завершите все сеансы, если входили на чужом устройстве. Это устройство тоже выйдет из аккаунта.</p><form onSubmit={e=>void perform(e,'sessions')}><fieldset disabled={busy||blocked}><PasswordField name="current_password" label="Текущий пароль"/><button className="identity-secondary" type="submit">Выйти везде</button></fieldset></form></div></section>}
  </>}
- {HostDevProfileReset && section==='learn' &&
+ {HostDevProfileReset && !guided && section==='learn' &&
   <Suspense fallback={null}><HostDevProfileReset disabled={busy||blocked} onBusy={setBusy}/></Suspense>}
  </main></div></IdentityShell>;
 }

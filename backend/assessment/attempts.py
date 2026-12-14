@@ -125,7 +125,9 @@ class AttemptService:
         self.public_page = public_page or (lambda uow, slug: self.public_release(uow).page(slug))
 
     def current(self, session, identity):
-        user = session.get(User, identity.user_id)
+        # Take the owner before TargetSession, as in bridge expiry reconciliation.
+        # Subsequent owner FKs otherwise acquire a conflicting KEY SHARE in reverse order.
+        user = session.get(User, identity.user_id, with_for_update={'read': True, 'key_share': True})
         if user is None or not user.is_active:
             raise wire.authentication_required()
         # Serialize against logout/rotation before entering domain locks.
@@ -190,7 +192,10 @@ class AttemptService:
             session.connection(execution_options={'isolation_level': 'REPEATABLE READ'})
             owner = self.current(session, identity)
             scope = {'owner': owner, 'page_size': size}
-            statement = sa.select(attempt).where(attempt.c.user_id == owner)
+            # Guided drafts resume only through their session, never in the ordinary editor.
+            from .session_work import binding
+            statement = sa.select(attempt).where(attempt.c.user_id == owner, sa.or_(
+                attempt.c.state == 'COMPLETED', ~sa.exists().where(binding.c.attempt_id == attempt.c.id)))
             if 'cursor' in query:
                 value = self.signer.loads(query['cursor'], CURSOR_SALT)
                 try:
@@ -288,6 +293,10 @@ class AttemptService:
                 # History timestamps follow the order enforced by the Exposure lock.
                 now = session.scalar(sa.select(sa.func.clock_timestamp()))
                 v = self.version(session, row.version_id)
+                from .session_work import context
+                guided = context(session, row.id)
+                if guided and (guided.closed or v.status != 'PUBLISHED'):
+                    raise conflict()
                 if body['contract_version'] != v.version:
                     raise conflict('VERSION_CONFLICT')
                 if operation in ('update_draft', 'submit_attempt', 'abandon_attempt'):
