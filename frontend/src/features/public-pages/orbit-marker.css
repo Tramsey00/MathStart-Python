@@ -1,4 +1,9 @@
+/* Static HTML keeps the same curve when scripts are disabled. */
 .orbit-artwork-svg[data-pending=true] { opacity: 0 }
+@media (scripting: none) {
+    .orbit-artwork-svg[data-pending=true] { opacity: 1 }
+    .orbit-artwork-svg .orbit-fallback { visibility: visible }
+}
 @media (prefers-reduced-motion: no-preference) {
     .orbit-artwork-svg { transition: opacity 180ms ease-out }
 }

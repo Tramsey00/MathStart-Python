@@ -53,7 +53,7 @@ export function OrbitGeometry() {
         </defs>
         <ellipse className="orbit-hit-area" cx="0" cy="0" rx="680" ry="330" transform="translate(715 335) rotate(-26)" fill="transparent" />
         <g className="orbit-field"><g transform="translate(715 335) rotate(-26)">
-            <g visibility={ready === false ? 'visible' : 'hidden'}>
+            <g className="orbit-fallback" visibility={ready === false ? 'visible' : 'hidden'}>
                 <path d={path} className="orbit-line" />
                 {majorPaths.map(segment => <path key={segment} d={segment} className="orbit-line orbit-line-major" />)}
             </g>
