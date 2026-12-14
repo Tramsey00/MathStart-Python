@@ -66,13 +66,17 @@ def grade_summary(session, owner, catalogue, grade_id, *, trend=False):
         grouped[task['topic']['grade_id']].append(task)
     slots = {gid: primary_slots(items, evidence) for gid, items in grouped.items()}
     skill_ids = {sid for group in slots.values() for sid in group}
-    # At most one self-report per owner/skill (ix_progress_event_self_report).
-    source = skill.outerjoin(event, sa.and_(event.c.user_id == owner,
-        event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN'))
-    times = [event.c.occurred_at] if trend else []
-    rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code,
-        event.c.event_id.is_not(None).label('reported'), finished_skill(owner).label('finished'),
-        has_assessed_event(owner, skill.c.id).correlate(skill).label('assessed'), *times)
+    flags = [finished_skill(owner).label('finished'), has_assessed_event(owner, skill.c.id).label('assessed')]
+    if trend:
+        # ix_progress_event_self_report guarantees at most one matching row per owner/skill.
+        report = event.alias('report')
+        source = skill.outerjoin(report, sa.and_(report.c.user_id == owner,
+            report.c.skill_id == skill.c.id, report.c.event_kind == 'SELF_REPORTED_KNOWN'))
+        flags.extend([report.c.event_id.is_not(None).label('reported'), report.c.occurred_at])
+    else:
+        source = skill
+        flags.append(reported_event(owner).exists().label('reported'))
+    rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code, *flags)
         .select_from(source).where(active_skills(), skill.c.id.in_(skill_ids)).order_by(skill.c.code)).all()
     if trend:
         reports = {r.id: r.occurred_at for r in rows if r.reported}
