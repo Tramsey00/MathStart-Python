@@ -54,9 +54,9 @@ export function AuthPage(){
 }
 
 type Grade=IdentityContracts['list_grades']['response']['data'][number];
-function GradeForm({grades,selectedGradeId,disabled,onSubmit}:{grades:Grade[];selectedGradeId:User['selected_grade_id'];disabled:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void}){
+function GradeForm({grades,selectedGradeId,disabled,onSubmit,saved,onEdit}:{saved:boolean;onEdit:()=>void;grades:Grade[];selectedGradeId:User['selected_grade_id'];disabled:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void}){
  const error=useFieldError('account-grade');
- return <form className="orbit-grade-form" onSubmit={onSubmit}>
+ return <form className="orbit-grade-form" onChange={onEdit} onSubmit={onSubmit}>
   <fieldset disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}>
    <legend>Выберите свой класс</legend>
    <div className="orbit-grades">{grades.map(g=><label className="orbit-grade" key={g.id}>
@@ -64,13 +64,19 @@ function GradeForm({grades,selectedGradeId,disabled,onSubmit}:{grades:Grade[];se
     <span className="orbit-grade-disc"><strong>{g.number}</strong><span>класс</span></span>
    </label>)}</div>
    <FieldError id="account-grade"/>
-   <div className="orbit-grade-save"><button className="identity-secondary" type="submit">Сохранить класс</button><span className="identity-hint">Класс можно поменять в любой момент.</span></div>
+   <div className="orbit-grade-save"><button className="identity-secondary" type="submit">Сохранить класс</button><span className="grade-save-note">
+     <span className="identity-hint" aria-hidden={saved}>Класс можно поменять в любой момент.</span>
+     <span role="status" aria-atomic="true">{saved && <span className="grade-confirmation">
+       <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 10 5 5 9-10"/></svg>
+       Класс сохранён
+     </span>}</span>
+   </span></div>
   </fieldset>
  </form>;
 }
 export function AccountPage(){
  const {user,status,refresh,sessionChanged}=useSession(),[grades,setGrades]=useState<Grade[]>([]),[ownedState,setOwnedState]=useState<{owner:User['id'];data:IdentityContracts['account_state']['response']['data']}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[retryAt,setRetryAt]=useState(0);
- useEffect(()=>{if(message!=='Класс сохранён.')return;const timer=window.setTimeout(()=>setMessage(current=>current==='Класс сохранён.'?'':current),4500);return()=>window.clearTimeout(timer);},[message]);
+ useEffect(()=>{if(message!=='Класс сохранён.')return;const timer=window.setTimeout(()=>setMessage(current=>current==='Класс сохранён.'?'':current),3000);return()=>window.clearTimeout(timer);},[message]);
  const state=ownedState?.owner===user?.id?ownedState?.data:null;
  const accountRead=useRef(0);
  const onboardingReceipt=useRef<{owner:User['id'];grade:NonNullable<User['selected_grade_id']>;key:string}|null>(null);
@@ -129,10 +135,10 @@ export function AccountPage(){
  {status==='ready'&&user&&<button className="account-logout" disabled={busy||blocked} onClick={()=>void logout()}><IdentityIcon name="logout"/><span>Выйти</span></button>}</aside>
  <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
  {status==='checking'?null:status==='error'?<div className="account-pane identity-retry"><p role="status">Не удалось проверить вход. Проверьте соединение.</p><button className="identity-button" onClick={()=>void refresh()}>Попробовать снова</button></div>:user&&<>
- {message&&<p className="account-feedback" data-tone={message==='Класс сохранён.'?'success':undefined} role="status">{message}</p>}
+ {message&&message!=='Класс сохранён.'&&<p className="account-feedback" role="status">{message}</p>}
  {section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
  <div className="orbit-learning-intro"><h2>{grade?grade.title:'С чего начнём?'}</h2><p className="identity-hint">Выберите класс и сохраните изменения.</p></div>
- {grades.length>0&&<GradeForm key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
+ {grades.length>0&&<GradeForm saved={message==='Класс сохранён.'} onEdit={()=>setMessage(m=>m==='Класс сохранён.'?'':m)} key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
  <div className="account-learning-actions">
  {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
  <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>

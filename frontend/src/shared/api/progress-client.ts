@@ -17,8 +17,11 @@ export type GradeActivity={
   results:Record<'independent'|'hinted'|'revealed'|'repeated'|'wrong'|'ungraded',number>;
   week:{date:string;count:number}[];
 };
-export type AccountProgressSummary={user_id:string;grade_id:string|null;grade:string|null;
+export type GradeSeries={grade:string;average_mastery:number|null;
   trend?:{at:string;value:number}[]|null;
+};
+export type AccountProgressSummary={user_id:string;grade_id:string|null;grade:string|null;
+  trend?:GradeSeries['trend'];other_grades:GradeSeries[];
   policy:'bank-mastery-v2';subjects:{name:string;average_mastery:number}[];
   activity:GradeActivity;
   task_count:number;completed_count:number;skills:GradeSkill[];recent:RecentPractice[];active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};

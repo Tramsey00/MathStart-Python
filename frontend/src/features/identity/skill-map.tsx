@@ -1,3 +1,4 @@
+import {AccountDisclosure} from './account-disclosure';
 import {useState} from 'react';
 import type {GradeSkill, PracticeLink} from '../../shared/api/progress-client';
 import {skillLabel} from './skill-labels';
@@ -106,8 +107,7 @@ export function SkillMap({skills, averages, report, message, pending}:MapProps) 
         {group.map(skill=>{
           const label = skillLabel(skill.code,skill.name);
           const links = skill.links.filter(t=>t.subject===name);
-          return <details key={skill.code}>
-            <summary>
+          return <AccountDisclosure key={skill.code} className="skill-row" label={<>
               <span>{label}<small>{status[skill.status]}{skill.assessed && ' · Проверено на практике'}
                 {skill.reported && ' · Самооценка'}</small></span>
               <span className="skill-meter">
@@ -115,7 +115,7 @@ export function SkillMap({skills, averages, report, message, pending}:MapProps) 
                 <span><span className="sr-only">Владение из 100 </span>{score.format(skill.mastery)}</span>
               </span>
               <span className="skill-count">Задания {links.filter(t=>t.done).length}/{links.length}</span>
-            </summary>
+            </>}>
             <div className="skill-work">
               <Topics links={links}/>
               {skill.available && <div className="skill-report">
@@ -126,7 +126,7 @@ export function SkillMap({skills, averages, report, message, pending}:MapProps) 
                 </button>
               </div>}
             </div>
-          </details>;
+          </AccountDisclosure>;
         })}
       </section>;
     })}

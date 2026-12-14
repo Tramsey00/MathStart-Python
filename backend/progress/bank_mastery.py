@@ -154,8 +154,9 @@ def mastery_trend(slots, reports, credited_at, current):
         for sid in touched:
             ratios[sid] = score(outcomes[sid].values(), sid in reported).ratio
         value = average(ratios.values())
-        if not points or points[-1]['value'] != value:
-            points.append(dict(at=timestamp(at), value=value))
+        # A first graded check may leave the displayed score unchanged. Keep this
+        # observation for horizontal segments, without synthesising idle-day points.
+        points.append(dict(at=timestamp(at), value=value))
     if (points and points[-1]['value'] != current) or (not points and current):
         return None
     return points

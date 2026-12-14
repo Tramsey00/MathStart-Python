@@ -1,11 +1,22 @@
-.orbit-account .account-feedback[data-tone=success] {
-    width: fit-content;
-    max-width: 100%;
-    padding: 9px 14px;
-    background: color-mix(in srgb, var(--account-action) 42%, transparent);
-    color: var(--muted-foreground);
-    border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-    border-radius: 10px
+.grade-save-note {display:grid;align-items:center}
+.grade-save-note>span {grid-area:1/1}
+.grade-save-note [aria-hidden=true] {visibility:hidden}
+.grade-confirmation {display:flex;align-items:center;gap:7px;font-size:.9rem;font-weight:500;color:var(--primary)}
+.account-disclosure {
+    display:flex;align-items:center;gap:8px;min-height:44px;
+    padding:0;border:0;background:transparent;color:inherit;
+    text-align:left;font:inherit;cursor:pointer;overflow-wrap:anywhere;
+}
+.disclosure-plus {display:block;flex:none;transform-origin:center}
+.account-disclosure[aria-expanded=true] .disclosure-plus {transform:rotate(45deg)}
+.disclosure-panel {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;opacity:0}
+.disclosure-panel>div {min-height:0;overflow:hidden}
+.account-disclosure[aria-expanded=true]+.disclosure-panel {grid-template-rows:1fr;opacity:1}
+@keyframes grade-saved {from {opacity:0;transform:translateY(3px)}}
+@media (prefers-reduced-motion:no-preference) {
+    .grade-confirmation {animation:grade-saved 180ms ease-out}
+    .disclosure-plus {transition:transform 220ms cubic-bezier(.2,.7,.25,1)}
+    .disclosure-panel {transition:grid-template-rows 220ms cubic-bezier(.2,.7,.25,1),opacity 170ms ease-out}
 }
 
 :is(.orbit-account, .auth-page) .password-toggle .password-eye {
@@ -103,14 +114,12 @@
     padding: 0;
 }
 
-.account-attempt-row,
 .account-progress-list > li {
     padding-block: 16px;
     border-block-start: 1px solid var(--border);
     overflow-wrap: anywhere;
 }
 
-.account-attempt-meta,
 .account-learning-actions {
     display: flex;
     flex-wrap: wrap;
@@ -118,16 +127,39 @@
     gap: 8px 16px;
 }
 
-.account-attempt-meta time { color: var(--muted-foreground); }
-.account-attempt-statement { margin: 8px 0; }
-.account-attempt-answer { white-space: pre-wrap; }
-.account-attempt-row summary {
-    width: fit-content;
-    padding-block: 10px;
-    color: var(--primary);
-    cursor: pointer;
+.orbit-account .account-pane.account-history {
+    max-width:none;--success:#16796f;--mistake:#a33d53;--hinted:#7353a7;--shown:#945612;
 }
-.account-attempt-row summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+[data-theme=dark] .orbit-account .account-history.account-pane {
+    --success:#70d5c6;--mistake:#ff9bad;--hinted:#c3a9ff;--shown:#f3be80;
+}
+.attempt-day {margin-bottom:26px}
+.orbit-account .account-history .attempt-day h3 {
+    margin:0 0 10px;font-size:1.04rem;font-weight:600;letter-spacing:-.01em
+}
+.account-attempt-list {background:var(--card);border-radius:16px;padding-inline:clamp(14px,2.4vw,26px)}
+.account-attempt-row {padding:18px 0 8px;overflow-wrap:anywhere;--result:var(--primary)}
+.account-attempt-row+.account-attempt-row {border-top:1px solid var(--border)}
+.account-attempt-row[data-tone=solo] {--result:var(--success)}
+.account-attempt-row[data-tone=wrong] {--result:var(--mistake)}
+.account-attempt-row[data-tone=hint] {--result:var(--hinted)}
+.account-attempt-row[data-tone=reveal] {--result:var(--shown)}
+.account-attempt-meta {display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:9px;color:var(--result)}
+.account-attempt-meta strong {font-weight:600;font-size:.93rem}
+.account-attempt-meta time,.account-attempt-row small {color:var(--muted-foreground);font-size:.84rem;font-variant-numeric:tabular-nums}
+.account-attempt-row small {display:block;margin-top:5px}
+.account-attempt-statement {margin-top:9px;line-height:1.6;overflow-x:auto;max-width:100%;padding-block:3px}
+.account-attempt-statement .katex-display {max-width:100%;overflow-x:auto;padding-block:4px}
+.account-attempt-answer {white-space:pre-wrap}
+.attempt-disclosure .account-disclosure {color:var(--muted-foreground);font-size:.86rem;font-weight:500}
+.attempt-disclosure .account-disclosure:hover {color:var(--foreground)}
+.attempt-disclosure .disclosure-plus {width:16px;height:16px}
+.attempt-detail {padding:14px 16px;margin:2px 0 12px;border-radius:10px;line-height:1.55;
+    background:color-mix(in srgb,var(--account-action) 35%,transparent);font-size:.92rem}
+.attempt-detail p {margin:0 0 8px}
+.attempt-detail p:last-child {margin:0}
+.attempt-detail ol {padding-left:22px}
+.account-disclosure:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
 .account-progress { display: grid; gap: 16px; }
 .account-progress-list h4 { margin: 0; font-size: 1rem; }
 .account-progress-numbers {
@@ -145,4 +177,3 @@
     .orbit-account .account-nav { flex-wrap: wrap; }
     .orbit-account .account-nav button { flex: 1 0 auto; }
 }
-

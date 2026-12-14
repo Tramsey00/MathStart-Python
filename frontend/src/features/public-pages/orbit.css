@@ -190,6 +190,28 @@
 @media (prefers-reduced-motion:no-preference) {
     .mastery-ring circle { transition:stroke-dashoffset 320ms ease-out }
 }
+.orbit-progress-region {position:relative;display:flex;align-items:center;margin-inline-start:auto}
+.orbit-grades-toggle {display:none;border:0;background:none;color:var(--primary);padding:0;width:36px;height:44px;cursor:pointer}
+@media (any-pointer:coarse) {
+    .orbit-grades-toggle {display:grid;place-items:center}
+}
+@media (min-width:601px) and (max-width:880px) and (any-pointer:coarse) {
+    .orbit-site .lesson-header-inner:has(.orbit-progress-region) {gap:8px;padding-inline:16px}
+    .orbit-site .lesson-header-inner:has(.orbit-progress-region) .lesson-header-end {gap:4px}
+}
+.orbit-grades-flyout {
+    position:absolute;top:100%;right:0;z-index:5;width:min(218px,calc(100vw - 32px));
+    padding:4px 16px;background:var(--card);border:1px solid var(--border);
+    border-radius:14px;box-shadow:0 10px 24px #141a3114;
+    color:var(--foreground);font-size:13px;font-weight:500;line-height:1.35;
+    font-variant-numeric:tabular-nums;max-height:calc(100dvh - 106px);overflow:auto;
+}
+.orbit-grades-flyout[aria-hidden=true] {opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none}
+.orbit-grades-flyout>div {display:grid;gap:6px;padding:10px 0}
+.orbit-grades-flyout .orbit-progress-bar {height:4px}
+@media (prefers-reduced-motion:no-preference) {
+    .orbit-grades-flyout {transition:opacity 150ms,transform 150ms,visibility 150ms}
+}
 .orbit-site .orbit-header-progress {
     display:grid;
     align-content:center;
@@ -198,7 +220,6 @@
     gap:7px;
     min-height:44px;
     padding:5px 2px;
-    margin-inline-start:auto;
     border-radius:4px;
     color:var(--foreground);
     font-size:14px;

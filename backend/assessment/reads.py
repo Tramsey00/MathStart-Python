@@ -116,7 +116,7 @@ def list_exercises(session, page, params, signer, user_id):
     return project(session, rows), {'page_size': size, 'has_more': more, 'next_cursor': next_cursor}
 
 
-def grade_practice(session, owner, topics, *, trend=False):
+def grade_practice(session, owner, topics, *, grade_id, trend=False):
     """Only public links and the owner's finalized results, pinned to current versions."""
     from .attempt_models import attempt, analysis_record, exposure
     rows = session.execute(assisted_rows().with_only_columns(
@@ -133,6 +133,8 @@ def grade_practice(session, owner, topics, *, trend=False):
                                               version_id=str(row.vid), skills={}, done=False,
                                               wrong=False, revealed=False, help='none'))
         task['skills'][row.skill_id] = row.role
+    bank = tasks
+    tasks = {vid: t for vid, t in bank.items() if t['topic']['grade_id'] == grade_id}
     # Exposure survives retries. It limits a future attempt, never revokes earlier credit.
     for vid, level, revealed in session.execute(sa.select(
             exposure.c.version_id, exposure.c.max_help_level, exposure.c.revealed_at
@@ -145,7 +147,19 @@ def grade_practice(session, owner, topics, *, trend=False):
                          analysis_record.c.eligibility)
         .select_from(attempt.join(analysis_record, analysis_record.c.attempt_id == attempt.c.id))
         .where(attempt.c.user_id == owner, analysis_record.c.user_id == owner,
-               attempt.c.state == 'COMPLETED', attempt.c.version_id.in_(tasks)))
+               attempt.c.state == 'COMPLETED'))
+    # One grouped read across the other grades. No per-attempt history is returned.
+    others = bank.keys() - tasks.keys()
+    if others:
+        graded = results.where(attempt.c.version_id.in_(others), outcome.in_(('CORRECT', 'WRONG'))).subquery()
+        vid_col, verdict_col = graded.c.version_id, graded.c.outcome
+        for vid, verdict, at in session.execute(sa.select(
+                vid_col, verdict_col, sa.func.min(graded.c.completed_at)).group_by(vid_col, verdict_col)):
+            task = bank[vid]
+            task['done' if verdict == 'CORRECT' else 'wrong'] = True
+            if trend:
+                task['first_check'] = min(at, task.get('first_check', at))
+    results = results.where(attempt.c.version_id.in_(tasks))
     # Keep one bucket for older work. Retries count as checks, never extra tasks.
     msk = timezone(timedelta(hours=3))
     today = datetime.now(msk).date()
@@ -184,4 +198,4 @@ def grade_practice(session, owner, topics, *, trend=False):
                            at=wire.timestamp(row.completed_at), outcome=row.outcome,
                            reason=row.eligibility['reason'], independent=row.eligibility['independent']))
     week = [dict(date=date, count=count) for date, count in days.items()]
-    return list(tasks.values()), recent, dict(results=totals, week=week)
+    return list(bank.values()), recent, dict(results=totals, week=week)

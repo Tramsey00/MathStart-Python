@@ -43,25 +43,46 @@ def grade_summary(session, owner, catalogue, grade_id, *, trend=False):
     from .bank_mastery import confirmed, primary_slots, project_bank, mastery_trend
 
     grade = next((g for g in catalogue['grades'] if g['id'] == grade_id), None)
-    topics = {t['id']: t for t in catalogue['topics'] if grade and t['grade_id'] == grade_id}
+    grades = {g['id']: g['slug'].split('-')[0] for g in catalogue['grades']
+              if grade and g['slug'].split('-')[0] in ('5','6','7','8','9','10')}
+    topics = {t['id']: t for t in catalogue['topics'] if t['grade_id'] in grades}
     subjects = {s['id']: s['title'] for s in catalogue['subjects']}
-    tasks, recent, activity = grade_practice(session, owner, topics, trend=trend)
+    bank, recent, activity = grade_practice(session, owner, topics, grade_id=grade_id, trend=trend)
     credited_at = {} if trend else None
-    slots = primary_slots(tasks, confirmed(session, owner, [task['version_id'] for task in tasks],
-                                           credited_at=credited_at))
+    evidence = confirmed(session, owner, [task['version_id'] for task in bank], credited_at=credited_at)
+    grouped = {gid: [] for gid in grades}
+    for task in bank:
+        grouped[task['topic']['grade_id']].append(task)
+    slots = {gid: primary_slots(items, evidence) for gid, items in grouped.items()}
+    skill_ids = {sid for group in slots.values() for sid in group}
     finished = sa.exists(sa.select(completion.c.completion_id).where(
         completion.c.user_id == owner, completion.c.skill_id == skill.c.id))
     reported = sa.exists(sa.select(event.c.event_id).where(event.c.user_id == owner,
         event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN'))
     rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code,
         reported.label('reported'), finished.label('finished'), has_assessed_event(owner, skill.c.id).label('assessed'))
-        .where(active_skills(), skill.c.id.in_(slots)).order_by(skill.c.code)).all()
-    projection = project_bank(slots, rows, subjects)
+        .where(active_skills(), skill.c.id.in_(skill_ids)).order_by(skill.c.code)).all()
     if trend:
-        active = {r.id: slots[r.id] for r in rows}
         reports = dict(session.execute(sa.select(event.c.skill_id, event.c.occurred_at).where(
-            event.c.user_id == owner, event.c.skill_id.in_(active), event.c.event_kind == 'SELF_REPORTED_KNOWN')).all())
-        projection['trend'] = mastery_trend(active, reports, credited_at, projection['average_mastery'])
+            event.c.user_id == owner, event.c.skill_id.in_(skill_ids), event.c.event_kind == 'SELF_REPORTED_KNOWN')).all())
+
+    def project(gid):
+        group = slots.get(gid, {})
+        members = [r for r in rows if r.id in group]
+        data = project_bank(group, members, subjects)
+        if trend:
+            active = {r.id: group[r.id] for r in members}
+            data['trend'] = mastery_trend(active, reports, credited_at, data['average_mastery'])
+        return data
+
+    projection = project(grade_id)
+    projection['other_grades'] = []
+    for gid, number in grades.items():
+        if gid != grade_id:
+            other = project(gid)
+            projection['other_grades'].append(dict(grade=number, average_mastery=other['average_mastery'],
+                **({'trend': other['trend']} if trend else {})))
+    tasks = grouped.get(grade_id, [])
     return dict(user_id=str(owner), grade_id=str(grade_id) if grade_id else None,
                 grade=grade['slug'].split('-')[0] if grade else None, **projection,
                 task_count=len(tasks), completed_count=sum(t['done'] for t in tasks),

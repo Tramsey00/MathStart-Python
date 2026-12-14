@@ -15,8 +15,19 @@
           "additionalProperties": false,
           "properties": {
             "policy": {"const": "bank-mastery-v2"},
+            "other_grades": {
+              "description": "Same owner and snapshot, one aggregate per remaining grade. Reconstructed change points only with ?trend=1.",
+              "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["grade", "average_mastery"],
+                "properties": {
+                  "grade": {"type":"string"},
+                  "average_mastery": {"type":["number","null"],"minimum":0,"maximum":100},
+                  "trend": {"$ref":"#/$defs/AccountProgressSummaryResponse/properties/data/properties/trend"}
+                }
+              }
+            },
             "trend": {
-              "description": "Only for GET ?trend=1. First measurable result and changes in grade mastery replayed on the current published bank under bank-mastery-v2. UTC instants, Moscow calendar. Not historical snapshots. Empty before evidence, null on inconsistent reconstruction.",
+              "description": "Only for GET ?trend=1. Self-reports, first graded checks and confirmed credits replayed on the current published bank under bank-mastery-v2. UTC instants, Moscow calendar. Not historical snapshots. Empty before evidence, null on inconsistent reconstruction.",
               "type": ["array", "null"],
               "items": {"type": "object", "additionalProperties": false, "required": ["at", "value"],
                 "properties": {"at": {"type": "string", "format": "date-time"}, "value": {"type": "number", "minimum": 0, "maximum": 100}}}
@@ -69,7 +80,7 @@
               "maximum": 100
             }
           },
-          "required": ["policy", "subjects", "grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+          "required": ["policy", "subjects", "other_grades", "grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
         },
         "meta": {"$ref": "#/$defs/Meta"}
       },

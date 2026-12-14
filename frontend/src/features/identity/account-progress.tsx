@@ -47,7 +47,6 @@ function Activity({activity: {week, results}}: {activity:GradeActivity}) {
             <time dateTime={day}>{weekday.format(new Date(day))}<small>{shortDate.format(new Date(day))}</small></time>
           </li>)}
         </ol>
-        <small>Даты по Москве</small>
       </section>
       <section>
         <h4>Результаты за всё время</h4>
@@ -113,6 +112,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
   const next = nextTask(summary.skills);
   const assessed = summary.skills.filter(s => s.assessed).length;
   const reported = summary.skills.filter(s => s.reported).length;
+  const form = new Intl.PluralRules('ru').select(reported);
   return <div className="grade-map">
     <section className="grade-overview">
       <div className="grade-snapshot">
@@ -121,9 +121,9 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
           <div><strong>{number.format(summary.average_mastery)}</strong>из 100</div>
         </div>
         <div>
-          <h3>Владение навыками · {summary.grade} класс</h3>
-          <p>Это среднее по навыкам класса. Навык освоен, когда все его задания решены самостоятельно. Самооценка учитывается только для непроверенных заданий.</p>
-          {reported > 0 && <small>Навыков с самооценкой · {reported}</small>}
+          <h3>Навыки {summary.grade} класса</h3>
+          <p>Это ваш средний балл по всем навыкам класса. Чтобы освоить навык, решите все его задания самостоятельно.</p>
+          {reported > 0 && <small>Вы сами оценили {reported} {form==='one'?'навык':form==='few'?'навыка':'навыков'}.</small>}
         </div>
         <div className="grade-metrics">
           <Metric label="Пройдено заданий" value={summary.completed_count} total={summary.task_count}/>
@@ -134,13 +134,10 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
       {next ? <a className="grade-next" href={next.task.url}>
         <span><small>{next.skill.status === 'WEAK' ? 'Повторить' : next.skill.reported && !next.skill.assessed ? 'Проверить себя' : assessed ? 'Продолжить практику' : 'Начать практику'} · {next.task.subject}</small>
           {skillLabel(next.skill.code, next.skill.name)}</span>
-        <span>К заданию <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 12h16m-6-6 6 6-6 6"/>
-        </svg></span>
+        <span>Открыть задание</span>
       </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
-    <MasteryTrend trend={summary.trend} today={summary.activity.week.at(-1)!.date}/>
+    <MasteryTrend summary={summary}/>
     {summary.activity && <Activity activity={summary.activity}/>}
     <SkillMap skills={summary.skills} averages={summary.subjects} message={message} pending={pending} report={report}/>
   </div>;

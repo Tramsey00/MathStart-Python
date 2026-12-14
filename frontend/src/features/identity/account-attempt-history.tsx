@@ -1,3 +1,4 @@
+import {AccountDisclosure} from './account-disclosure';
 import {useCallback, useEffect, useState} from 'react';
 import {Link} from 'react-router';
 import {createAttemptClient, type Attempt} from '../../shared/api/attempt-client';
@@ -7,7 +8,19 @@ import {renderPracticeMath} from '../lesson-practice/practice-flow-editor';
 
 type HistoryItem = AttemptContracts['list_attempt_history']['response']['data'][number];
 const api = createAttemptClient();
-const dateTime = new Intl.DateTimeFormat('ru-RU', {dateStyle: 'medium', timeStyle: 'short'});
+const dayLabel = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long',timeZone:'Europe/Moscow'});
+const clock = new Intl.DateTimeFormat('ru-RU', {timeStyle:'short',timeZone:'Europe/Moscow'});
+
+function groupDays(items:HistoryItem[]) {
+  const groups:{day:string;rows:HistoryItem[]}[]=[];
+  for(const item of items) {
+    const day=dayLabel.format(new Date(item.submitted_at ?? item.created_at));
+    const group=groups.at(-1);
+    if(group?.day===day)group.rows.push(item);
+    else groups.push({day,rows:[item]});
+  }
+  return groups;
+}
 
 function outcomeLabel(item: HistoryItem) {
   switch (item.result?.outcome) {
@@ -84,24 +97,38 @@ function solutionText(value: unknown): string {
 }
 
 function AttemptHistoryRow({item}: {item: HistoryItem}) {
-  const [expanded, setExpanded] = useState(false);
   const when = item.submitted_at ?? item.created_at;
   const label = outcomeLabel(item);
-  return <li className="account-attempt-row">
+  const reason=item.eligibility?.reason;
+  const correct=item.result?.outcome==='CORRECT';
+  const tone=correct ? reason==='REVEAL_EXPOSURE'?'reveal':reason==='HINT_EXPOSURE'?'hint':
+    item.eligibility?.independent?'solo':'repeat':item.result?.outcome==='WRONG'?'wrong':'other';
+  const icon={
+    solo:'M5 12l5 5L20 6',repeat:'M3 12l5 5L19 6M13 17l7-7',
+    wrong:'m6 6 12 12M6 18 18 6',other:'M12 5v7l5 3',
+    hint:'M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4',
+    reveal:'M2 12Q12 -3 22 12Q12 27 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  }[tone];
+  return <li className="account-attempt-row" data-tone={tone}>
     <div className="account-attempt-meta">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon}/></svg>
       <strong>{label}</strong>
-      <time dateTime={when}>{dateTime.format(new Date(when))}</time>
+      <time dateTime={when}>{clock.format(new Date(when))}</time>
     </div>
-    <p className="account-attempt-statement">{renderPracticeMath(item.statement, true)}</p>
-    <details onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary>Подробности попытки</summary>
+    {!correct && (item.hint_recorded || item.solution_revealed) &&
+      <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}
+    <div className="account-attempt-statement">{renderPracticeMath(item.statement, true)}</div>
+    <AccountDisclosure className="attempt-disclosure" label="Подробности попытки">
+      <div className="attempt-detail">
       {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
       {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
       {item.solution_revealed && item.eligibility?.reason !== 'REVEAL_EXPOSURE' && <p>Решение было показано.</p>}
       {item.eligibility?.reason === 'REVEAL_EXPOSURE' && <p>Этот ответ не прибавил прогресс по навыку.</p>}
       {item.exercise_version.status === 'ARCHIVED' && <p>Архивная версия задания.</p>}
-      {expanded && <AttemptDetails id={item.id}/>}
-    </details>
+      <AttemptDetails id={item.id}/>
+      </div>
+    </AccountDisclosure>
   </li>;
 }
 
@@ -138,9 +165,12 @@ export function AccountAttemptHistory({catalogueHref}: {catalogueHref: string}) 
   }, [load, scope]);
 
   return <section className="account-pane account-history" aria-label="Недавние попытки" aria-busy={loading}>
-    {items.length > 0 && <ol className="account-attempt-list">
-      {items.map(item => <AttemptHistoryRow item={item} key={item.id}/>)}
-    </ol>}
+    {groupDays(items).map(({day,rows})=><section className="attempt-day" key={rows[0]!.id}>
+      <h3>{day}</h3>
+      <ol className="account-attempt-list">
+        {rows.map(item => <AttemptHistoryRow item={item} key={item.id}/>)}
+      </ol>
+    </section>)}
     {loading && <p role="status">Загружаем попытки…</p>}
     {failed && <p role="status">Не удалось загрузить попытки.</p>}
     {(failed || next) && <button className="identity-secondary" type="button" disabled={loading}
