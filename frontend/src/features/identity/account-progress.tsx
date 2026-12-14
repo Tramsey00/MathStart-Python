@@ -138,6 +138,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
         <CompactMaterialsAction>Открыть задание</CompactMaterialsAction>
       </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
+    <Link to="/account/?section=diagnostics">Проверить навыки в диагностике</Link>
     <MasteryTrend summary={summary}/>
     {summary.activity && <Activity activity={summary.activity}/>}
     <SkillMap skills={summary.skills} averages={summary.subjects} message={message} pending={pending} report={report}/>

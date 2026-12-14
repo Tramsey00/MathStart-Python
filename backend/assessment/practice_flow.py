@@ -18,6 +18,7 @@ from .practice_flow_models import answer_check, solution_check, work
 from .practice_review import (ReviewInput, diagnose_solution, evaluate_retry_review,
                               has_solution, simulate_review, substantive_document)
 from .reads import public_rows
+from . import session_work
 from .templates import PRACTICE_FLOW, PRACTICE_FLOWS, retry_practice
 
 
@@ -37,7 +38,8 @@ def submitted_status(session, owner, version_id):
     exact = session.execute(latest_submitted_answer(
         owner, version_id, outcome.label('outcome'),
         analysis_record.c.eligibility['reason'].as_string().label('reason'),
-    ).where(attempt.c.state == 'COMPLETED', outcome.in_(('WRONG', 'CORRECT')))).one_or_none()
+    ).where(attempt.c.state == 'COMPLETED', outcome.in_(('WRONG', 'CORRECT')))
+      .order_by(None).order_by((outcome == 'CORRECT').desc(), answer_check.c.answer_revision.desc())).one_or_none()
     if exact is None:
         return 'new'
     if exact.outcome == 'WRONG':
@@ -93,11 +95,15 @@ class PracticeFlow:
                 'answer': row.answer, 'solution': row.solution, 'confirmation_id': confirmation,
                 'answer_result': answer_result, 'solution_result': review}
 
-    def submitted_state(self, session, owner, version_id, *, staged=False):
-        exact = session.execute(latest_submitted_answer(
+    def submitted_state(self, session, owner, version_id, *, staged=False, item_id=None):
+        query = latest_submitted_answer(
             owner, version_id, answer_check.c.answer_revision, attempt.c.id, attempt.c.draft,
             analysis_record.c.result, analysis_record.c.eligibility,
-        )).one_or_none()
+        )
+        if item_id:
+            query = query.where(attempt.c.id.in_(sa.select(session_work.binding.c.attempt_id)
+                .where(session_work.binding.c.item_id == item_id)))
+        exact = session.execute(query).one_or_none()
         solution = session.execute(sa.select(solution_check).where(*scope(solution_check, owner, version_id))
             .order_by(solution_check.c.solution_revision.desc(), solution_check.c.answer_revision.desc())
             .limit(1)).one_or_none()
@@ -155,7 +161,7 @@ class PracticeFlow:
             **({'diagnosis_target': str(exact.id), 'answer_help': diagnostic} if diagnostic is not None else {}),
         }
 
-    def get(self, identity, version_id, *, checked=None, submitted=False, completion=False):
+    def get(self, identity, version_id, *, checked=None, submitted=False, completion=False, item_id=None):
         with UnitOfWork(self.attempts.engine) as uow:
             session = uow.session
             session.connection(execution_options={'isolation_level': 'REPEATABLE READ'})
@@ -167,7 +173,10 @@ class PracticeFlow:
                 status = submitted_status(session, owner, version_id)
                 return {'completed': status in ('independent', 'assisted'), 'completed_after_reveal': status == 'assisted',
                         'started': status == 'started'}
-            state = (self.submitted_state(session, owner, version_id, staged=retry_practice(v.public_schema, v.version))
+            if item_id:
+                session_work.lookup(session, owner, version_id, item_id)
+            state = (self.submitted_state(session, owner, version_id, staged=retry_practice(v.public_schema, v.version),
+                                          item_id=item_id)
                      if submitted else self.state(session, owner, version_id))
             if checked is not None:
                 operation, body = checked
@@ -193,7 +202,7 @@ class PracticeFlow:
                         'next_solution_revision': solution_revision + 1}
             return state
 
-    def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False):
+    def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False, item_id=None):
         accepted = None
         fresh_assessment = False
         with UnitOfWork(self.attempts.engine) as uow:
@@ -214,6 +223,11 @@ class PracticeFlow:
             session.execute(insert(exposure).values(user_id=owner, version_id=v.id, max_help_level=0,
                             positive_credit_used=False).on_conflict_do_nothing())
             current_exposure = self.attempts.exposure(session, owner, v.id, lock=True)
+            guided = None
+            if item_id:
+                if operation != 'assess' or not staged:
+                    raise conflict()
+                guided = session_work.lookup(session, owner, v.id, item_id, lock=True)
             state = self.state(session, owner, v.id)
             current_answer = state['answer_revision']
             current_solution = state['solution_revision']
@@ -223,13 +237,21 @@ class PracticeFlow:
                 accepted = self.attempt_for(session, owner, v.id, expected_answer)
                 if submitted:
                     if accepted is not None:
+                        original = session_work.context(session, accepted)
+                        if (original.id if original else None) != item_id:
+                            raise conflict()
                         snapshot = self.attempts.owned(session, owner, accepted).draft['payload']
                         if snapshot['answer'] != body['answer'] or snapshot.get('solution') != document:
                             raise conflict()
                     else:
                         if expected_answer != current_answer + 1:
                             raise conflict()
-                        if staged and state['answer_result'] in ('PENDING', 'CORRECT'):
+                        if guided:
+                            previous = session_work.results(session, item_id)
+                            if previous and (not previous[-1].result or previous[-1].result['outcome'] == 'CORRECT'):
+                                raise conflict()
+                        if staged and (state['answer_result'] == 'PENDING' or
+                                       (not guided and state['answer_result'] == 'CORRECT')):
                             raise conflict()
                         if document is not None and (
                                 v.public_schema['practice_kind'] != 'ANSWER_AND_SOLUTION'
@@ -245,6 +267,8 @@ class PracticeFlow:
                             .on_conflict_do_update(index_elements=[work.c.user_id, work.c.version_id],
                                 set_={'answer': state['answer'], 'answer_revision': expected_answer}))
                         accepted = self.submit_answer(session, owner, v, state, identity, document)
+                        if guided:
+                            session_work.bind(session, guided, accepted)
                         fresh_assessment = True
                 elif accepted is None:
                     if expected_answer != current_answer:
@@ -288,7 +312,7 @@ class PracticeFlow:
             if operation == 'assess' and resumed is False:
                 raise wire.unavailable()
         return self.get(identity, version_id, checked=None if operation == 'save' else (operation, body),
-                        submitted=submitted)
+                        submitted=submitted, item_id=item_id)
 
     def submit_answer(self, session, owner, v, state, identity, document=None):
         admit_assessment_action(session, owner, 'submit_attempt', self.attempts.identity.security.key)

@@ -56,7 +56,7 @@ Windows/PowerShell — целевой хост; другие ОС не объя�
 | `.\dev.cmd prepare` | Первая подготовка; повторно сохраняет DB/credentials и пропускает неизменившиеся шаги |
 | `.\dev.cmd start` | Запуск подготовленной БД и Vite/FastAPI; без install, DDL, seed, build/publication |
 | `.\dev.cmd update` | Явная подготовка изменений после вашего pull; останавливает только свой app |
-| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0008` до `v01_0009` с отдельным review и выдачей runtime-прав |
+| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0010` до `v01_0011` с отдельным review и выдачей runtime-прав |
 | `.\dev.cmd stop` | Остановка своего app/DB с сохранением volumes, credentials и Content |
 | `.\dev.cmd reconcile -OperationId <UUID> -ContentDigest <SHA256>` | Согласование локальной отметки готовности после завершённого внешнего recovery |
 
@@ -121,6 +121,18 @@ publication guards остаются 5 секунд. Успех — только 
 `.\dev.cmd finish-acl -SchemaDigest <reviewed-schema-sha256>`.
 Для host-dev эквивалент — `team_local.py finish-acl --reviewed-plan-sha256 <digest>`.
 При обновлении host-dev добавьте профиль исходной схемы к preview, apply и finish-acl.
+Для перехода с v01_0010 на MS-N016 после резервной копии и остановки
+писателей используйте в checkout, владеющем установкой, окружение host-dev.
+Проверьте исходную ревизию, адрес БД, роль и целевую v01_0011.
+
+```powershell
+python scripts/team_local.py schema-preview --profile TARGET_0010
+# Только после ревью плана и отдельного решения владельца
+python scripts/team_local.py schema-apply --profile TARGET_0010 --reviewed-plan-sha256 <digest>
+```
+
+Перезапустите API и Vite на одной версии кода. Миграция не устанавливает
+учебный пакет. Для практики нужны опубликованные версии и действующий Content.
 Для установленной N012 используйте `--profile TARGET_0008`.
 
 Команда сверяет подписанный план, квитанцию APPLIED, БД и роль, проверяет
@@ -139,7 +151,7 @@ publication guards остаются 5 секунд. Успех — только 
 
 <a id="обновление-установленной-compose-базы-до-v01_0008"></a>
 
-### Обновление установленной Compose базы до v01_0009
+### Обновление установленной Compose базы до v01_0011
 
 Из checkout с кодом MS-N013 выполните команды ниже. Для установленной N012
 (`v01_0008`) автоматически выбирается `TARGET_0008`. Для установленной N009/N011

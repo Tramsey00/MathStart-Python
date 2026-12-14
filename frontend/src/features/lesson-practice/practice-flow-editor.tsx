@@ -53,8 +53,9 @@ class PracticeRequestError extends Error {
 
 async function exchange(path: string, signal: AbortSignal, operation?: {
   body: Check['body']; owner: string;
-}, expectedOwner?: string): Promise<SubmittedWork> {
+}, expectedOwner?: string, itemId?: string): Promise<SubmittedWork> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (itemId) headers['X-Session-Item'] = itemId;
   if (expectedOwner !== undefined) headers['X-Practice-Owner'] = expectedOwner;
   if (operation) {
     const current = await identity.call('get_me', { signal });
@@ -176,9 +177,10 @@ export function PracticeCheckmark() {
 }
 
 export function PracticeFlowEditor({
-  exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
+  exercise, owner, open, itemId, onAnswered, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
 }: {
   exercise: PublicExercise; owner: string; open: boolean; emptyAnswerMessage?: string; trailingResultCheckmark?: boolean;
+  itemId?: string; onAnswered?: () => void;
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
@@ -265,7 +267,7 @@ export function PracticeFlowEditor({
     const expectedOwner = staged ? owner : undefined;
     try {
       const next = await exchange(check ? path + check.kind + '/' : path, signal,
-        check && {body: check.body, owner}, expectedOwner);
+        check && {body: check.body, owner}, expectedOwner, itemId);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
       if (check?.kind === 'assess') {
@@ -326,7 +328,7 @@ export function PracticeFlowEditor({
       }
       if (status === 409 && active) {
         try {
-          const latest = await exchange(path, signal, undefined, expectedOwner);
+          const latest = await exchange(path, signal, undefined, expectedOwner, itemId);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
           if (active.kind === 'assess' && latest.state.answer_revision >= active.body.answer_revision
@@ -369,6 +371,9 @@ export function PracticeFlowEditor({
   }
 
   const state = submitted?.state;
+  useEffect(() => {
+    if (state?.answer_result && state.answer_result !== 'PENDING') onAnswered?.();
+  }, [state?.answer_result, onAnswered]);
   const confirmed = state?.answer_result === 'CORRECT' && Boolean(state.confirmation_id);
   useEffect(() => {
     if (confirmed && typeof state?.completed_after_reveal === 'boolean') {
@@ -539,7 +544,7 @@ export function PracticeFlowEditor({
     {!completion && showEditor && <div className="practice-flow-solution">
       <EditorBoundary><Suspense fallback={<p role="status">Загружаем редактор решения…</p>}>
         <SolutionEditor ref={editor} document={solution} readOnly={busy || answerAccepted} genericPower={staged}
-          describedBy={staged && diagnosisMessage ? solutionHintId : undefined}
+          {...(staged && diagnosisMessage ? {describedBy: solutionHintId} : {})}
           onChange={value => {
             setSolution(value);
             setSolutionEdited(true);

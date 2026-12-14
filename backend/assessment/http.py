@@ -86,16 +86,20 @@ def install_practice_flow(app, identity_service, flow):
             if submitted and (expected_owner is not None or operation == 'completion'):
                 if expected_owner != str(identity.user_id):
                     raise wire.authentication_required()
+            raw_item = request.headers.get('X-Session-Item')
+            item_id = identifier(raw_item) if raw_item is not None else None
+            if item_id and (not submitted or operation not in (None, 'assess')):
+                raise wire.invalid()
             if operation == 'completion':
                 data = await run_in_threadpool(flow.get, identity, version_id, completion=True)
                 return wire.success(request, data, schema='PracticeCompletionResponse')
             if schema is None:
-                data = await run_in_threadpool(flow.get, identity, version_id, submitted=submitted)
+                data = await run_in_threadpool(flow.get, identity, version_id, submitted=submitted, item_id=item_id)
             else:
                 identity_service.security.require_csrf(request)
                 body = await wire.parse_request(request, schema)
                 data = await run_in_threadpool(flow.mutate, identity, version_id, operation, body,
-                                               wire.request_id(request), submitted=submitted)
+                                               wire.request_id(request), submitted=submitted, item_id=item_id)
             response_schema = 'PracticeSubmittedResponse' if submitted else 'PracticeStateResponse'
             return wire.success(request, data, schema=response_schema)
         return endpoint

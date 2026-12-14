@@ -31,6 +31,7 @@ TARGET_SOURCES = {
     'TARGET_0007': 'v01_0007',
     'TARGET_0008': 'v01_0008',
     'TARGET_0009': 'v01_0009',
+    'TARGET_0010': 'v01_0010',
 }
 PROFILES = ('FRESH', 'A', 'B', 'C', *TARGET_SOURCES)
 
@@ -61,7 +62,8 @@ def code_digest():
     paths = [Path(__file__), ROOT / 'backend/users/bootstrap.py',
              ROOT / 'backend/knowledge/models.py', ROOT / 'backend/content/topic_skill_model.py',
              ROOT / 'backend/assessment/models.py', ROOT / 'backend/assessment/attempt_models.py',
-             ROOT / 'backend/assessment/practice_flow_models.py', ROOT / 'backend/progress/models.py']
+             ROOT / 'backend/assessment/practice_flow_models.py', ROOT / 'backend/progress/models.py',
+             ROOT / 'backend/assessment/session_work.py', ROOT / 'backend/adaptive_practice/models.py']
     # The standalone release image has no local-dev scripts. Local installers
     # bind their grant callers too, in addition to the policy under migrations.
     paths.extend(path for name in ('team_local.py', 'container_dev.py')

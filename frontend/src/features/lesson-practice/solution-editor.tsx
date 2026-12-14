@@ -235,7 +235,7 @@ export function SolutionEditor({document: value, readOnly, genericPower, describ
         attributes: { role: 'textbox', 'aria-label': 'Решение', 'aria-multiline': 'true', spellcheck: 'true' },
         editable: () => writable.current,
         nodeViews: {math: mathNode(MathfieldElement, () => writable.current)},
-        dispatchTransaction(transaction) {
+        dispatchTransaction(this: EditorView, transaction) {
           const next = this.state.apply(transaction);
           if (transaction.docChanged) {
             const document = encode(next.doc);

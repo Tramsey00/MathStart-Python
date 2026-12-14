@@ -1,0 +1,603 @@
+{
+  "tables": [
+    "assessment_guided_work",
+    "assessment_guided_attempt",
+    "adaptive_session",
+    "adaptive_item",
+    "adaptive_receipt"
+  ],
+  "columns": [
+    {
+      "table_name": "adaptive_item",
+      "column_name": "id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "session_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "position",
+      "data_type": "smallint",
+      "udt_name": "int2",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "skill",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "selection",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "outcome",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_item",
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "column_name": "operation",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "column_name": "key_digest",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 64,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "column_name": "digest",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 64,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "column_name": "response",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "kind",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 12,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "policy",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "target",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "origin",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "grade",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "itinerary",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "streak",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "reason",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": 24,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    },
+    {
+      "table_name": "adaptive_session",
+      "column_name": "finished_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "column_name": "attempt_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "column_name": "item_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "column_name": "id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "column_name": "diagnostic",
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "column_name": "closed",
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "adaptive_item",
+      "name": "adaptive_item_id_user_id_version_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (id, user_id, version_id) REFERENCES assessment_guided_work(id, user_id, version_id)"
+    },
+    {
+      "table_name": "adaptive_item",
+      "name": "adaptive_item_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "adaptive_item",
+      "name": "adaptive_item_position_check",
+      "type": "c",
+      "definition": "CHECK (((\"position\" >= 1) AND (\"position\" <= 10)))"
+    },
+    {
+      "table_name": "adaptive_item",
+      "name": "adaptive_item_session_id_position_key",
+      "type": "u",
+      "definition": "UNIQUE (session_id, \"position\")"
+    },
+    {
+      "table_name": "adaptive_item",
+      "name": "adaptive_item_session_id_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (session_id, user_id) REFERENCES adaptive_session(id, user_id)"
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "name": "adaptive_receipt_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, operation, key_digest)"
+    },
+    {
+      "table_name": "adaptive_receipt",
+      "name": "adaptive_receipt_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth_user(id)"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_check",
+      "type": "c",
+      "definition": "CHECK ((((kind)::text = 'practice'::text) = ((target IS NOT NULL) AND (origin IS NOT NULL))))"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_check1",
+      "type": "c",
+      "definition": "CHECK (((reason IS NULL) = (finished_at IS NULL)))"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_id_user_id_key",
+      "type": "u",
+      "definition": "UNIQUE (id, user_id)"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_kind_check",
+      "type": "c",
+      "definition": "CHECK (((kind)::text = ANY ((ARRAY['practice'::character varying, 'diagnostics'::character varying])::text[])))"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_reason_check",
+      "type": "c",
+      "definition": "CHECK (((reason)::text = ANY ((ARRAY['SUCCESS'::character varying, 'LIMIT_REACHED'::character varying, 'NO_CANDIDATE'::character varying, 'ABANDONED'::character varying])::text[])))"
+    },
+    {
+      "table_name": "adaptive_session",
+      "name": "adaptive_session_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth_user(id)"
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "name": "assessment_guided_attempt_attempt_id_user_id_version_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (attempt_id, user_id, version_id) REFERENCES assessment_attempt(id, user_id, version_id)"
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "name": "assessment_guided_attempt_item_id_user_id_version_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (item_id, user_id, version_id) REFERENCES assessment_guided_work(id, user_id, version_id)"
+    },
+    {
+      "table_name": "assessment_guided_attempt",
+      "name": "assessment_guided_attempt_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (attempt_id)"
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "name": "assessment_guided_work_id_user_id_version_id_key",
+      "type": "u",
+      "definition": "UNIQUE (id, user_id, version_id)"
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "name": "assessment_guided_work_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "table_name": "assessment_guided_work",
+      "name": "assessment_guided_work_user_id_version_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id, version_id) REFERENCES assessment_exposure(user_id, version_id)"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "adaptive_item",
+      "indexname": "adaptive_item_pkey",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_item_pkey ON public.adaptive_item USING btree (id)"
+    },
+    {
+      "tablename": "adaptive_item",
+      "indexname": "adaptive_item_session_id_position_key",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_item_session_id_position_key ON public.adaptive_item USING btree (session_id, \"position\")"
+    },
+    {
+      "tablename": "adaptive_item",
+      "indexname": "adaptive_pending",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_pending ON public.adaptive_item USING btree (session_id) WHERE (outcome IS NULL)"
+    },
+    {
+      "tablename": "adaptive_receipt",
+      "indexname": "adaptive_receipt_pkey",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_receipt_pkey ON public.adaptive_receipt USING btree (user_id, operation, key_digest)"
+    },
+    {
+      "tablename": "adaptive_session",
+      "indexname": "adaptive_active",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_active ON public.adaptive_session USING btree (user_id, kind) WHERE (reason IS NULL)"
+    },
+    {
+      "tablename": "adaptive_session",
+      "indexname": "adaptive_session_id_user_id_key",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_session_id_user_id_key ON public.adaptive_session USING btree (id, user_id)"
+    },
+    {
+      "tablename": "adaptive_session",
+      "indexname": "adaptive_session_pkey",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_session_pkey ON public.adaptive_session USING btree (id)"
+    },
+    {
+      "tablename": "assessment_guided_attempt",
+      "indexname": "assessment_guided_attempt_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_guided_attempt_pkey ON public.assessment_guided_attempt USING btree (attempt_id)"
+    },
+    {
+      "tablename": "assessment_guided_attempt",
+      "indexname": "ix_assessment_guided_attempt_item_id",
+      "indexdef": "CREATE INDEX ix_assessment_guided_attempt_item_id ON public.assessment_guided_attempt USING btree (item_id)"
+    },
+    {
+      "tablename": "assessment_guided_work",
+      "indexname": "assessment_guided_work_id_user_id_version_id_key",
+      "indexdef": "CREATE UNIQUE INDEX assessment_guided_work_id_user_id_version_id_key ON public.assessment_guided_work USING btree (id, user_id, version_id)"
+    },
+    {
+      "tablename": "assessment_guided_work",
+      "indexname": "assessment_guided_work_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_guided_work_pkey ON public.assessment_guided_work USING btree (id)"
+    }
+  ],
+  "identity_columns": [],
+  "schema_objects": [
+    {
+      "kind": "trigger",
+      "name": "adaptive_item_guard",
+      "definition": "CREATE TRIGGER adaptive_item_guard BEFORE DELETE OR UPDATE OF id, session_id, user_id, version_id, \"position\", skill, selection, created_at ON public.adaptive_item FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "adaptive_item_truncate_guard",
+      "definition": "CREATE TRIGGER adaptive_item_truncate_guard BEFORE TRUNCATE ON public.adaptive_item FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "adaptive_receipt_guard",
+      "definition": "CREATE TRIGGER adaptive_receipt_guard BEFORE DELETE OR UPDATE ON public.adaptive_receipt FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "adaptive_receipt_truncate_guard",
+      "definition": "CREATE TRIGGER adaptive_receipt_truncate_guard BEFORE TRUNCATE ON public.adaptive_receipt FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "adaptive_session_guard",
+      "definition": "CREATE TRIGGER adaptive_session_guard BEFORE DELETE OR UPDATE OF id, user_id, kind, policy, target, origin, grade, itinerary, created_at ON public.adaptive_session FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "adaptive_session_truncate_guard",
+      "definition": "CREATE TRIGGER adaptive_session_truncate_guard BEFORE TRUNCATE ON public.adaptive_session FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_guided_attempt_guard",
+      "definition": "CREATE TRIGGER assessment_guided_attempt_guard BEFORE DELETE OR UPDATE ON public.assessment_guided_attempt FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_guided_attempt_truncate_guard",
+      "definition": "CREATE TRIGGER assessment_guided_attempt_truncate_guard BEFORE TRUNCATE ON public.assessment_guided_attempt FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_guided_work_guard",
+      "definition": "CREATE TRIGGER assessment_guided_work_guard BEFORE DELETE OR UPDATE OF id, user_id, version_id, diagnostic ON public.assessment_guided_work FOR EACH ROW EXECUTE FUNCTION assessment_guard_history()",
+      "enabled": "O"
+    },
+    {
+      "kind": "trigger",
+      "name": "assessment_guided_work_truncate_guard",
+      "definition": "CREATE TRIGGER assessment_guided_work_truncate_guard BEFORE TRUNCATE ON public.assessment_guided_work FOR EACH STATEMENT EXECUTE FUNCTION assessment_guard_truncate()",
+      "enabled": "O"
+    }
+  ]
+}

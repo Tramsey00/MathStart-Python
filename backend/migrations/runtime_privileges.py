@@ -3,6 +3,8 @@ from psycopg import sql
 
 ROLE = 'local_runtime'
 TABLE_PRIVILEGES = {
+    **dict.fromkeys(('adaptive_session', 'adaptive_item', 'assessment_guided_work'), 'SELECT, INSERT, UPDATE'),
+    **dict.fromkeys(('adaptive_receipt', 'assessment_guided_attempt'), 'SELECT, INSERT'),
     **dict.fromkeys(('progress_attempt_binding', 'progress_event', 'progress_completion',
                      'progress_self_report_receipt'), 'SELECT, INSERT'),
     'progress_user_skill_state': 'SELECT, INSERT, UPDATE',

@@ -16,6 +16,14 @@ export function runtimeDto(root) {
     if (Object.hasOwn(dto.$defs, name)) throw new Error("Attempt history schema overrides " + name);
     dto.$defs[name] = schema;
   }
+  Object.assign(dto.$defs, read('practice-flow-v2.schema.json').$defs);
+  const guided = read('adaptive-v1.addendum.json');
+  for (const name of ['DiagnosticSession', 'PracticeSession']) {
+    dto.$defs[name].properties.results = guided.results;
+    dto.$defs[name].required.push('results');
+  }
+  dto.$defs.PracticeCreateRequest.properties.origin_exercise_id = guided.origin_exercise_id;
+  Object.assign(dto.$defs, guided.$defs);
   return dto;
 }
 

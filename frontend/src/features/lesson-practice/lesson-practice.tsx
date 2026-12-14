@@ -183,8 +183,12 @@ function ExerciseList({ owner, slug, selected, choose, path, onSessionChange, se
 
   const unavailable = selected && !visible.some(exercise => exercise.id === selected);
   const workspaceExercises = owner ? visible.filter(isRetryPractice) : [];
+  const source = workspaceExercises.find(task => task.id === selected) ?? workspaceExercises[0];
+  const training = source && new URLSearchParams({section:'practice', slug, topic:String(source.topic.id),
+    exercise:source.id, skill:source.skill_codes[0]!});
   const legacyExercises = workspaceExercises.length ? visible.filter(exercise => !isRetryPractice(exercise)) : visible;
   return <>
+    {training && <p><a className="practice-primary" href={'/account/?'+training}>Тренировка по теме</a></p>}
     {owner && unavailable && <p role="status">Выбранное задание больше недоступно.</p>}
     {owner && workspaceExercises.length > 0 && <PracticeWorkspace exercises={workspaceExercises} owner={owner}
       selected={selected} choose={choose} highlightEquation={slug === equationsTopic} onSessionChange={onSessionChange}/>}

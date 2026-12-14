@@ -52,9 +52,10 @@ export function ValidationScope({resetKey,...props}:ComponentProps<'div'>&{reset
   const form=event.target;if(!(form instanceof HTMLFormElement))return;
   const inputs=Array.from(form.elements).filter((e):e is HTMLInputElement=>e instanceof HTMLInputElement&&e.willValidate);
   const failures=inputs.map(input=>({input,error:message(input)})).filter(item=>item.error);
-  if(!failures.length)return;
+  const first=failures[0];
+  if(!first)return;
   event.preventDefault();event.stopPropagation();
-  pendingFocus.current=failures[0].input;
+  pendingFocus.current=first.input;
   setErrors(old=>({...old,...Object.fromEntries(failures.map(({input,error})=>[errorKey(input),error]))}));
  }
  function update(event:FormEvent<HTMLDivElement>){
