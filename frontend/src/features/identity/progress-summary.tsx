@@ -14,7 +14,8 @@ const ProgressSummaryContext = createContext<{
 
 export function ProgressSummaryProvider({children}: {children: ReactNode}) {
   const {user, status} = useSession();
-  const locationKey = useLocation().key;
+  const {key:locationKey,pathname,search} = useLocation();
+  const trend = /^\/account\/?$/.test(pathname) && new URLSearchParams(search).get('section') === 'progress';
   const owner = user && status === 'ready' ? String(user.id) : null;
   const grade = user?.selected_grade_id == null ? null : String(user.selected_grade_id);
   const [failed,setFailed] = useState(false);
@@ -29,14 +30,14 @@ export function ProgressSummaryProvider({children}: {children: ReactNode}) {
     if (owner === null) return;
     setFailed(false);
     const request = scope.begin();
-    const result = await api.call('get_account_progress_summary', {signal: request.signal});
+    const result = await api.call('get_account_progress_summary', {signal: request.signal,trend});
     if (!request.isCurrent()) return;
 
     const value = result.ok ? result.value.data : null;
     const valid = value?.user_id === owner && value.grade_id === grade;
     setFailed(!valid);
     setSnapshot(valid ? value : null);
-  }, [owner, grade, scope]);
+  }, [owner, grade, scope, trend]);
 
   useEffect(() => {
     void refresh();

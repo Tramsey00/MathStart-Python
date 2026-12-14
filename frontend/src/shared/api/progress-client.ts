@@ -18,6 +18,7 @@ export type GradeActivity={
   week:{date:string;count:number}[];
 };
 export type AccountProgressSummary={user_id:string;grade_id:string|null;grade:string|null;
+  trend?:{at:string;value:number}[]|null;
   policy:'bank-mastery-v2';subjects:{name:string;average_mastery:number}[];
   activity:GradeActivity;
   task_count:number;completed_count:number;skills:GradeSkill[];recent:RecentPractice[];active_skill_count:number;mastered_skill_count:number;average_mastery:number|null};
@@ -34,7 +35,7 @@ type Contracts={list_progress_skills:{data:SkillProgress[];meta:Meta};list_progr
   list_progress_completions:{data:CompletionRead[];meta:Meta};
   create_self_report:{data:{accepted_skill_codes:string[];already_reported_skill_codes:string[]};meta:Omit<Meta,'pagination'>}};
 type Operation=keyof Contracts;
-type Options<K extends Operation>={signal?:AbortSignal}&(K extends 'create_self_report'
+type Options<K extends Operation>={signal?:AbortSignal;trend?:K extends 'get_account_progress_summary'?boolean:never}&(K extends 'create_self_report'
   ?{body:{skill_codes:string[]};idempotencyKey:string;query?:never}
   :{body?:never;idempotencyKey?:never;query?:K extends 'get_account_progress_summary'?never:
     {page_size?:number;cursor?:string;grade_id?:K extends 'list_account_progress_topics'?string|number:never}});
@@ -50,6 +51,10 @@ export function createProgressClient(fetcher:Fetcher=globalThis.fetch.bind(globa
     if(!Object.hasOwn(progressOperations,operation)||!options)return fail('INVALID_REQUEST');
     const config=progressOperations[operation];
     let path:string=config.path;
+    if(options.trend){
+      if(operation!=='get_account_progress_summary')return fail('INVALID_REQUEST');
+      path+='?trend=1';
+    }
     try{
       const headers:Record<string,string>={Accept:'application/json'};
       let body:string|undefined;

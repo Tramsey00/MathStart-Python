@@ -116,7 +116,7 @@ def list_exercises(session, page, params, signer, user_id):
     return project(session, rows), {'page_size': size, 'has_more': more, 'next_cursor': next_cursor}
 
 
-def grade_practice(session, owner, topics):
+def grade_practice(session, owner, topics, *, trend=False):
     """Only public links and the owner's finalized results, pinned to current versions."""
     from .attempt_models import attempt, analysis_record, exposure
     rows = session.execute(assisted_rows().with_only_columns(
@@ -159,6 +159,11 @@ def grade_practice(session, owner, topics):
     checks = results.with_only_columns(attempt.c.version_id, outcome.label('verdict'), reason.label('reason'),
                                        independent.label('solo'), day.label('day')).subquery()
     grouped = sa.select(*checks.c, sa.func.count()).group_by(*checks.c)
+    if trend:
+        # A first graded answer replaces the provisional self-report on this slot.
+        first = results.with_only_columns(attempt.c.version_id, sa.func.min(attempt.c.completed_at))
+        for vid, at in session.execute(first.where(outcome.in_(('CORRECT', 'WRONG'))).group_by(attempt.c.version_id)):
+            tasks[vid]['first_check'] = at
     for vid, verdict, why, solo, date, count in session.execute(grouped):
         if date and date.isoformat() in days:
             days[date.isoformat()] += count

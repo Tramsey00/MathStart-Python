@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import { AuthLink } from '../../features/identity/session';
 import { useProgressSummary } from '../../features/identity/progress-summary';
 import { Brand } from './brand';
-import { MasteryRing } from './mastery-ring';
 import '../lesson/lesson-shell.css';
 import '../../features/public-pages/orbit.css';
 
@@ -29,12 +28,13 @@ export function OrbitHeader({
     {summary && <Link className="orbit-header-progress" key={summary.grade_id}
       aria-label={summary.grade ? `Прогресс ${summary.grade} класса. ${mastery == null ? 'Пока нет заданий' : 'Владение ' + mastery + ' из 100'}` : 'Выберите класс'}
       to="/account/?section=progress">
-      {average != null && <MasteryRing value={average}/>}
-      {summary.grade ? <span>{summary.grade} класс
-        <span className="orbit-header-progress-secondary">{average == null ? 'Пока нет заданий' :
-          <><span className="orbit-header-progress-word">Владение </span><b>{mastery}</b> / 100</>}
+      {summary.grade ? <>
+        <span className="orbit-progress-label">{summary.grade} класс
+          {average != null && <span><b>{mastery}</b> / 100</span>}
         </span>
-      </span> : 'Выберите класс'}
+        {average == null ? 'Пока нет заданий' :
+          <span className="orbit-progress-bar" aria-hidden="true"><span style={{width:average+'%'}}/></span>}
+      </> : 'Выберите класс'}
     </Link>}
     <div className="lesson-header-end">
       {showCatalogueLink && <nav className="lesson-header-nav" aria-label="Основная навигация"><a href={catalogueHref}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg><span>Материалы</span></a></nav>}

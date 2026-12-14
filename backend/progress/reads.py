@@ -31,30 +31,37 @@ def active_skills():
     return skill.c.active.is_(True)
 
 
-def account_skill_summary(session, owner, catalogue):
+def account_skill_summary(session, owner, catalogue, *, trend=False):
     from backend.models.baseline import StudentProfile
 
     grade_id = session.scalar(sa.select(StudentProfile.selected_grade_id).where(StudentProfile.user_id == owner))
-    return grade_summary(session, owner, catalogue, grade_id)
+    return grade_summary(session, owner, catalogue, grade_id, trend=trend)
 
 
-def grade_summary(session, owner, catalogue, grade_id):
+def grade_summary(session, owner, catalogue, grade_id, *, trend=False):
     from backend.assessment.reads import grade_practice
-    from .bank_mastery import confirmed, primary_slots, project_bank
+    from .bank_mastery import confirmed, primary_slots, project_bank, mastery_trend
 
     grade = next((g for g in catalogue['grades'] if g['id'] == grade_id), None)
     topics = {t['id']: t for t in catalogue['topics'] if grade and t['grade_id'] == grade_id}
     subjects = {s['id']: s['title'] for s in catalogue['subjects']}
-    tasks, recent, activity = grade_practice(session, owner, topics)
-    slots = primary_slots(tasks, confirmed(session, owner, [task['version_id'] for task in tasks]))
+    tasks, recent, activity = grade_practice(session, owner, topics, trend=trend)
+    credited_at = {} if trend else None
+    slots = primary_slots(tasks, confirmed(session, owner, [task['version_id'] for task in tasks],
+                                           credited_at=credited_at))
     finished = sa.exists(sa.select(completion.c.completion_id).where(
         completion.c.user_id == owner, completion.c.skill_id == skill.c.id))
     reported = sa.exists(sa.select(event.c.event_id).where(event.c.user_id == owner,
         event.c.skill_id == skill.c.id, event.c.event_kind == 'SELF_REPORTED_KNOWN'))
     rows = session.execute(sa.select(skill.c.id, skill.c.name, skill.c.code,
         reported.label('reported'), finished.label('finished'), has_assessed_event(owner, skill.c.id).label('assessed'))
-        .where(active_skills(), skill.c.id.in_(slots)).order_by(skill.c.code))
+        .where(active_skills(), skill.c.id.in_(slots)).order_by(skill.c.code)).all()
     projection = project_bank(slots, rows, subjects)
+    if trend:
+        active = {r.id: slots[r.id] for r in rows}
+        reports = dict(session.execute(sa.select(event.c.skill_id, event.c.occurred_at).where(
+            event.c.user_id == owner, event.c.skill_id.in_(active), event.c.event_kind == 'SELF_REPORTED_KNOWN')).all())
+        projection['trend'] = mastery_trend(active, reports, credited_at, projection['average_mastery'])
     return dict(user_id=str(owner), grade_id=str(grade_id) if grade_id else None,
                 grade=grade['slug'].split('-')[0] if grade else None, **projection,
                 task_count=len(tasks), completed_count=sum(t['done'] for t in tasks),

@@ -4,12 +4,26 @@ import {skillLabel} from './skill-labels';
 
 const score = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
 const outcome:Record<PracticeLink['result'],string> = {
-  open:'', wrong:'Пока неверно', independent:'Самостоятельно', hinted:'С подсказкой',
+  open:'Нет проверки', wrong:'Пока неверно', independent:'Самостоятельно', hinted:'С подсказкой',
   revealed:'После раскрытия', unverified:'Без подтверждения самостоятельности',
 };
 const status: Record<GradeSkill['status'], string> = {
   NOT_STARTED:'Не начат', LEARNING:'В процессе', WEAK:'Стоит повторить', MASTERED:'Освоен',
 };
+
+const marks:Record<PracticeLink['result'],string> = {
+  open:'M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0',
+  wrong:'M4 10a8 8 0 1 1 1 6M4 5v5h5',
+  independent:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m5 0 3 3 5-6',
+  hinted:'M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4',
+  revealed:'M2 12Q12 -3 22 12Q12 27 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  unverified:'M5 12l5 5 9-10',
+};
+
+function Mark({path}: {path:string}) {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>;
+}
 
 function Topics({links}: {links:PracticeLink[]}) {
   const topics = new Map<string,PracticeLink[]>();
@@ -19,17 +33,19 @@ function Topics({links}: {links:PracticeLink[]}) {
     topics.get(url)!.push(link);
   }
   return <>{[...topics].map(([url,tasks]) => <div className="skill-topic" key={url}>
-    <a href={url}>{tasks[0]!.title}</a>
-    <div>{tasks.map((task,i) => <a href={task.url} key={task.url} data-done={task.done}>
-      {tasks.length === 1 ? 'К заданию' : `Задание ${i+1}`}{task.done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> пройдено</span></>}
-    </a>)}</div>
-    {tasks.map((task,i) => (task.result !== 'open' || task.help !== 'none') && <small key={task.url}>
-      {tasks.length > 1 && `№ ${i+1} · `}{outcome[task.result] || 'Нет проверки'} · за решение {score.format(task.points)} из 100
-      {!task.done && task.help === 'hint' && ' · Получена подсказка'}
-      {!task.done && task.help === 'reveal' && ' · Решение раскрыто'}
-      {task.result === 'wrong' && task.help === 'none' && ' · Можно попробовать снова'}
-      {(!task.done && task.help !== 'none' || task.result === 'hinted' || task.result === 'revealed') && ' · Для полного зачёта нужен новый вариант'}
-    </small>)}
+    <a className="skill-lesson" href={url}>{tasks[0]!.title}<Mark path="M6 18 18 6M7 6h11v11"/></a>
+    {tasks.map((task,i) => <a className="skill-task" href={task.url} key={task.url} data-result={task.result}>
+      <Mark path={marks[task.result]}/>
+      <span>{tasks.length === 1 ? 'К заданию' : `Задание ${i+1}`}{task.done && <span className="sr-only"> пройдено</span>}</span>
+      <small>{outcome[task.result]}
+        {!task.done && task.help === 'hint' && ' · Получена подсказка'}
+        {!task.done && task.help === 'reveal' && ' · Решение раскрыто'}
+        {task.result === 'wrong' && task.help === 'none' && ' · Можно попробовать снова'}
+        {(!task.done && task.help !== 'none' || task.result === 'hinted' || task.result === 'revealed') && ' · Для полного зачёта нужен новый вариант'}
+      </small>
+      <span>{task.result !== 'open' && <><span className="sr-only">Вклад в навык </span>{score.format(task.points)} / 100</>}</span>
+      <Mark path="m9 5 7 7-7 7"/>
+    </a>)}
   </div>)}</>;
 }
 

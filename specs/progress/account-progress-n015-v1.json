@@ -15,6 +15,12 @@
           "additionalProperties": false,
           "properties": {
             "policy": {"const": "bank-mastery-v2"},
+            "trend": {
+              "description": "Only for GET ?trend=1. First measurable result and changes in grade mastery replayed on the current published bank under bank-mastery-v2. UTC instants, Moscow calendar. Not historical snapshots. Empty before evidence, null on inconsistent reconstruction.",
+              "type": ["array", "null"],
+              "items": {"type": "object", "additionalProperties": false, "required": ["at", "value"],
+                "properties": {"at": {"type": "string", "format": "date-time"}, "value": {"type": "number", "minimum": 0, "maximum": 100}}}
+            },
             "subjects": {"type": "array", "items": {
               "type": "object", "additionalProperties": false, "required": ["name", "average_mastery"],
               "properties": {"name": {"type": "string"}, "average_mastery": {"type": "number", "minimum": 0, "maximum": 100}}

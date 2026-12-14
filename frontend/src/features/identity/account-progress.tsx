@@ -1,26 +1,18 @@
 import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
-import {createProgressClient, type GradeActivity, type GradeSkill, type RecentPractice} from '../../shared/api/progress-client';
+import {createProgressClient, type GradeActivity, type GradeSkill} from '../../shared/api/progress-client';
 import {MasteryRing} from '../../shared/ui/mastery-ring';
 import {SkillMap} from './skill-map';
+import {MasteryTrend} from './mastery-trend';
 import './grade-dashboard.css';
 import {RequestScope} from '../../shared/api/request-scope';
 import {useProgressSummary} from './progress-summary';
 import {skillLabel} from './skill-labels';
 
 const api = createProgressClient();
-const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Moscow'});
 const number = new Intl.NumberFormat('ru-RU');
 const weekday = new Intl.DateTimeFormat('ru-RU', {weekday:'short', timeZone:'UTC'});
 const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'numeric', timeZone:'UTC'});
-
-function resultLabel(item: RecentPractice) {
-  if (item.outcome === 'WRONG') return 'Пока неверно';
-  if (item.outcome !== 'CORRECT') return 'Без оценки';
-  if (item.reason === 'REVEAL_EXPOSURE') return 'Верно после раскрытия';
-  if (item.reason === 'HINT_EXPOSURE') return 'Верно с подсказкой';
-  return item.independent ? 'Решено самостоятельно' : 'Верно, повтор';
-}
 
 function Metric({label, value, total}: {label:string; value:number; total:number}) {
   return <div className="grade-metric">
@@ -125,7 +117,7 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
     <section className="grade-overview">
       <div className="grade-snapshot">
         <div className="grade-dial">
-          <MasteryRing dial value={summary.average_mastery}/>
+          <MasteryRing value={summary.average_mastery}/>
           <div><strong>{number.format(summary.average_mastery)}</strong>из 100</div>
         </div>
         <div>
@@ -142,18 +134,14 @@ export function AccountProgress({gradeId}: {gradeId:string | number | null}) {
       {next ? <a className="grade-next" href={next.task.url}>
         <span><small>{next.skill.status === 'WEAK' ? 'Повторить' : next.skill.reported && !next.skill.assessed ? 'Проверить себя' : assessed ? 'Продолжить практику' : 'Начать практику'} · {next.task.subject}</small>
           {skillLabel(next.skill.code, next.skill.name)}</span>
-        <span>К заданию <span aria-hidden="true">→</span></span>
+        <span>К заданию <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 12h16m-6-6 6 6-6 6"/>
+        </svg></span>
       </a> : <p className="grade-finished">Все задания пройдены. В карте навыков можно вернуться к любой теме.</p>}
     </section>
+    <MasteryTrend trend={summary.trend} today={summary.activity.week.at(-1)!.date}/>
     {summary.activity && <Activity activity={summary.activity}/>}
     <SkillMap skills={summary.skills} averages={summary.subjects} message={message} pending={pending} report={report}/>
-    <section>
-      <div className="grade-heading"><h3>Последние проверки</h3><Link to="/account/?section=history">Вся история →</Link></div>
-      {!summary.recent.length && <p>Здесь появятся проверки заданий этого класса.</p>}
-      {summary.recent.map((item,i)=><div className="grade-result" key={item.at+i}>
-        <a href={item.url}>{item.title}</a>
-        <span>{resultLabel(item)}<small><time dateTime={item.at}>{date.format(new Date(item.at))} МСК</time></small></span>
-      </div>)}
-    </section>
   </div>;
 }

@@ -27,18 +27,18 @@ def average(scores):
     return displayed(sum(values, Fraction()) / len(values), 1) if values else None
 
 
-def confirmed(session, owner, versions):
+def confirmed(session, owner, versions, *, credited_at=None):
     """Only accepted positive events paired with their validated same-skill mirror."""
     if not versions:
         return {}
     a, f, e = attempt_binding.c, completion.c, event.c
-    query = (sa.select(a.version_id, f.skill_id, e.event_kind, f.payload, e.payload)
+    query = (sa.select(a.version_id, f.skill_id, e.event_kind, f.payload, e.payload, f.completed_at)
         .select_from(attempt_binding.join(completion, f.attempt_id == a.attempt_id)
                      .join(event, sa.and_(e.attempt_id == f.attempt_id, e.skill_id == f.skill_id)))
         .where(a.user_id == owner, f.user_id == owner, e.user_id == owner,
                a.version_id.in_(versions), e.event_kind.in_(('CORRECT_FIRST_TRY', 'CORRECT_AFTER_HINT'))))
     evidence = {}
-    for version_id, sid, kind, fact, source in session.execute(query):
+    for version_id, sid, kind, fact, source, at in session.execute(query):
         if fact.get('outcome') != 'CORRECT' or source.get('reveal_used') is not False:
             continue
         solo = kind == 'CORRECT_FIRST_TRY'
@@ -48,6 +48,8 @@ def confirmed(session, owner, versions):
         key = version_id, sid
         if solo or key not in evidence:
             evidence[key] = 'independent' if solo else 'hinted'
+            if credited_at is not None:
+                credited_at[key] = at
     return evidence
 
 
@@ -113,3 +115,47 @@ def project_bank(slots, rows, subjects):
                 mastered_skill_count=sum(s['status'] == 'MASTERED' for s in skills),
                 subjects=[dict(name=subjects[sid], average_mastery=average(values))
                           for sid, values in by_subject.items()])
+
+
+def mastery_trend(slots, reports, credited_at, current):
+    """Reconstruct changes on today's PRIMARY slots, not the historical catalogue."""
+    from collections import defaultdict
+    from backend.infrastructure.http.transport import timestamp
+
+    changes = defaultdict(list)
+    outcomes = {}
+    for sid, entries in slots.items():
+        outcomes[sid] = dict.fromkeys(entries, 'open')
+        if sid in reports:
+            changes[reports[sid]].append((sid, None, None))
+        for vid, (task, result) in entries.items():
+            if result == 'open':
+                continue
+            first = task.get('first_check')
+            if first is None:
+                return None
+            # A wrong or uncredited check earns zero. A later credit replaces it.
+            changes[first].append((sid, vid, 'wrong'))
+            credit_time = credited_at.get((vid, sid))
+            if credit_time is not None:
+                changes[credit_time].append((sid, vid, result))
+
+    reported = set()
+    ratios = dict.fromkeys(slots, Fraction())
+    points = []
+    for at, batch in sorted(changes.items()):
+        touched = set()
+        for sid, vid, result in batch:
+            touched.add(sid)
+            if vid is None:
+                reported.add(sid)
+            else:
+                outcomes[sid][vid] = result
+        for sid in touched:
+            ratios[sid] = score(outcomes[sid].values(), sid in reported).ratio
+        value = average(ratios.values())
+        if not points or points[-1]['value'] != value:
+            points.append(dict(at=timestamp(at), value=value))
+    if (points and points[-1]['value'] != current) or (not points and current):
+        return None
+    return points
