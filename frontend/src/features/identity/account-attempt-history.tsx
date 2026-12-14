@@ -11,44 +11,6 @@ const api = createAttemptClient();
 const dayLabel = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long',timeZone:'Europe/Moscow'});
 const clock = new Intl.DateTimeFormat('ru-RU', {timeStyle:'short',timeZone:'Europe/Moscow'});
 
-// One displacement field for all day headings. The red and green channels
-// encode the inward normal of the rounded edge. The centre stays neutral.
-function DayGlassFilter() {
-  const [map,setMap]=useState('');
-  useEffect(()=>{
-    if (!CSS.supports('backdrop-filter','url("#history-glass")')) return;
-    const canvas=document.createElement('canvas');
-    const width=canvas.width=220, height=canvas.height=44;
-    const ctx=canvas.getContext('2d');
-    if (!ctx) return;
-    const image=ctx.createImageData(width,height);
-    for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
-      const dx=x+.5-width/2, dy=y+.5-height/2;
-      const nx=Math.sign(dx)*Math.max(0,Math.abs(dx)-(width-height)/2);
-      const radius=Math.hypot(nx,dy);
-      const depth=Math.max(0,height/2-radius);
-      const bend=124*Math.pow(Math.max(0,1-depth/9),2)/radius;
-      const i=4*(y*width+x);
-      image.data[i]=128-nx*bend;
-      image.data[i+1]=128-dy*bend;
-      image.data[i+3]=255;
-    }
-    ctx.putImageData(image,0,0);
-    setMap(canvas.toDataURL());
-  },[]);
-  return <svg width="0" height="0" aria-hidden="true" style={{position:'absolute'}}>
-    <defs>
-      <filter id="history-glass" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feGaussianBlur stdDeviation="1.6" result="soft"/>
-        {map && <>
-          <feImage href={map} width="100%" height="100%" preserveAspectRatio="none" result="rim"/>
-          <feDisplacementMap in="soft" in2="rim" scale="16" xChannelSelector="R" yChannelSelector="G"/>
-        </>}
-      </filter>
-    </defs>
-  </svg>;
-}
-
 function groupDays(items:HistoryItem[]) {
   const groups:{day:string;rows:HistoryItem[]}[]=[];
   for(const item of items) {
@@ -157,12 +119,7 @@ function AttemptHistoryRow({item}: {item: HistoryItem}) {
     {!correct && (item.hint_recorded || item.solution_revealed) &&
       <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}
     <div className="account-attempt-statement">{renderPracticeMath(item.statement, true)}</div>
-    <AccountDisclosure className="attempt-disclosure" label={<>
-      Подробности попытки
-      <svg className="attempt-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    </>}>
+    <AccountDisclosure className="attempt-disclosure" label="Подробности попытки">
       <div className="attempt-detail">
       {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
       {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
@@ -208,18 +165,8 @@ export function AccountAttemptHistory({catalogueHref}: {catalogueHref: string}) 
   }, [load, scope]);
 
   return <section className="account-pane account-history" aria-label="Недавние попытки" aria-busy={loading}>
-    {items.length>0 && <DayGlassFilter/>}
     {groupDays(items).map(({day,rows})=><section className="attempt-day" key={rows[0]!.id}>
-      <div className="attempt-day-heading">
-      <h3>
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="16" rx="4"/>
-          <path d="M7.5 3v4m9-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>
-        </svg>
-        {day}
-      </h3>
-      </div>
+      <h3>{day}</h3>
       <ol className="account-attempt-list">
         {rows.map(item => <AttemptHistoryRow item={item} key={item.id}/>)}
       </ol>

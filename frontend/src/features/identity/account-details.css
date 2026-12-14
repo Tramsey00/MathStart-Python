@@ -129,102 +129,31 @@
 
 .orbit-account .account-pane.account-history {
     max-width:none;--success:#16796f;--mistake:#a33d53;--hinted:#7353a7;--shown:#945612;
-    --day-glass:linear-gradient(112deg,#f6fcffb8,#98c6ff91 68%,#d1ebff9c);
-    --day-edge:#ffffffdb;
-    --day-depth:#365f9a26;
 }
 [data-theme=dark] .orbit-account .account-history.account-pane {
     --success:#70d5c6;--mistake:#ff9bad;--hinted:#c3a9ff;--shown:#f3be80;
-    --day-glass:linear-gradient(112deg,#536e9da6,#233960b8 68%,#54729d99);
-    --day-edge:#c9e6ff80;
-    --day-depth:#060f2d52;
 }
-.attempt-day {margin-bottom:22px}
-.attempt-day-heading {
-    position:relative;z-index:2;pointer-events:none;
-    padding:8px 12px 0;margin:-8px 0 -12px;
-}
-/* Keep the date in normal flow if the browser cannot detect pinning. */
-@supports (container-type:scroll-state) {
-    .attempt-day-heading {position:sticky;top:0;container-type:scroll-state}
-    .attempt-day-heading::before {
-        content:"";position:absolute;inset:0 0 -12px;opacity:0;
-        background:linear-gradient(var(--card) 0%,color-mix(in srgb,var(--card) 90%,transparent) 65%,transparent);
-    }
-    @container scroll-state(stuck: top) {
-        .attempt-day-heading::before {opacity:1}
-    }
-}
+.attempt-day {margin-bottom:26px}
 .orbit-account .account-history .attempt-day h3 {
-    position:relative;
-    display:flex;align-items:center;gap:9px;width:fit-content;max-width:100%;
-    margin:0;padding:8px 17px;min-height:44px;
-    font-size:1.04rem;font-weight:600;letter-spacing:-.01em;
-    border-radius:28px;color:var(--foreground);
-    background-color:var(--account-action);background-image:var(--day-glass);
-    box-shadow:inset 1px 1px 1px var(--day-edge),inset -1px -1px 2px var(--day-edge),
-        inset 0 -3px 5px var(--day-depth),0 3px 10px var(--day-depth);
+    margin:0 0 10px;font-size:1.04rem;font-weight:600;letter-spacing:-.01em
 }
-.account-history .attempt-day h3::after {
-    content:"";position:absolute;inset:0;border-radius:inherit;
-    background:radial-gradient(ellipse 32% 14% at 75% 100%,var(--day-edge),transparent),
-        radial-gradient(ellipse 29% 15% at 20% 0%,var(--day-edge),transparent);
-}
-.account-history .attempt-day h3 svg {color:var(--primary);flex:none}
-@supports (backdrop-filter:blur(4px)) {
-    .orbit-account .account-history .attempt-day h3 {
-        background-color:transparent;
-        backdrop-filter:blur(5px) saturate(145%);
-    }
-}
-@supports (backdrop-filter:url("#history-glass")) {
-    .orbit-account .account-history .attempt-day h3 {
-        backdrop-filter:url("#history-glass") blur(2px) saturate(155%);
-    }
-}
-.account-attempt-list {
-    background:var(--card);border-radius:16px;
-    padding:12px clamp(14px,2.4vw,26px) 0;
-}
+.account-attempt-list {background:var(--card);border-radius:16px;padding-inline:clamp(14px,2.4vw,26px)}
 .account-attempt-row {padding:18px 0 8px;overflow-wrap:anywhere;--result:var(--primary)}
 .account-attempt-row+.account-attempt-row {border-top:1px solid var(--border)}
 .account-attempt-row[data-tone=solo] {--result:var(--success)}
 .account-attempt-row[data-tone=wrong] {--result:var(--mistake)}
 .account-attempt-row[data-tone=hint] {--result:var(--hinted)}
 .account-attempt-row[data-tone=reveal] {--result:var(--shown)}
-.account-attempt-meta {display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:7px;color:var(--result)}
+.account-attempt-meta {display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:9px;color:var(--result)}
 .account-attempt-meta strong {font-weight:600;font-size:.93rem}
 .account-attempt-meta time,.account-attempt-row small {color:var(--muted-foreground);font-size:.84rem;font-variant-numeric:tabular-nums}
 .account-attempt-row small {display:block;margin-top:5px}
 .account-attempt-statement {margin-top:9px;line-height:1.6;overflow-x:auto;max-width:100%;padding-block:3px}
 .account-attempt-statement .katex-display {max-width:100%;overflow-x:auto;padding-block:4px}
 .account-attempt-answer {white-space:pre-wrap}
-.account-history .account-disclosure {
-    max-width:100%;margin-inline-start:-10px;padding-inline:10px;gap:7px;border-radius:10px;
-    color:var(--muted-foreground);font-size:.86rem;font-weight:500;
-    scroll-margin-top:64px;
-}
-.account-history .disclosure-plus {display:none}
-.account-history .account-disclosure::before {
-    content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:9px;
-    background:linear-gradient(105deg,transparent,var(--account-action),transparent);
-    background-size:175% 100%;opacity:0;
-}
-.account-history .account-disclosure {position:relative;isolation:isolate}
-.attempt-chevron {flex:none}
-.account-history .account-disclosure[aria-expanded=true] {color:var(--primary)}
-.account-disclosure[aria-expanded=true] .attempt-chevron {transform:rotate(180deg)}
-@media (hover:hover) and (pointer:fine) {
-    .account-history .account-disclosure:hover {color:var(--primary)}
-    .account-history .account-disclosure:hover::before {opacity:.55;background-position:75% 0}
-}
-.account-history .account-disclosure:active::before {opacity:1}
-@media (prefers-reduced-motion:no-preference) {
-    .account-history .account-disclosure {transition:color 150ms ease-out}
-    .account-history .account-disclosure::before {transition:opacity 150ms ease-out,background-position 250ms ease-out}
-    .attempt-day-heading::before {transition:opacity 140ms ease-out}
-    .attempt-chevron {transition:transform 220ms cubic-bezier(.2,.7,.25,1)}
-}
+.attempt-disclosure .account-disclosure {color:var(--muted-foreground);font-size:.86rem;font-weight:500}
+.attempt-disclosure .account-disclosure:hover {color:var(--foreground)}
+.attempt-disclosure .disclosure-plus {width:16px;height:16px}
 .attempt-detail {padding:14px 16px;margin:2px 0 12px;border-radius:10px;line-height:1.55;
     background:color-mix(in srgb,var(--account-action) 35%,transparent);font-size:.92rem}
 .attempt-detail p {margin:0 0 8px}
