@@ -129,9 +129,15 @@
 
 .orbit-account .account-pane.account-history {
     max-width:none;--success:#16796f;--mistake:#a33d53;--hinted:#7353a7;--shown:#945612;
+    --lens-glint:rgb(255 255 255 / .82);
+    --lens-edge:rgb(255 255 255 / .62);
+    --lens-shadow:rgb(35 63 112 / .12);
 }
 [data-theme=dark] .orbit-account .account-history.account-pane {
     --success:#70d5c6;--mistake:#ff9bad;--hinted:#c3a9ff;--shown:#f3be80;
+    --lens-glint:rgb(220 235 255 / .22);
+    --lens-edge:rgb(211 229 255 / .16);
+    --lens-shadow:rgb(5 10 30 / .34);
 }
 .attempt-day {margin-bottom:26px}
 .orbit-account .account-history .attempt-day h3 {
@@ -144,16 +150,78 @@
 .account-attempt-row[data-tone=wrong] {--result:var(--mistake)}
 .account-attempt-row[data-tone=hint] {--result:var(--hinted)}
 .account-attempt-row[data-tone=reveal] {--result:var(--shown)}
-.account-attempt-meta {display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:9px;color:var(--result)}
+.account-attempt-meta {display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;color:var(--result)}
 .account-attempt-meta strong {font-weight:600;font-size:.93rem}
 .account-attempt-meta time,.account-attempt-row small {color:var(--muted-foreground);font-size:.84rem;font-variant-numeric:tabular-nums}
 .account-attempt-row small {display:block;margin-top:5px}
 .account-attempt-statement {margin-top:9px;line-height:1.6;overflow-x:auto;max-width:100%;padding-block:3px}
 .account-attempt-statement .katex-display {max-width:100%;overflow-x:auto;padding-block:4px}
 .account-attempt-answer {white-space:pre-wrap}
-.attempt-disclosure .account-disclosure {color:var(--muted-foreground);font-size:.86rem;font-weight:500}
-.attempt-disclosure .account-disclosure:hover {color:var(--foreground)}
-.attempt-disclosure .disclosure-plus {width:16px;height:16px}
+.account-history .account-disclosure {
+    position:relative;isolation:isolate;width:fit-content;max-width:100%;border-radius:6px;
+    justify-content:space-between;
+    color:var(--muted-foreground);font-size:.86rem;font-weight:500;
+}
+.account-history .disclosure-plus {width:16px;height:16px;margin-inline:5px;color:var(--primary)}
+
+/* Keep the light on the rim while the glyph turns independently. */
+.account-history .account-attempt-meta > svg,
+.account-history .account-disclosure::after {
+    box-sizing:border-box;
+    border-radius:50%;
+    background-color:var(--account-action);
+    background-color:color-mix(in srgb,var(--tint) 9%,transparent);
+    background-image:
+        radial-gradient(ellipse 66% 33% at 34% 0%,var(--lens-glint),transparent 100%),
+        radial-gradient(ellipse 58% 24% at 70% 104%,var(--lens-edge),transparent 100%),
+        linear-gradient(145deg,transparent 45%,color-mix(in srgb,var(--tint) 12%,transparent));
+    box-shadow:
+        inset 0 1px 1px var(--lens-edge),
+        inset 0 -1px 2px color-mix(in srgb,var(--tint) 16%,transparent),
+        0 0 0 1px color-mix(in srgb,var(--tint) 13%,transparent),
+        0 2px 4px var(--lens-shadow);
+}
+.account-history .account-attempt-meta > svg {
+    --tint:var(--result);
+    width:28px;height:28px;padding:4px;
+}
+.account-history .account-disclosure::after {
+    --tint:var(--primary);
+    content:"";position:absolute;inset-inline-end:0;top:calc(50% - 13px);
+    width:26px;height:26px;z-index:-1;pointer-events:none;
+    background-size:150% 100%,100% 100%,100% 100%;
+    background-position:65% 0,center,center;
+}
+.account-history .account-disclosure:is([aria-expanded=true],:focus-visible) {color:var(--foreground)}
+.account-history .account-disclosure[aria-expanded=true]::after {
+    background-color:var(--account-action);
+    background-position:0 0,center,center;
+}
+@media (hover:hover) and (pointer:fine) {
+    .account-history .account-disclosure:hover {color:var(--foreground)}
+    .account-history .account-disclosure:hover::after {
+        background-position:20% 0,center,center;
+        transform:translateY(-1px);
+    }
+}
+.account-history .account-disclosure:active::after {
+    background-color:var(--account-action-press);
+    transform:scale(.92);
+}
+@media (prefers-reduced-motion:no-preference) {
+    .account-history .account-disclosure {transition:color 160ms ease-out}
+    .account-history .account-disclosure::after {
+        transition:background-position 220ms cubic-bezier(.2,.7,.25,1),
+            background-color 180ms ease-out,transform 160ms ease-out;
+    }
+    .account-history .account-disclosure:active::after {transition-duration:80ms}
+}
+@media (prefers-reduced-motion:reduce) {
+    .account-history .account-disclosure:is(:hover,:active)::after {transform:none}
+}
+@media (forced-colors:active) {
+    .account-history .account-disclosure::after {border:1px solid ButtonText}
+}
 .attempt-detail {padding:14px 16px;margin:2px 0 12px;border-radius:10px;line-height:1.55;
     background:color-mix(in srgb,var(--account-action) 35%,transparent);font-size:.92rem}
 .attempt-detail p {margin:0 0 8px}
