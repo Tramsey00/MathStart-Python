@@ -14,7 +14,16 @@
       ]
     },
     "answer_form": {
-      "const": "INTEGER"
+      "enum": ["INTEGER", "FRACTION", "REDUCED", "PAIR", "RADICAL", "ROOTS", "INTERVAL", "UNION"]
+    },
+    "practice_card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 160},
+        "figure": {"$ref": "#/$defs/PracticeFigure"}
+      }
     }
   },
   "Attempt": {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PilotStatus, PublicExercise } from '../../shared/exercise/dispatcher';
+import { BankFigure } from './bank-figure';
 import { PracticeCheckmark, PracticeFlowEditor, renderPracticeMath, splitPracticeEquation } from './practice-flow-editor';
 import './practice-workspace.css';
 
@@ -102,13 +103,14 @@ function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onS
       <header className="practice-workspace-prompt">
         <h3 id={id + '-statement'}>
           {equation ? <>
-            {equation.before && <span className="practice-workspace-instruction">{equation.before}</span>}
+            {equation.before && <span className="practice-workspace-instruction">{renderPracticeMath(equation.before, true)}</span>}
             <span className="practice-workspace-expression">{renderPracticeMath(equation.expression)}
               {equation.punctuation && <span className="practice-workspace-punctuation">{equation.punctuation}</span>}
             </span>
             {equation.after && <span className="practice-workspace-instruction">{renderPracticeMath(equation.after, true)}</span>}
           </> : renderPracticeMath(exercise.statement, true)}
         </h3>
+        {exercise.practice_card?.figure && <BankFigure figure={exercise.practice_card.figure}/>}
       </header>
       <PracticeFlowEditor exercise={exercise} owner={owner} open={active} emptyAnswerMessage="Введите ответ" trailingResultCheckmark
         onCompletion={acceptStatus} onSessionChange={sessionChanged}/>
@@ -133,12 +135,12 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
       {exercises.map((exercise, index) => {
         const status = Object.hasOwn(statuses, exercise.id) ? statuses[exercise.id] : exercise.pilot_status;
         const taskType = practiceTaskTypesByCode.get(exercise.code);
-        const title = taskType ? practiceTaskTypeLabels[taskType] : 'Задание';
+        const title = exercise.practice_card?.title ?? (taskType ? practiceTaskTypeLabels[taskType] : 'Задание');
         const numberedTitle = `${index + 1}. ${title}`;
         const taskId = exerciseAnchor(exercise.id);
         const completionId = taskId + '-picker-completion';
         const assisted = status === 'assisted';
-        const completionLabel = assisted ? 'Выполнено с подсказкой' : status === 'independent' ? 'Выполнено' : null;
+        const completionLabel = assisted ? 'Выполнено после раскрытия' : status === 'independent' ? 'Выполнено' : null;
         return <button type="button" className="practice-workspace-choice" key={exercise.exercise_version.id}
           aria-pressed={exercise === current} aria-controls={taskId}
           aria-label={numberedTitle} aria-describedby={completionLabel ? completionId : undefined}

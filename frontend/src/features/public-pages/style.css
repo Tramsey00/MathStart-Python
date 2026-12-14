@@ -398,10 +398,12 @@ h2 {
 }
 
 .section-card {
+  container-type:inline-size;
   position:relative;
   display:grid;
   grid-template-columns:max-content minmax(0,1fr) auto;
-  align-items:center;
+  align-content:center;
+  align-items:baseline;
   gap:5px;
   text-align:left;
   min-height:72px;
@@ -430,8 +432,21 @@ h2 {
   padding-right:0
 }
 
-.card-copy {
-  min-width:0
+.card-meta {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  align-items:center;
+  gap:4px 10px;
+  font-size:12px;
+  line-height:18px;
+  font-variant-numeric:tabular-nums
+}
+
+@container (max-width: 470px) {
+  .card-meta {
+    grid-column:2 / -1
+  }
 }
 
 .card-number {
@@ -575,8 +590,91 @@ dialog::backdrop {
   color:var(--primary)
 }
 
-.dialog-topic-list a>span:nth-child(2) {
-  flex:1
+.dialog-topic-list .topic-label {
+  flex:1;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 16px;
+  overflow-wrap:anywhere;
+  flex-wrap:wrap
+}
+
+.dialog-topic-list .practice-badge {
+  display:inline-block;
+  max-width:100%;
+  box-sizing:border-box;
+  padding:3px 9px;
+  border-radius:8px;
+  background:color-mix(in oklch, var(--primary) 10%, transparent);
+  color:color-mix(in oklch, var(--foreground) 70%, var(--primary));
+  font-size:12px;
+  font-weight:500;
+  letter-spacing:normal;
+  line-height:1.5;
+  overflow-wrap:anywhere
+}
+
+.practice-badge:empty {
+  display:none
+}
+
+.card-meta .practice-badge:not(:empty) {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  line-height:20px;
+  color:color-mix(in oklch, var(--primary) 85%, var(--foreground));
+  font-weight:650;
+  overflow-wrap:anywhere
+}
+
+.card-meta .practice-badge::after {
+  content:"";
+  flex:0 0 14px;
+  height:1px;
+  background:var(--primary)
+}
+
+.card-meta [aria-hidden="true"] > span {
+  display:inline-block
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-meta .practice-enter {
+    animation:section-practice-in 280ms cubic-bezier(.215,.61,.355,1)
+  }
+
+  .practice-wave > span {
+    animation:section-letter-wave 4s ease-in-out infinite
+  }
+  .practice-wave > :nth-child(2) { animation-delay:40ms }
+  .practice-wave > :nth-child(3) { animation-delay:80ms }
+  .practice-wave > :nth-child(4) { animation-delay:120ms }
+  .practice-wave > :nth-child(5) { animation-delay:160ms }
+  .practice-wave > :nth-child(6) { animation-delay:200ms }
+  .practice-wave > :nth-child(7) { animation-delay:240ms }
+  .practice-wave > :nth-child(8) { animation-delay:280ms }
+}
+
+/* 240 ms of movement per letter, then rest until the next wave. */
+@keyframes section-letter-wave {
+  0%, 6%, 100% { transform:translateY(0) }
+  3% { transform:translateY(-2px) }
+}
+
+@keyframes section-practice-in {
+  from { clip-path:inset(0 100% 0 0) }
+  to { clip-path:inset(0 0 0 0) }
+}
+
+@media (max-width: 640px) {
+  .dialog-topic-list .topic-label {
+    flex-direction:column;
+    align-items:flex-start
+  }
 }
 
 .topic-index {
@@ -862,9 +960,8 @@ dialog::backdrop {
     font-size:12px
   }
 
-  .card-topic-count {
+  .card-meta {
     grid-column:2;
-    font-size:12px
   }
 
   .section-card h3 {

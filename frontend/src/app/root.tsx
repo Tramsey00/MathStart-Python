@@ -1,4 +1,5 @@
 import {SessionProvider} from '../features/identity/session';
+import {ProgressSummaryProvider} from '../features/identity/progress-summary';
 import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useMatches, useLocation } from "react-router";
 import type { Route } from "./+types/root";
@@ -9,6 +10,7 @@ import { SkipLink } from "../shared/ui/components";
 import siteCss from "../../../static/mathstart/css/site.css?url";
 import type { PublicPageView } from "../server/public-types";
 import lessonRuntimeCss from '../shared/lesson/runtime.css?url';
+import golosFont from '../shared/styles/fonts/golos-text-variable.ttf?url';
 import publicDesignCss from '../features/public-pages/public-design.css?url';
 
 export const links: Route.LinksFunction = () => [{ rel: "stylesheet", href: siteCss }];
@@ -22,10 +24,13 @@ export function Layout({ children }: { children: ReactNode }) {
     <html lang="ru" suppressHydrationWarning>
       <head>
         <meta charSet="UTF-8" />
+        {/* A single face survives route stylesheet swaps and Vite hydration. */}
+        <style>{`@font-face{font-family:"Golos Text";src:url("${golosFont}") format("truetype");font-style:normal;font-weight:400 900;font-display:swap}`}</style>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <script dangerouslySetInnerHTML={{__html:"try{var m=localStorage.getItem('mathstart-mode');document.documentElement.dataset.theme=m==='dark'||m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}"}}/>
         {(path==='/'||path.startsWith('/account/'))&&<style>{'body{margin:0;background:#f1f3fc}html[data-theme=dark] body{background:#141a31}'}</style>}
         {view ? <>
+          {view.public_design === 'home' && <link rel="preload" href={golosFont} as="font" type="font/ttf" crossOrigin="anonymous"/>}
           <title>{view.page.seo.title}</title>
           <meta name="description" content={view.page.seo.description}/>
           <meta name="robots" content="index, follow"/>
@@ -84,4 +89,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   </>;
 }
 
-export default function App(){return <SessionProvider><AppContent/></SessionProvider>;}
+export default function App(){
+  return <SessionProvider><ProgressSummaryProvider><AppContent/></ProgressSummaryProvider></SessionProvider>;
+}

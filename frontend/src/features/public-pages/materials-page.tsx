@@ -88,6 +88,8 @@ function isOutsideDialog(dialog: HTMLDialogElement, x: number, y: number) {
   const bounds = dialog.getBoundingClientRect();
   return x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom;
 }
+const practiceWord = 'Практика';
+
 export function MaterialsPage() {
   const catalogue = useCatalogue();
   const initialGrade = catalogue.grades.find(item => item.slug === '7-klass')?.slug ?? catalogue.grades[0]!.slug;
@@ -102,6 +104,37 @@ export function MaterialsPage() {
   const [dark, setDark] = useSiteTheme();
   const [activeSection, setActiveSection] = useState<Section | null>(null);
   const topicDialog = useRef<HTMLDialogElement>(null);
+  const sectionGrid = useRef<HTMLDivElement>(null);
+  const seenSections = useRef(false);
+  const [waveReady, setWaveReady] = useState(false);
+  const searching = Boolean(query.trim());
+  useEffect(() => {
+    const grid = sectionGrid.current;
+    if (!grid || seenSections.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (seenSections.current || !entries.some(entry => entry.isIntersecting)) return;
+      seenSections.current = true;
+      observer.disconnect();
+      const labels = grid.querySelectorAll('[data-practice-section]:not(:empty)');
+      if (!labels.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setWaveReady(true);
+        return;
+      }
+      labels.forEach(label => {
+        label.classList.add('practice-enter');
+        label.addEventListener('animationend', () => {
+          label.classList.remove('practice-enter');
+          setWaveReady(true);
+        }, { once: true });
+      });
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [searching]);
+  // The production gateway fills this slot in the verified document before hydration.
+  const [practiceTopics] = useState(() => new Set(catalogue.assistedTopics ??
+    (typeof document === 'undefined' ? [] :
+      document.querySelector('[data-assisted-topics]')?.getAttribute('data-assisted-topics')?.split(' ').filter(Boolean))));
   const topicBackdropPress = useRef(false);
   const menuDialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -193,14 +226,30 @@ export function MaterialsPage() {
       <section className="materials" aria-labelledby="materials-title">
         <div className="materials-heading"><div><h2 id="materials-title">{query.trim() ? 'Найденные темы' : 'С чего начнём?'}</h2><p>{query.trim() ? `${results.length} ${plural(results.length)}` : 'Выберите раздел, затем нужную тему.'}</p></div></div>
         {query.trim() ? <div className="search-results" aria-live="polite">{results.length ? results.map(topic => <a key={topic.slug} className="result-row" href={topicLink(topic)}><div><span className="result-grade">{catalogue.grades.find(item => item.slug === topic.grade)?.title} · {catalogue.subjects.find(item => item.grade === topic.grade && item.slug === topic.subject)?.title}</span><h3>{topic.title}</h3></div></a>) : <SearchEmpty onReset={clearSearch} />}</div>
-          : <><div className="section-grid">{sections.map(section => {
+          : <><div ref={sectionGrid} className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
             const children = topics.filter(topic => topic.section === section.slug);
-            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}><span className="card-number">{sections.indexOf(section) + 1}.</span><div className="card-copy"><h3>{section.title}</h3></div><span className="card-topic-count">{children.length} {plural(children.length)}</span></button>;
+            const hasPractice = children.some(topic => practiceTopics.has(topic.slug));
+            return <button key={section.slug} className="section-card" onClick={() => openSection(section)}>
+              <span className="card-number">{sections.indexOf(section) + 1}.</span>
+              <h3>{section.title}</h3>
+              <span className="card-meta">
+                <span className="practice-badge" data-practice-section={[grade, subject, section.slug].join('/')}>
+                  {hasPractice && <>
+                    <span className="sr-only">{practiceWord}</span>
+                    <span aria-hidden="true" className={waveReady ? 'practice-wave' : undefined}>
+                      {Array.from(practiceWord, (letter, i) =>
+                        <span key={i}>{letter}</span>)}
+                    </span>
+                  </>}
+                </span>
+                <span className="card-topic-count">{children.length} {plural(children.length)}</span>
+              </span>
+            </button>;
           })}</div></>}
       </section>
     </main>
     <SiteFooter cataloguePage />
-    <dialog ref={topicDialog} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
+    <dialog ref={topicDialog} onClose={() => setActiveSection(null)} className="topics-dialog" aria-labelledby="topics-dialog-title" aria-describedby="topics-dialog-help"
       onPointerDown={event => { topicBackdropPress.current = event.button === 0 && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event.clientX, event.clientY); }}
       onPointerCancel={() => { topicBackdropPress.current = false; }}
       onClick={event => {
@@ -209,7 +258,17 @@ export function MaterialsPage() {
         if (startedOutside && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event.clientX, event.clientY)) event.currentTarget.close();
       }}>
       <div className="topics-dialog-header"><div className="topics-context"><p className="eyebrow">{catalogue.grades.find(item => item.slug === activeSection?.grade)?.title} · {catalogue.subjects.find(item => item.grade === activeSection?.grade && item.slug === activeSection?.subject)?.title}</p><button className="icon-button" aria-label="Закрыть раздел" onClick={() => topicDialog.current?.close()}><Icon name="close" /></button></div><h2 id="topics-dialog-title">{activeSection?.title}</h2></div>
-      <div className="topics-dialog-body"><div className="topics-list-heading"><h3 id="topics-dialog-help">Темы раздела</h3><span>{sectionTopics.length} {plural(sectionTopics.length)}</span></div><ol className="dialog-topic-list">{sectionTopics.map((topic, index) => <li key={topic.slug}><a href={topicLink(topic)}><span className="topic-index" aria-hidden="true">{index + 1}.</span><span>{topic.title}</span></a></li>)}</ol></div>
+      <div className="topics-dialog-body"><div className="topics-list-heading"><h3 id="topics-dialog-help">Темы раздела</h3><span>{sectionTopics.length} {plural(sectionTopics.length)}</span></div><ol className="dialog-topic-list">
+        {sectionTopics.map((topic, index) => <li key={topic.slug}>
+          <a href={topicLink(topic)}>
+            <span className="topic-index" aria-hidden="true">{index + 1}.</span>
+            <span className="topic-label">
+              <span>{topic.title}</span>
+              {practiceTopics.has(topic.slug) && <span className="practice-badge">Практика с помощником</span>}
+            </span>
+          </a>
+        </li>)}
+      </ol></div>
     </dialog>
   </>;
 }

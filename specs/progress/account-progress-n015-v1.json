@@ -1,0 +1,139 @@
+{
+  "operations": [
+    {"path": "/api/v1/progress/account/skills/", "method": "get", "operation_id": "list_account_progress_skills", "tag": "Progress", "request": null, "response": "AccountSkillProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/topics/", "method": "get", "operation_id": "list_account_progress_topics", "tag": "Progress", "request": null, "response": "AccountTopicProgressResponse", "idempotency": false},
+    {"path": "/api/v1/progress/account/summary/", "method": "get", "operation_id": "get_account_progress_summary", "tag": "Progress", "request": null, "response": "AccountProgressSummaryResponse", "idempotency": false}
+  ],
+  "$defs": {
+    "AccountProgressSummaryResponse": {
+      "description": "Returns the current owner's progress across distinct active skills of published practice in the selected grade, including those without a stored state.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policy": {"const": "bank-mastery-v2"},
+            "other_grades": {
+              "description": "Same owner and snapshot, one aggregate per remaining grade. Reconstructed change points only with ?trend=1.",
+              "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["grade", "average_mastery"],
+                "properties": {
+                  "grade": {"type":"string"},
+                  "average_mastery": {"type":["number","null"],"minimum":0,"maximum":100},
+                  "trend": {"$ref":"#/$defs/AccountProgressSummaryResponse/properties/data/properties/trend"}
+                }
+              }
+            },
+            "trend": {
+              "description": "Only for GET ?trend=1. Self-reports, first graded checks and confirmed credits replayed on the current published bank under bank-mastery-v2. UTC instants, Moscow calendar. Not historical snapshots. Empty before evidence, null on inconsistent reconstruction.",
+              "type": ["array", "null"],
+              "items": {"type": "object", "additionalProperties": false, "required": ["at", "value"],
+                "properties": {"at": {"type": "string", "format": "date-time"}, "value": {"type": "number", "minimum": 0, "maximum": 100}}}
+            },
+            "subjects": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false, "required": ["name", "average_mastery"],
+              "properties": {"name": {"type": "string"}, "average_mastery": {"type": "number", "minimum": 0, "maximum": 100}}
+            }},
+            "grade_id": {"type": ["string", "null"]},
+            "grade": {"type": ["string", "null"]},
+            "task_count": {"type": "integer", "minimum": 0},
+            "completed_count": {"type": "integer", "minimum": 0},
+            "activity": {
+              "description": "Completed checks on current grade versions, including retries. All-time outcome categories and seven Moscow calendar days ending today, oldest first.",
+              "type": "object", "additionalProperties": false, "required": ["results", "week"],
+              "properties": {
+                "results": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["independent", "hinted", "revealed", "repeated", "wrong", "ungraded"],
+                  "properties": {
+                    "independent": {"type": "integer", "minimum": 0},
+                    "hinted": {"type": "integer", "minimum": 0},
+                    "revealed": {"type": "integer", "minimum": 0},
+                    "repeated": {"type": "integer", "minimum": 0},
+                    "wrong": {"type": "integer", "minimum": 0},
+                    "ungraded": {"type": "integer", "minimum": 0}
+                  }
+                },
+                "week": {
+                  "type": "array", "minItems": 7, "maxItems": 7,
+                  "items": {
+                    "type": "object", "additionalProperties": false, "required": ["date", "count"],
+                    "properties": {
+                      "date": {"type": "string", "format": "date"},
+                      "count": {"type": "integer", "minimum": 0}
+                    }
+                  }
+                }
+              }
+            },
+            "skills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"code": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "mastery": {"type": "number", "minimum": 0, "maximum": 100}, "status": {"enum": ["NOT_STARTED", "WEAK", "LEARNING", "MASTERED"]}, "reported": {"type": "boolean"}, "assessed": {"type": "boolean"}, "available": {"type": "boolean"}, "links": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "primary": {"type": "boolean"}, "done": {"type": "boolean"}, "result": {"enum": ["open", "wrong", "revealed", "hinted", "independent", "unverified"]}, "points": {"type": "number", "minimum": 0, "maximum": 100}, "help": {"enum": ["none", "hint", "reveal"]}}, "required": ["title", "subject", "url", "primary", "done", "result", "points", "help"]}}}, "required": ["code", "name", "mastery", "status", "reported", "assessed", "available", "links"]}},
+            "recent": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1}, "url": {"type": "string", "pattern": "^/materials/[a-zA-Z0-9_-]+/?#practice-exercise-[a-f0-9-]{36}$"}, "at": {"type": "string", "minLength": 1}, "outcome": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "independent": {"type": "boolean"}}, "required": ["title", "url", "at", "outcome", "reason", "independent"]}},
+            "user_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+            "active_skill_count": {"type": "integer", "minimum": 0},
+            "mastered_skill_count": {"type": "integer", "minimum": 0},
+            "average_mastery": {
+              "description": "Mean exact bank-mastery-v2 across unique active PRIMARY skills in the selected grade. Half up to tenths, 100 reserved for full independent coverage. Null without skills.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["policy", "subjects", "other_grades", "grade_id", "grade", "task_count", "completed_count", "skills", "recent", "activity", "user_id", "active_skill_count", "mastered_skill_count", "average_mastery"]
+        },
+        "meta": {"$ref": "#/$defs/Meta"}
+      },
+      "required": ["data", "meta"]
+    },
+    "AccountProgressMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {"type": "string", "format": "uuid"},
+        "version": {"const": "http-v1"},
+        "pagination": {"$ref": "#/$defs/Pagination"}
+      },
+      "required": ["request_id", "version", "pagination"]
+    },
+    "AccountSkillProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "has_assessed_evidence": {"type": "boolean"},
+        "self_report_available": {"type": "boolean"},
+        "progress": {"$ref": "#/$defs/SkillProgress"}
+      },
+      "required": ["name", "has_assessed_evidence", "self_report_available", "progress"]
+    },
+    "AccountTopicProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "pattern": "^/(?!/)[A-Za-z0-9/_-]+/?$"},
+        "progress": {"$ref": "#/$defs/TopicProgress"}
+      },
+      "required": ["title", "url", "progress"]
+    },
+    "AccountSkillProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountSkillProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    },
+    "AccountTopicProgressResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AccountTopicProgress"}},
+        "meta": {"$ref": "#/$defs/AccountProgressMeta"}
+      },
+      "required": ["data", "meta"]
+    }
+  }
+}

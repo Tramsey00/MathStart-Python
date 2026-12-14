@@ -1,11 +1,11 @@
 # Карта проекта
 
 
-## Актуальная навигация — 18.11.2026
+## Актуальная навигация — 14.12.2026
 
-- docs/tasks/INDEX.md и registry.json — обязательная очередь; следующий ID MS-T011, не MS-N011.
+- docs/tasks/INDEX.md и registry.json — обязательная очередь; текущий кандидат MS-N015 (#105), далее MS-N016 по отдельному поручению.
 - docs/backlog/README.md — T010, N006 и N020; не вторая активная очередь.
-- skills/tasks/t011-rollout-finalization/SKILL.md — текущая публичная интеграция, прямые canonical ссылки, вывод старых учебных URL и статус кандидата.
+- skills/tasks/t011-rollout-finalization/SKILL.md — завершённая публичная интеграция, прямые canonical ссылки, вывод старых учебных URL и статус кандидата.
 - curriculum/ и site_content/ содержат объединённые source всех 263 тем; source completeness не подтверждает установленный runtime.
 - [Карта вывода MS-T011](../site_content/retired-public-routes.json) связывает старые страницы и aliases с действующими адресами, а удалённые файлы с точным исходным коммитом.
 

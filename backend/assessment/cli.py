@@ -48,6 +48,9 @@ def main(argv=None):
                     raise BankError('Invalid exercise code or version')
                 receipt.update(exercise_code=args.exercise_code, version=args.version,
                                changed=archive(engine, args.exercise_code, args.version))
+            elif scope == 'grades-5-10-v1':
+                from .edition import publish_edition
+                receipt['changed'] = publish_edition(engine, rows, archive_versions)
             elif scope:
                 receipt['changed'] = publish_practice_slice(
                     engine, rows, archive_versions, whole_topics=scope == PRACTICE_TOPIC_SLICE,

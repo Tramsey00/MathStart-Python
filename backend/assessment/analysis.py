@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from backend.knowledge.graph import PILOT_VERSION, PilotGraphRead
+from backend.math_validation.bank_answers import normalize
+from backend.solution_analyzer.model import EvidenceKind, EvidenceRef
 from backend.math_validation.profiles import MAX_STEPS
 from backend.math_validation.validators import Form
 from backend.solution_analyzer.deterministic import CheckPlan, analyze
@@ -49,6 +51,9 @@ class ExerciseValidation:
                 raise CheckerSpecError("Invalid prepared practice hint")
             validation_spec = dict(validation_spec)
             hint = validation_spec.pop('practice_hint')
+        if template.retry_flow and isinstance(validation_spec, Mapping):
+            validation_spec = dict(validation_spec)
+            validation_spec.pop('solution_figure', None)
         initial = None
         if checker_version == 2:
             validation_spec, initial = split_equation_spec(template, validation_spec)
@@ -60,6 +65,7 @@ class ExerciseValidation:
 
 _FINAL_FORMS = {
     "integer_exact": Form.SCALAR,
+    "bank_exact": Form.SCALAR,
     "linear_expression": Form.EXPRESSION,
     "equation_state": None,
     "integer_transitions": Form.SCALAR,
@@ -117,6 +123,20 @@ def analyze_submission(
             or not isinstance(exercise.accepted_variants, (tuple, list))
             or len(exercise.accepted_variants) >= MAX_STEPS):
         return AnalysisResult(Verdict.INDETERMINATE, parser_version=template.parser)
+
+    if template.checker == 'bank_exact':
+        if (submission.exercise_version_id != exercise.version_id or submission.steps
+                or set(submission.payload) != {'answer'} or exercise.accepted_variants):
+            return AnalysisResult(Verdict.UNSUPPORTED)
+        try:
+            expected = normalize(template.answer_form, exercise.answer_key)
+            actual = normalize(template.answer_form, submission.payload['answer'])
+        except ValueError:
+            return AnalysisResult(Verdict.INDETERMINATE)
+        verdict = Verdict.CORRECT if actual == expected else Verdict.WRONG
+        ref = EvidenceRef(EvidenceKind.FINAL_ANSWER, submission.attempt_id, exercise.version_id)
+        return AnalysisResult(verdict, final_verdict=verdict, evidence_refs=(ref,),
+                              parser_version=template.parser)
 
     known = frozenset()
     linked = exercise.skill_codes

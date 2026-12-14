@@ -246,6 +246,19 @@ class PostgreSQLProgressTests(unittest.TestCase):
         with self.engine.connect() as c:
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(completion)),1)
 
+    def test_bank_credit_requires_owner_version_and_validated_mirror(self):
+        from backend.progress.bank_mastery import confirmed
+        delivery = self.delivery()
+        self.ingest(delivery)
+        self.ingest(delivery)
+        self.ingest(self.delivery(2, kind='CORRECT_AFTER_HINT', owner=self.other))
+        vid = str(self.vid)
+        with Session(self.engine) as s:
+            self.assertEqual(confirmed(s, self.owner.user_id, [vid]), {(vid, self.sid): 'independent'})
+            self.assertEqual(confirmed(s, self.other.user_id, [vid]), {(vid, self.sid): 'hinted'})
+            self.assertEqual(confirmed(s, self.owner.user_id, [str(uuid4())]), {})
+            self.assertEqual(self.projection().evidence_count, 1)
+
     def test_two_workers_concurrent_duplicate_and_different_sources(self):
         d=self.delivery()
         barrier=Barrier(2)
@@ -447,7 +460,10 @@ class PostgreSQLProgressTests(unittest.TestCase):
             c.execute(content_page.insert().values(id=9999,slug='source-only',title='Source only',page_type='topic',is_published=True))
             c.execute(topic_skill.insert().values(id=uuid4(),content_page_id=9999,skill_id=self.sid,
                 role='PRIMARY',importance=1,position=0,mapping_version='n012-test'))
-        release = type('Release',(),{'index':{'catalogue':{'topics':[{'id':topic_id,'slug':'pinned-topic'}]}}})()
+        release = type('Release', (), {'index': {'catalogue': {'topics': [
+            {'id': topic_id, 'slug': 'pinned-topic', 'grade_id': 6, 'title': 'Тема', 'url': '/materials/pinned-topic'},
+            {'id': 9998, 'slug': 'unmapped-topic', 'grade_id': 6, 'title': 'Без привязки', 'url': '/materials/unmapped-topic'},
+        ]}}})()
         app=create_app(self.engine,Signer(KEY),identity_service=self.identity,public_origin=ORIGIN)
         with patch('backend.infrastructure.http.app.active_release',return_value=release), TestClient(app,base_url=ORIGIN) as client:
             client.cookies.set('sessionid',self.token)
@@ -456,6 +472,17 @@ class PostgreSQLProgressTests(unittest.TestCase):
             self.assertEqual(result.json()['data'],[{'topic':{'id':topic_id,'slug':'pinned-topic'},
                 'mastery':float(self.projection().mastery),'confidence':float(self.projection().confidence),
                 'assessed_skill_count':1,'total_skill_count':1}])
+            account_topics = client.get('/api/v1/progress/account/topics/', params={'grade_id': 6})
+            self.assertEqual(account_topics.status_code, 200, account_topics.text)
+            self.assertEqual([row['progress']['topic']['slug'] for row in account_topics.json()['data']],
+                             ['pinned-topic', 'unmapped-topic'])
+            self.assertEqual([row['progress']['total_skill_count'] for row in account_topics.json()['data']], [1, 0])
+            account_skills = client.get('/api/v1/progress/account/skills/')
+            self.assertEqual(account_skills.status_code, 200, account_skills.text)
+            recorded = next(row for row in account_skills.json()['data']
+                            if row['progress']['skill_code'] == CODE)
+            self.assertTrue(recorded['has_assessed_evidence'])
+            self.assertFalse(recorded['self_report_available'])
             with self.engine.begin() as c:c.execute(skill.update().where(skill.c.id==self.sid).values(active=False))
             self.assertEqual(client.get('/api/v1/progress/topics/').json()['data'],[])
 

@@ -6,11 +6,34 @@ legacy script/listener/timer/RAF, stylesheet and observer lifecycle.
 """
 from html import escape
 from itertools import groupby
+import re
 from pathlib import Path
 
 
 def esc(value):
     return escape(str(value), quote=True)
+
+
+def with_practice(document, context):
+    """Fill the initial section labels and the React hydration slot from one snapshot."""
+    marker = 'data-assisted-topics=""'
+    if marker not in document:
+        return document  # Older approved artifacts have no practice slots.
+    from frontend.public_design import public_catalogue
+    assisted = set(context.get('assisted_topics', ()))
+    topics = public_catalogue(context['catalogue_full'])['topics']
+    sections = {'/'.join((topic['grade'], topic['subject'], topic['section']))
+                for topic in topics if topic['slug'] in assisted}
+
+    word = 'Практика'
+    letters = ''.join(f'<span>{letter}</span>' for letter in word)
+    caption = f'<span class="sr-only">{word}</span><span aria-hidden="true">{letters}</span>'
+
+    def label(match):
+        return f'{match[1]}{caption}</span>' if match[2] in sections else match[0]
+
+    document = document.replace(marker, 'data-assisted-topics="' + esc(' '.join(sorted(assisted))) + '"', 1)
+    return re.sub(r'(<span class="practice-badge" data-practice-section="([^"]+)">)</span>', label, document)
 
 
 def catalogue_html(context):
@@ -106,7 +129,7 @@ class PublicRenderer:
                 raise ValueError('Invalid catalogue boundary')
             before, rest = result.split(start, 1)
             _, after = rest.split(end, 1)
-            result = before + start + catalogue_html(context) + end + after
+            result = with_practice(before, context) + start + catalogue_html(context) + end + after
         elif page.get('renderer_version', 'legacy') == 'react-v1':
             if set(context) != {'pinned_release', 'lesson_navigation', 'lesson_section', 'grade_links'}:
                 raise ValueError('Unexpected React lesson context')

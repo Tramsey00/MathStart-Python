@@ -92,7 +92,7 @@
   border-radius: var(--orbit-control-radius);
   background-color: transparent;
   color: var(--lesson-ink);
-  font-family: 'Golos Text', sans-serif;
+  font-family: inherit;
   font-size: var(--orbit-control-text-size);
   font-weight: var(--orbit-control-text-weight);
   line-height: 1.6;
@@ -258,17 +258,12 @@
 .practice-flow-result-answer dd {
   min-width: 0;
   margin: 0;
-  overflow-x: auto;
   overflow-wrap: anywhere;
   font-size: 1.25em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.practice-flow-result-answer dd .lesson-math {
-  font-size: inherit;
-  font-weight: inherit;
-}
 
 .practice-flow-result:focus {
   outline: 2px solid var(--lesson-accent);
@@ -360,7 +355,6 @@
 .practice-flow-step-formula {
   display: block;
   max-inline-size: 100%;
-  overflow-x: auto;
 }
 
 .practice-flow-card[data-practice-retry] .practice-flow-revealed .ms-math-row {
@@ -387,9 +381,6 @@
   font-weight: 600;
 }
 
-.practice-flow-card[data-practice-retry] .practice-flow-final-value .lesson-math {
-  font-weight: inherit;
-}
 
 .practice-success-burst {
   position: absolute;
@@ -510,4 +501,14 @@
     inline-size: 2.75rem;
     min-height: 2.75rem;
   }
+}
+
+.practice-answer-preview {
+  margin-block-start: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.practice-answer-preview > span:first-child {
+  color: var(--lesson-muted);
+  margin-inline-end: 0.5em;
 }

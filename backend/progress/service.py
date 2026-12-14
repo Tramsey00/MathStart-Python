@@ -11,8 +11,10 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.knowledge.models import skill
+from backend.knowledge.graph import PILOT_VERSION
+from backend.knowledge.vocabulary import VERSION as GRADES_VERSION
 from backend.models.baseline import utc_now
-from . import _r03_v1 as r03, _r03a_v1 as r03a
+from . import _r03_v1 as r03, completion_grades as r03a
 from .contracts import CompletedAttempt, Delivery
 from .models import attempt_binding, completion, event, state
 from .reducer import encoded, event_digest, project
@@ -46,9 +48,14 @@ class ProgressService:
         self.verify_binding = verify_binding or verify_version_skills
 
     def skills(self, session, codes):
-        rows = session.execute(sa.select(skill.c.id, skill.c.code).where(skill.c.code.in_(codes))).all()
+        rows = session.execute(sa.select(skill.c.id, skill.c.code, skill.c.graph_version)
+                               .where(skill.c.code.in_(codes))).all()
+        for row in rows:
+            expected = PILOT_VERSION if row.code in r03.PILOT_CODES else GRADES_VERSION
+            if row.graph_version != expected:
+                raise r03.ContractError('Unexpected skill vocabulary')
         result = {row.code: row.id for row in rows}
-        if result.keys() != set(codes) or not set(codes) <= r03.PILOT_CODES:
+        if result.keys() != set(codes) or not set(codes) <= r03a.LABELS.keys():
             raise r03.ContractError('Unknown skill')
         return result
 

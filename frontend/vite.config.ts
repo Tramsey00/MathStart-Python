@@ -14,7 +14,7 @@ export default defineConfig({
     ...developmentServerOptions(process.env),
     fs: {
       allow: [fileURLToPath(new URL("..", import.meta.url))],
-      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/var/**'],
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/var/**', '**/specs/exercises/**'],
     },
   },
 });

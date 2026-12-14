@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { PublicExercise } from '../../shared/exercise/dispatcher';
 import { Button } from '../../shared/ui/components';
 import { completeDraft, completeStep, maxSteps, maxText, stepField, stepLabels, structuredDraft, type Draft, type ExerciseForm, type StepType } from './exercise-contract';
+import { renderFractions } from './practice-fractions';
 import { useExerciseAttempt } from './use-exercise-attempt';
 
 export function PracticeEditor({ form, exercise, owner, login, onSessionChange }: {
@@ -132,7 +133,7 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
         {result.safe_feedback && !(practice && result.outcome === 'WRONG' && (hintText || revealed))
           && <p>{result.safe_feedback}</p>}
         {result.service_state === 'DEGRADED' && <p>Проверка выполнилась с ограничениями.</p>}
-        {hintWithResult && hintText && <p className="practice-hint"><strong>Подсказка</strong> {hintText}</p>}</>}
+        {hintWithResult && hintText && <p className="practice-hint"><strong>Подсказка</strong> {renderFractions(hintText)}</p>}</>}
     </div>
     {!ready && !loading && <Button onClick={attempt.reload}>Повторить загрузку</Button>}
     {!sent && !conflict && ready && form.mode !== 'self-check' && (!remote || remote.state === 'STARTED') && <div className="practice-actions">
@@ -170,12 +171,12 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
       </div>}
       {busy === 'help' && <p role="status">Запрашиваем помощь…</p>}
       {hintText && !revealed && !hintWithResult && <p role="status" className={practice ? 'practice-hint' : 'practice-raw'}>
-        {practice && <><strong>Подсказка</strong>{' '}</>}{hintText}
+        {practice && <><strong>Подсказка</strong>{' '}</>}{renderFractions(hintText)}
       </p>}
       {revealed && <div className="practice-recovery" role="status">
         <strong>Решение</strong>
-        <p className="practice-raw">{revealed.answer}</p>
-        {revealed.steps.length > 0 && <ol>{revealed.steps.map((step, index) => <li key={index} className="practice-raw">{step}</li>)}</ol>}
+        <p className="practice-raw">{renderFractions(revealed.answer)}</p>
+        {revealed.steps.length > 0 && <ol>{revealed.steps.map((step, index) => <li key={index} className="practice-raw">{renderFractions(step)}</li>)}</ol>}
       </div>}
       {remote?.exposure.revealed_at && !revealed && <p>Показ решения уже записан.</p>}
       {Boolean(remote?.exposure.max_help_level) && !remote?.exposure.revealed_at && !hintText
@@ -219,13 +220,13 @@ function SolutionEditor({ id, label, value, readOnly, onChange }: {
     {value.trim() && <details>
       <summary>Предпросмотр</summary>
       <div className="practice-preview">
-        {value.split('\n').map((line, index) => <div key={index}><math aria-label={line}>
-          {line.split(/([A-Za-z0-9]+\^\d+)/).map((part, position) => {
+        {value.split('\n').map((line, index) => <div key={index}>{renderFractions(line, segment => <math aria-label={segment}>
+          {segment.split(/([A-Za-z0-9]+\^\d+)/).map((part, position) => {
             const power = /^([A-Za-z0-9]+)\^(\d+)$/.exec(part);
             return power ? <msup key={position}><mtext>{power[1]}</mtext><mn>{power[2]}</mn></msup>
               : <mtext key={position}>{part || '\u00a0'}</mtext>;
           })}
-        </math></div>)}
+        </math>)}</div>)}
       </div>
     </details>}
   </div>;
@@ -328,8 +329,8 @@ function StepEditor({ id, draft, types, readOnly, change, errorStep }: {
 function DraftPreview({ draft, form }: { draft: Draft; form: ExerciseForm }) {
   if (form.mode === 'final-answer') {
     return <>
-      {form.solutionLabel && typeof draft.payload.solution === 'string' && <p className="practice-raw">{draft.payload.solution}</p>}
-      <p className="practice-raw">{typeof draft.payload.answer === 'string' ? draft.payload.answer : 'Ответ пока пуст.'}</p>
+      {form.solutionLabel && typeof draft.payload.solution === 'string' && <p className="practice-raw">{renderFractions(draft.payload.solution)}</p>}
+      <p className="practice-raw">{typeof draft.payload.answer === 'string' ? renderFractions(draft.payload.answer) : 'Ответ пока пуст.'}</p>
     </>;
   }
   if (form.mode === 'structured-solution') return <dl className="practice-raw">

@@ -1,5 +1,5 @@
 """Exercise read projection. No query joins or selects the validation table."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
 from uuid import UUID
 
@@ -23,6 +23,19 @@ def public_rows():
                      p.id.label('topic_id'), p.slug).select_from(
         exercise.join(version, v.exercise_id == e.id).join(content_page, e.topic_id == p.id)
     ).where(v.status == 'PUBLISHED', p.page_type == 'topic', p.is_published.is_(True))
+
+
+def assisted_rows():
+    schemas = [code for code, template in TEMPLATES.items()
+               if template.practice_kind in ('ANSWER_ONLY', 'ANSWER_AND_SOLUTION')]
+    return public_rows().where(version.c.mode == 'FINAL_ANSWER', version.c.schema_code.in_(schemas))
+
+
+def assisted_topic_slugs(session, release):
+    query = assisted_rows().with_only_columns(content_page.c.id, content_page.c.slug).distinct()
+    published = set(session.execute(query).tuples())
+    return sorted(topic['slug'] for topic in release.index['catalogue']['topics']
+                  if (topic['id'], topic['slug']) in published)
 
 
 def public_dto(row, codes):
@@ -101,3 +114,87 @@ def list_exercises(session, page, params, signer, user_id):
         next_cursor = signer.dumps({'scope': scope, 'created_at': wire.timestamp(last.created_at),
                                     'id': str(last.id)}, CURSOR_SALT)
     return project(session, rows), {'page_size': size, 'has_more': more, 'next_cursor': next_cursor}
+
+
+def grade_practice(session, owner, topics, *, grade_id, trend=False):
+    """Only public links and the owner's finalized results, pinned to current versions."""
+    from .attempt_models import attempt, analysis_record, exposure
+    rows = session.execute(assisted_rows().with_only_columns(
+        exercise.c.id, version.c.id.label('vid'), content_page.c.id.label('tid'),
+        content_page.c.slug, exercise_skill.c.skill_id, exercise_skill.c.role)
+        .join(exercise_skill, exercise_skill.c.version_id == version.c.id)
+        .where(content_page.c.id.in_(topics)).order_by(exercise.c.created_at, exercise.c.id))
+    tasks = {}
+    for row in rows:
+        topic = topics[row.tid]
+        if topic['slug'] != row.slug:
+            continue
+        task = tasks.setdefault(row.vid, dict(topic=topic, url=topic['url'] + '#practice-exercise-' + str(row.id),
+                                              version_id=str(row.vid), skills={}, done=False,
+                                              wrong=False, revealed=False, help='none'))
+        task['skills'][row.skill_id] = row.role
+    bank = tasks
+    tasks = {vid: t for vid, t in bank.items() if t['topic']['grade_id'] == grade_id}
+    # Exposure survives retries. It limits a future attempt, never revokes earlier credit.
+    for vid, level, revealed in session.execute(sa.select(
+            exposure.c.version_id, exposure.c.max_help_level, exposure.c.revealed_at
+    ).where(exposure.c.user_id == owner, exposure.c.version_id.in_(tasks))):
+        tasks[vid]['help'] = 'reveal' if revealed else 'hint' if level else 'none'
+    recent = []
+    # Bound history reads even when a learner has retried a task many times.
+    outcome = analysis_record.c.result['outcome'].as_string()
+    results = (sa.select(attempt.c.version_id, attempt.c.completed_at, outcome.label('outcome'),
+                         analysis_record.c.eligibility)
+        .select_from(attempt.join(analysis_record, analysis_record.c.attempt_id == attempt.c.id))
+        .where(attempt.c.user_id == owner, analysis_record.c.user_id == owner,
+               attempt.c.state == 'COMPLETED'))
+    # One grouped read across the other grades. No per-attempt history is returned.
+    others = bank.keys() - tasks.keys()
+    if others:
+        graded = results.where(attempt.c.version_id.in_(others), outcome.in_(('CORRECT', 'WRONG'))).subquery()
+        vid_col, verdict_col = graded.c.version_id, graded.c.outcome
+        for vid, verdict, at in session.execute(sa.select(
+                vid_col, verdict_col, sa.func.min(graded.c.completed_at)).group_by(vid_col, verdict_col)):
+            task = bank[vid]
+            task['done' if verdict == 'CORRECT' else 'wrong'] = True
+            if trend:
+                task['first_check'] = min(at, task.get('first_check', at))
+    results = results.where(attempt.c.version_id.in_(tasks))
+    # Keep one bucket for older work. Retries count as checks, never extra tasks.
+    msk = timezone(timedelta(hours=3))
+    today = datetime.now(msk).date()
+    days = {(today - timedelta(days=i)).isoformat(): 0 for i in range(6, -1, -1)}
+    start = datetime.combine(today - timedelta(days=6), datetime.min.time(), msk)
+    day = sa.case((attempt.c.completed_at >= start,
+                   sa.cast(sa.func.timezone('Europe/Moscow', attempt.c.completed_at), sa.Date)))
+    reason = analysis_record.c.eligibility['reason'].as_string()
+    independent = analysis_record.c.eligibility['independent'].as_boolean()
+    totals = dict(independent=0, hinted=0, revealed=0, repeated=0, wrong=0, ungraded=0)
+    checks = results.with_only_columns(attempt.c.version_id, outcome.label('verdict'), reason.label('reason'),
+        independent.label('solo'), day.label('day'), attempt.c.completed_at).subquery()
+    buckets = [checks.c.version_id, checks.c.verdict, checks.c.reason, checks.c.solo, checks.c.day]
+    first = sa.func.min(checks.c.completed_at) if trend else sa.null()
+    grouped = sa.select(*buckets, sa.func.count(), first).group_by(*buckets)
+    for vid, verdict, why, solo, date, count, at in session.execute(grouped):
+        if trend and verdict in ('CORRECT', 'WRONG'):
+            tasks[vid]['first_check'] = min(at, tasks[vid].get('first_check', at))
+        if date and date.isoformat() in days:
+            days[date.isoformat()] += count
+        if verdict == 'CORRECT':
+            tasks[vid]['done'] = True
+            if why == 'REVEAL_EXPOSURE':
+                tasks[vid]['revealed'] = True
+            category = ('independent' if solo else 'hinted' if why == 'HINT_EXPOSURE' else
+                        'revealed' if why == 'REVEAL_EXPOSURE' else 'repeated')
+        else:
+            if verdict == 'WRONG':
+                tasks[vid]['wrong'] = True
+            category = 'wrong' if verdict == 'WRONG' else 'ungraded'
+        totals[category] += count
+    for row in session.execute(results.order_by(attempt.c.completed_at.desc(), attempt.c.id.desc()).limit(4)):
+        task = tasks[row.version_id]
+        recent.append(dict(title=task['topic']['title'], url=task['url'],
+                           at=wire.timestamp(row.completed_at), outcome=row.outcome,
+                           reason=row.eligibility['reason'], independent=row.eligibility['independent']))
+    week = [dict(date=date, count=count) for date, count in days.items()]
+    return list(bank.values()), recent, dict(results=totals, week=week)

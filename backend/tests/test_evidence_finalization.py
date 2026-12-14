@@ -271,6 +271,50 @@ class PostgreSQLFinalizationTests(unittest.TestCase):
                 self.assertEqual(projection, ProgressService().replay(session, self.owner.user_id, code))
                 self.assertEqual(projection['state']['reducer_version'], 'progress-v1.1')
 
+    def test_account_history_preserves_independent_credit_and_reveal_with_owner_pagination(self):
+        history = '/api/v1/attempts/history/'
+        with TestClient(self.app, base_url=ORIGIN) as guest:
+            self.assertEqual(guest.get(history).status_code, 401)
+        with self.client() as (client, headers):
+            independent = self.draft(client, headers)
+            self.assertEqual(self.submit(client, headers, independent, 'history-first').status_code, 202)
+            self.assertEqual(client.post(independent + 'reveal/', headers=headers | {'Idempotency-Key': 'history-reveal'},
+                                         json={'contract_version': 1, 'confirm': True}).status_code, 200)
+            assisted = self.draft(client, headers)
+            self.assertEqual(self.submit(client, headers, assisted, 'history-assisted').status_code, 202)
+            before = self.events()
+            with self.engine.begin() as conn:
+                conn.execute(version.update().where(version.c.id == self.vid).values(status='ARCHIVED'))
+            first = client.get(history, params={'page_size': 1})
+            self.assertEqual(first.status_code, 200, first.text)
+            self.assertEqual(first.headers['Cache-Control'], 'private, no-store')
+            self.assertNotIn(PRIVATE, first.text)
+            self.assertNotIn('answer_key', first.text)
+            latest = first.json()['data'][0]
+            self.assertEqual(latest['id'], assisted.rstrip('/').split('/')[-1])
+            self.assertEqual(latest['exercise_version']['id'], str(self.vid))
+            self.assertEqual(latest['exercise_version']['status'], 'ARCHIVED')
+            self.assertEqual(latest['result']['outcome'], 'CORRECT')
+            self.assertEqual(latest['eligibility']['reason'], 'REVEAL_EXPOSURE')
+            self.assertFalse(latest['result']['positive_credit_awarded'])
+            self.assertTrue(latest['solution_revealed'])
+
+            cursor = first.json()['meta']['pagination']['next_cursor']
+            second = client.get(history, params={'page_size': 1, 'cursor': cursor})
+            self.assertEqual(second.status_code, 200, second.text)
+            original = second.json()['data'][0]
+            self.assertEqual(original['id'], independent.rstrip('/').split('/')[-1])
+            self.assertTrue(original['eligibility']['independent'])
+            self.assertFalse(original['solution_revealed'])
+            self.assertIsNone(second.json()['meta']['pagination']['next_cursor'])
+            self.assertEqual(self.events(), before)
+
+            _, foreign_token = self.new_user(self.runtime)
+            with self.client(foreign_token) as (foreign, _):
+                self.assertEqual(self.safe_read(foreign, history), [])
+                self.assertEqual(foreign.get(history, params={'page_size': 1, 'cursor': cursor}).status_code, 400)
+                self.assertEqual(foreign.get(assisted).status_code, 404)
+
     def test_worker_failure_rollback_and_lost_commit_ack_recover_exact_operation(self):
         with self.client() as (client, headers):
             path = self.draft(client, headers)

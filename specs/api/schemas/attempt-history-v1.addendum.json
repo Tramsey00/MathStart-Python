@@ -1,0 +1,51 @@
+{
+  "operation": {
+    "path": "/api/v1/attempts/history/",
+    "method": "get",
+    "operation_id": "list_attempt_history",
+    "request": null,
+    "response": "AttemptHistoryResponse",
+    "idempotency": false
+  },
+  "$defs": {
+    "AttemptHistoryItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "exercise_version": {"$ref": "#/$defs/ExerciseVersionIdentity"},
+        "statement": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "state": {"enum": ["STARTED", "SUBMITTED", "COMPLETED", "REVIEWED", "ABANDONED"]},
+        "created_at": {"type": "string", "format": "date-time"},
+        "submitted_at": {"type": ["string", "null"], "format": "date-time"},
+        "completed_at": {"type": ["string", "null"], "format": "date-time"},
+        "result": {"anyOf": [{"$ref": "#/$defs/AssessmentResult"}, {"type": "null"}]},
+        "eligibility": {"anyOf": [{"$ref": "#/$defs/Eligibility"}, {"type": "null"}]},
+        "hint_recorded": {"type": "boolean"},
+        "solution_revealed": {"type": "boolean"}
+      },
+      "required": [
+        "id", "exercise_version", "statement", "state", "created_at", "submitted_at", "completed_at",
+        "result", "eligibility", "hint_recorded", "solution_revealed"
+      ]
+    },
+    "AttemptHistoryResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {"type": "array", "items": {"$ref": "#/$defs/AttemptHistoryItem"}, "maxItems": 100},
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "request_id": {"type": "string", "format": "uuid"},
+            "version": {"const": "http-v1"},
+            "pagination": {"$ref": "#/$defs/Pagination"}
+          },
+          "required": ["request_id", "version", "pagination"]
+        }
+      },
+      "required": ["data", "meta"]
+    }
+  }
+}

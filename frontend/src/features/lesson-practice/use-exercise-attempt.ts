@@ -4,6 +4,7 @@ import { DraftUpdateRequest } from '../../shared/api/generated/attempt-validator
 import type { AttemptContracts } from '../../shared/api/generated/attempt-contracts';
 import type { PublicExercise } from '../../shared/exercise/dispatcher';
 import { api } from '../identity/session';
+import { useProgressSummary } from '../identity/progress-summary';
 import { emptyDraft, sameDraft, type Draft } from './exercise-contract';
 
 const attempts = createAttemptClient();
@@ -57,6 +58,7 @@ function submitted(attempt: Attempt) {
 type Failure = Extract<AttemptResult<unknown>, { ok: false }>;
 
 export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSessionChange: () => void) {
+  const {refresh: refreshProgressSummary} = useProgressSummary();
   const contract = exercise.contract_version;
   const version = exercise.exercise_version.id;
   const key = ['mathstart.practice.v1', owner, version].join(':');
@@ -128,6 +130,9 @@ export function useExerciseAttempt(exercise: PublicExercise, owner: string, onSe
       return false;
     }
     setRemote(attempt);
+    if (attempt.state === 'COMPLETED' && (remote?.id !== attempt.id || remote?.state !== 'COMPLETED')) {
+      void refreshProgressSummary();
+    }
     const same = sameDraft(local.draft, attempt.draft);
     const recovered = local.saving && attempt.revision === local.saving.revision + 1
       && sameDraft(local.saving.draft, attempt.draft);

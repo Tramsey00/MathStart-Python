@@ -1,0 +1,12 @@
+export function MasteryRing({value}: {value:number}) {
+  return <svg className="mastery-ring" viewBox="0 0 120 120" aria-hidden="true" fill="none">
+    {Array.from({length: 50}, (_, i) =>
+      <path key={i} transform={`rotate(${i * 7.2} 60 60)`} d={i % 5 ? 'M60 2v2' : 'M60 1v5'}
+        stroke="currentColor" opacity={i % 5 ? .3 : .7}/>)}
+    <g transform="rotate(-90 60 60)" strokeWidth={8}>
+      <circle cx="60" cy="60" r="48" stroke="var(--border)"/>
+      <circle cx="60" cy="60" r="48" stroke="currentColor" pathLength="100"
+        strokeDasharray="100" strokeDashoffset={100 - value}/>
+    </g>
+  </svg>;
+}

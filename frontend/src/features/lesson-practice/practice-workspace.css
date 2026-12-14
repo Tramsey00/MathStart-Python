@@ -37,6 +37,27 @@
   --practice-workspace-error: #ffa9b3;
 }
 
+.practice-figure {
+  max-inline-size: 100%;
+  overflow: auto;
+  margin-block: 1rem;
+  border-radius: .75rem;
+  background: white;
+}
+
+.practice-figure:focus-visible {
+  outline: 2px solid var(--practice-workspace-accent);
+  outline-offset: 3px;
+}
+
+.practice-workspace .practice-figure img {
+  display: block;
+  margin-inline: auto;
+  min-inline-size: 30rem;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
 .practice-workspace-picker {
   display: grid;
   align-content: start;
@@ -200,22 +221,6 @@
   font-weight: 500;
 }
 
-.practice-workspace-expression:has(mfrac) {
-  padding-block-end: 0.3em;
-}
-
-.practice-workspace .practice-flow-step-formula {
-  overflow: visible;
-}
-
-.practice-workspace .practice-flow-step-formula:has(mfrac) {
-  padding-block-end: 0.125em;
-}
-
-.practice-workspace-punctuation {
-  font-size: 1rem;
-}
-
 .practice-workspace .practice-flow-result {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -224,15 +229,6 @@
 
 .practice-workspace .practice-flow-result:focus {
   outline: none;
-}
-
-.practice-workspace :is(.practice-workspace-expression, .practice-flow-step-formula) .lesson-math {
-  max-inline-size: 100%;
-  vertical-align: middle;
-}
-
-.practice-workspace .practice-workspace-expression .lesson-math {
-  font-size: inherit;
 }
 
 .practice-workspace .practice-flow-answer input {

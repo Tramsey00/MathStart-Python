@@ -1,11 +1,3 @@
-@font-face {
-    font-family: 'Golos Text';
-    src: url('../../shared/styles/fonts/golos-text-variable.ttf') format('truetype');
-    font-style: normal;
-    font-weight: 400 900;
-    font-display: swap;
-}
-
 @keyframes orbit-field-turn {
 
     from {
@@ -185,6 +177,87 @@
     transition: background-color 180ms ease, color 180ms ease;
 }
 
+.mastery-ring { display:block; width:100%; color:#345bd5 }
+[data-theme=dark] .mastery-ring { color:#a5baff }
+@media (prefers-reduced-motion:no-preference) {
+    .mastery-ring circle { transition:stroke-dashoffset 320ms ease-out }
+}
+.orbit-site .site-auth-link[aria-busy=true] > * { visibility:hidden }
+/* Reserve the signed-in label's intrinsic width while keeping the guest action compact. */
+@media (min-width: 981px) {
+    .orbit-home-site .lesson-header-end:has(.site-auth-link[data-authenticated=false]) {
+        display:grid;
+        grid-auto-flow:column;
+        grid-template-columns:auto auto auto;
+    }
+    .orbit-home-site .lesson-header-end:has(.site-auth-link[data-authenticated=false])::after {
+        content:"Личный кабинет";
+        visibility:hidden;
+        grid-area:1 / 3;
+        font-size:14px;
+        font-weight:500;
+        padding-inline:30px 31px;
+        white-space:nowrap;
+    }
+    .orbit-home-site .site-auth-link[data-authenticated=false] {
+        grid-area:1 / 3;
+        justify-self:end;
+    }
+}
+.orbit-progress-region {position:relative;display:flex;align-items:center;margin-inline-start:auto}
+.orbit-grades-toggle {display:none;border:0;background:none;color:var(--primary);padding:0;width:36px;height:44px;cursor:pointer}
+@media (any-pointer:coarse) {
+    .orbit-grades-toggle {display:grid;place-items:center}
+}
+@media (min-width:601px) and (max-width:880px) and (any-pointer:coarse) {
+    .orbit-site .lesson-header-inner:has(.orbit-progress-region) {gap:8px;padding-inline:16px}
+    .orbit-site .lesson-header-inner:has(.orbit-progress-region) .lesson-header-end {gap:4px}
+}
+.orbit-grades-flyout {
+    position:absolute;top:100%;right:0;z-index:5;width:min(218px,calc(100vw - 32px));
+    padding:4px 16px;background:var(--card);border:1px solid var(--border);
+    border-radius:14px;box-shadow:0 10px 24px #141a3114;
+    color:var(--foreground);font-size:13px;font-weight:500;line-height:1.35;
+    font-variant-numeric:tabular-nums;max-height:calc(100dvh - 106px);overflow:auto;
+}
+.orbit-grades-flyout[aria-hidden=true] {opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none}
+.orbit-grades-flyout>div {display:grid;gap:6px;padding:10px 0}
+.orbit-grades-flyout .orbit-progress-bar {height:4px}
+@media (prefers-reduced-motion:no-preference) {
+    .orbit-grades-flyout {transition:opacity 150ms,transform 150ms,visibility 150ms}
+}
+.orbit-site .orbit-header-progress {
+    display:grid;
+    align-content:center;
+    flex:none;
+    width:158px;
+    gap:7px;
+    min-height:44px;
+    padding:5px 2px;
+    border-radius:4px;
+    color:var(--foreground);
+    font-size:14px;
+    font-weight:600;
+    line-height:1.35;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+}
+.orbit-progress-label {display:flex;align-items:baseline;justify-content:space-between}
+.orbit-progress-label>span {color:var(--muted-foreground);font-size:.89em;font-weight:400}
+.orbit-progress-label b {color:var(--foreground);font-size:1.12em;font-weight:600}
+.orbit-progress-bar {height:6px;border-radius:4px;background:var(--border);overflow:hidden}
+.orbit-progress-bar>span {display:block;height:100%;border-radius:inherit;background:#345bd5}
+[data-theme=dark] .orbit-progress-bar>span {background:#a5baff}
+.orbit-site .orbit-header-progress:is(:hover,:focus-visible) .orbit-progress-label,
+.orbit-site .orbit-header-progress:is(:hover,:focus-visible) b {color:var(--primary)}
+@media (prefers-reduced-motion:no-preference) {
+    .orbit-progress-bar>span {transition:width 340ms cubic-bezier(.2,.7,.25,1)}
+    .orbit-progress-label,.orbit-progress-label b {transition:color 150ms ease-out}
+}
+@media(max-width:980px) {
+    .orbit-site .orbit-header-progress {width:128px;font-size:13px}
+}
+
 .orbit-site .lesson-theme-toggle {
     width: 46px;
     height: 46px;
@@ -357,7 +430,7 @@
     text-shadow: none;
 }
 
-.orbit-home .orbit-hero[data-paused=true] :is(.orbit-field, .orbit-light) {
+.orbit-home .orbit-hero[data-paused=true] .orbit-field {
     animation-play-state: paused;
 }
 
@@ -1038,6 +1111,12 @@
         gap: 5px;
     }
 
+    .orbit-site .orbit-header-progress {
+        width:116px;
+        gap:6px;
+        font-size:12px;
+    }
+
     .orbit-site .lesson-header-nav a {
         padding: 9px;
     }
@@ -1228,10 +1307,31 @@
     }
 }
 
+@media (max-width:600px) {
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 8px;
+        row-gap: 0;
+        padding-block: 4px;
+    }
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) .lesson-header-end {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+}
+
 @media (max-width:440px) {
 
     .orbit-site .lesson-header-nav {
         display: none;
+    }
+
+    .orbit-site .lesson-header-inner:has(.orbit-header-progress) .lesson-header-nav {
+        display: block;
+        margin-inline-end: auto;
     }
 
     .orbit-site .lesson-header .brand {
@@ -1246,11 +1346,11 @@
         display: none;
     }
 
-    .orbit-site .site-auth-link[data-authenticated=true] .site-auth-full {
+    .orbit-site .site-auth-link:is([data-authenticated=true],[aria-busy=true]) .site-auth-full {
         display: none;
     }
 
-    .orbit-site .site-auth-link[data-authenticated=true] .site-auth-short {
+    .orbit-site .site-auth-link:is([data-authenticated=true],[aria-busy=true]) .site-auth-short {
         display: inline;
     }
 

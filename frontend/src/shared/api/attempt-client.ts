@@ -5,16 +5,17 @@ import {isJsonTree,parseJson} from './json-boundary';
 
 export type AttemptOperation=keyof AttemptContracts;
 export type Attempt=AttemptContracts['get_attempt']['response']['data'];
+type ListOperation='list_attempts'|'list_attempt_history';
 export type SubmissionReceipt=Pick<Attempt,'id'> & {operation_id:string;snapshot_digest:string};
 export type SubmissionStatus=
   | {state:'SUBMITTED';attempt:Attempt;result:null}
   | {state:'COMPLETED';attempt:Attempt;result:NonNullable<Attempt['result']>};
 export const attemptPollDelaysMs=[1000,2000,4000] as const;
 type Options<K extends AttemptOperation>={signal?:AbortSignal}
-  & (K extends 'create_attempt'|'list_attempts'?{id?:never}:{id:string})
+  & (K extends 'create_attempt'|ListOperation?{id?:never}:{id:string})
   & (AttemptContracts[K]['request'] extends never?{body?:never}:{body:AttemptContracts[K]['request']})
   & (typeof attemptOperations[K]['receipt'] extends true?{idempotencyKey:string}:{idempotencyKey?:never})
-  & (K extends 'list_attempts'?{query?:{cursor?:string;page_size?:number}}:{query?:never});
+  & (K extends ListOperation?{query?:{cursor?:string;page_size?:number}}:{query?:never});
 export type AttemptResult<T>={ok:true;value:T;pending:boolean}|{ok:false;status:number|null;
   outcome:'not-sent'|'rejected'|'unknown';code:string;currentRevision?:number;reloadUrl?:string;retryAfterSeconds?:number};
 type Fetcher=(input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>;
@@ -41,7 +42,7 @@ export function createAttemptClient(fetcher:Fetcher=globalThis.fetch.bind(global
     if(!config.receipt&&options.idempotencyKey!==undefined)return fail('INVALID_REQUEST');
     if(options.query){
       const {cursor,page_size}=options.query;
-      if(operation!=='list_attempts'||Object.keys(options.query).some(k=>k!=='cursor'&&k!=='page_size')
+      if((operation!=='list_attempts'&&operation!=='list_attempt_history')||Object.keys(options.query).some(k=>k!=='cursor'&&k!=='page_size')
         ||(cursor!==undefined&&(!cursor.length||cursor.length>1024))
         ||(page_size!==undefined&&(!Number.isInteger(page_size)||page_size<1||page_size>100)))return fail('INVALID_REQUEST');
       const query=new URLSearchParams();

@@ -1,7 +1,7 @@
 """Pinned R03 numerical rules + R03A status composition, with durable numeric cache."""
 import hashlib
 import json
-from . import _r03_v1 as r03, _r03a_v1 as r03a
+from . import _r03_v1 as r03, completion_grades as r03a
 
 
 def encoded(value):

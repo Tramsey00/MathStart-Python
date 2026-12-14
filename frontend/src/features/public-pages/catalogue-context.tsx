@@ -3,7 +3,7 @@ export interface CatalogueItem { title: string; slug: string; order: number; des
 export interface CatalogueSubject extends CatalogueItem { grade: string }
 export interface CatalogueSection extends CatalogueSubject { subject: string }
 export interface CatalogueTopic extends CatalogueSection { section: string; url: string }
-export interface PublicCatalogue { grades: CatalogueItem[]; subjects: CatalogueSubject[]; sections: CatalogueSection[]; topics: CatalogueTopic[] }
+export interface PublicCatalogue { assistedTopics?: string[]; grades: CatalogueItem[]; subjects: CatalogueSubject[]; sections: CatalogueSection[]; topics: CatalogueTopic[] }
 const Context = createContext<PublicCatalogue | null>(null);
 export function PublicCatalogueProvider({ catalogue, children }: { catalogue: PublicCatalogue; children: ReactNode }) {
   return <Context.Provider value={catalogue}>{children}</Context.Provider>;

@@ -8,7 +8,12 @@ import addFormats from 'ajv-formats';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const dto=JSON.parse(readFileSync(resolve(root,'specs/progress/schemas/read-v1.schema.json'),'utf8'));
 const policy=JSON.parse(readFileSync(resolve(root,'specs/progress/http-n012-v1.json'),'utf8'));
-const operations=policy.operations.filter(o=>o.tag==='Progress');
+const account=JSON.parse(readFileSync(resolve(root,'specs/progress/account-progress-n015-v1.json'),'utf8'));
+for (const [name,schema] of Object.entries(account.$defs)) {
+  if (Object.hasOwn(dto.$defs,name)) throw Error('Account Progress schema overrides '+name);
+  dto.$defs[name]=schema;
+}
+const operations=[...policy.operations,...account.operations].filter(o=>o.tag==='Progress');
 const names=[...new Set(operations.flatMap(o=>[o.request,o.response]).filter(Boolean).concat(
   ['ConflictEnvelope','AuthenticationError','ForbiddenError','BadRequestError',
    'NotFoundError','RateLimitError','UnavailableError']))];

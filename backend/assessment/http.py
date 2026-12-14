@@ -7,6 +7,7 @@ from backend.infrastructure.http import transport as wire
 from backend.infrastructure.http.contracts import document
 from .attempts import AttemptService, identifier
 from .finalization import FinalizationService
+from .history import list_attempt_history
 from .practice_flow import PracticeFlow
 
 
@@ -14,8 +15,9 @@ def install(app, identity_service, signer, public_release, *, public_page=None):
     service = AttemptService(identity_service, signer, public_release=public_release, public_page=public_page)
     finalization = FinalizationService(service)
     install_practice_flow(app, identity_service, PracticeFlow(service, finalization))
-    operations = [row for row in document('specs/api/http-policy-v1.json')['operations']
-                  if row['tag'] == 'Attempts']
+    history = document('specs/api/schemas/attempt-history-v1.addendum.json')['operation']
+    operations = [history, *(row for row in document('specs/api/http-policy-v1.json')['operations']
+                             if row['tag'] == 'Attempts')]
     paths = {}
     for operation in operations:
         paths.setdefault(operation['path'], {})[operation['method'].upper()] = operation
@@ -29,6 +31,9 @@ def install(app, identity_service, signer, public_release, *, public_page=None):
             if config is None:
                 raise wire.invalid()
             operation = config['operation_id']
+            if operation == 'list_attempt_history':
+                data, pagination = await run_in_threadpool(list_attempt_history, service, identity, request.query_params)
+                return wire.success(request, data, pagination=pagination, schema=config['response'])
             if operation == 'list_attempts':
                 data, pagination = await run_in_threadpool(service.list, identity, request.query_params)
                 return wire.success(request, data, pagination=pagination, schema=config['response'])

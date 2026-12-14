@@ -74,6 +74,8 @@ def validation_data(row):
             split_equation_spec(template, spec)
         except CheckerSpecError as error:
             raise BankError(str(error)) from None
+    if 'solution_figure' in row:
+        spec['solution_figure'] = row['solution_figure']
     if template.practice:
         spec['practice_hint'] = row['practice_hint']
     return {
@@ -86,12 +88,16 @@ def validation_data(row):
     }
 
 
-def validate_row(row, *, topic_slice=False):
+def validate_row(row, *, topic_slice=False, edition=False):
     required = {'code', 'version', 'topic', 'schema', 'difficulty', 'statement', 'primary',
                 'secondary', 'provenance', 'answer', 'variants', 'solution'}
+    if edition:
+        required |= {'card', 'catalogue'}
+        if isinstance(row, dict) and 'solution_figure' in row:
+            required.add('solution_figure')
     if (not isinstance(row, dict) or row.keys() - {"checker", "practice_hint"} != required or not code_value(row['code'])
             or type(row['version']) is not int or not 1 <= row['version'] < 2**31
-            or not isinstance(row['topic'], str) or row['topic'] not in TOPICS
+            or not isinstance(row['topic'], str) or (not edition and row['topic'] not in TOPICS)
             or not isinstance(row['schema'], str) or row['schema'] not in TEMPLATES
             or type(row['difficulty']) is not int or row['difficulty'] not in DIFFICULTY_BANDS
             or not text_value(row['statement'], 2000) or not text_value(row['provenance'], 255)
@@ -101,18 +107,18 @@ def validate_row(row, *, topic_slice=False):
             or not isinstance(row['variants'], list) or not isinstance(row['solution'], list)
             or not row['solution'] or not all(text_value(step, 512) for step in row['solution'])):
         raise BankError('Invalid exercise fields or unknown input schema')
-    if PRIMARY_TOPICS.get(row['primary']) != row['topic']:
+    if not edition and PRIMARY_TOPICS.get(row['primary']) != row['topic']:
         raise BankError('Primary skill belongs to a different pilot lesson')
     template = TEMPLATES[row['schema']]
     if template.practice_kind:
         if template.retry_flow:
-            if not topic_slice or row['topic'] not in PRACTICE_TOPICS:
+            if not edition and (not topic_slice or row['topic'] not in PRACTICE_TOPICS):
                 raise BankError('Retry practice templates require the two-topic slice')
         elif PRACTICE_V2_SCHEMAS.get(row['code']) != row['schema']:
             raise BankError('Practice v2 requires its assigned template')
         if 'checker' in row:
             raise BankError('Practice requires the standard integer checker')
-        if template.retry_flow and not all(
+        if template.retry_flow and template.answer_form == 'INTEGER' and not all(
                 isinstance(value, str) and re.fullmatch(r'[+−-]?[0-9]+', value)
                 for value in (row['answer'], *row['variants'])):
             raise BankError('Retry practice requires integer answer keys')
@@ -174,16 +180,25 @@ def read_package(path, *, include_scope=False):
         raise BankError('Oversized bank package')
     data = decode_json(raw)
     required = {'bank_version', 'exercises'}
+    if isinstance(data, dict) and data.get('bank_version') == 'grades-5-10-v1':
+        required.add('knowledge')
     if (not isinstance(data, dict) or not required <= data.keys() <= required | {'archive'}
             or data['bank_version'] not in {'pilot-v1', 'practice-v2-slice', PRACTICE_TOPIC_SLICE,
-                                            PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY}
+                                            PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY, 'grades-5-10-v1'}
             or not isinstance(data['exercises'], list)
             or not isinstance(data.get('archive', []), list)):
         raise BankError('Unknown or malformed pilot bank package')
     rows, archive = data['exercises'], data.get('archive', [])
     bank_version = data['bank_version']
     scoped = bank_version != 'pilot-v1'
-    if bank_version == PRACTICE_TOPIC_SLICE:
+    if bank_version == 'grades-5-10-v1':
+        from backend.knowledge.vocabulary import LABELS
+        if (sha256(raw).hexdigest() != 'fc03e8605c4bf36a58e4f58f848fd048be6b30b3c99dad793a7d236f821819d4'
+                or data['knowledge'] != {k: list(v) for k, v in LABELS.items()}):
+            raise BankError('Unrecognized grades 5–10 edition')
+        from .edition import validate_edition
+        coverage = validate_edition(rows, archive)
+    elif bank_version == PRACTICE_TOPIC_SLICE:
         coverage = validate_practice_topics(rows, archive)
     elif bank_version in (PRACTICE_COORDINATE_COPY, PRACTICE_FORMULA_COPY):
         coverage = validate_practice_copy(rows, archive, coordinate_only=bank_version == PRACTICE_COORDINATE_COPY)
