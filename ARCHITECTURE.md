@@ -1,13 +1,13 @@
 # Архитектура MathStart
 
-## Текущее состояние интеграции — 14.12.2026
+## Текущее состояние интеграции — 15.12.2026
 
-В main объединены 263 темы 5–10 классов (PR #63/#62/#75/#77/#71/#74), MS-T011 и MS-N007–MS-N014.
+В main объединены 263 темы 5–10 классов (PR #63/#62/#75/#77/#71/#74), MS-T011 и MS-N007–MS-N015.
 Content владеет canonical URL и публикациями. Выведенные учебные адреса возвращают 404.
 Технические HTTPS/auth redirects сохраняются. Публичная самопроверка отделена
 от авторизованных попыток и не повышает mastery. MS-T010 и N006/N020 находятся в [backlog](docs/backlog/README.md).
 
-В [кандидате MS-N015](https://github.com/Tramsey00/MathStart-Python/pull/105)
+В [MS-N015](https://github.com/Tramsey00/MathStart-Python/pull/105)
 Assessment отдаёт практику текущих версий и историю владельца. Progress строит
 [bank-mastery-v2](specs/progress/bank-mastery-v2.md) для кабинета отдельно от глобальной проекции N012.
 Владение классом — среднее по навыкам. Самостоятельное решение даёт полный зачёт,
@@ -414,10 +414,10 @@ budget/privacy решения и redacted evidence.
 
 Diagnostic <=10 items; skip/reveal не дают fake independent evidence.
 Adaptive читает weak prerequisites, depth <=2, deterministic selection/reasons,
-limits и repeat policy из ТЗ. Practice сохраняет origin/target/return context,
+только свежие задания по [general-v1](specs/api/adaptive-n016.md). Practice сохраняет origin/target/return context,
 одну active session, immutable выбранные items, counters/status. Refresh/next/
 finish idempotent. No candidate не вызывает бесконечный цикл; архивный origin
-возвращает к published parent/catalogue. Success и max7/streak правила проверяет
+возвращает к published parent/catalogue. Серию двух успехов и лимит 2–3 заданий проверяет
 сервер. Practice results проходят обычный Assessment → Progress path.
 
 ## Данные, эксплуатация и проверки

@@ -13,6 +13,8 @@ from .practice_flow import PracticeFlow
 
 def install(app, identity_service, signer, public_release, *, public_page=None):
     service = AttemptService(identity_service, signer, public_release=public_release, public_page=public_page)
+    from backend.adaptive_practice.routes import install as install_adaptive
+    install_adaptive(app, service)
     finalization = FinalizationService(service)
     install_practice_flow(app, identity_service, PracticeFlow(service, finalization))
     history = document('specs/api/schemas/attempt-history-v1.addendum.json')['operation']

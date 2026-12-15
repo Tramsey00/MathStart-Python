@@ -257,7 +257,10 @@ HTML/scripts и с fallback. Product LLM: общий deadline 12 s, ≤2 model c
 deadline. Budget exhausted → safe fallback, никакого скрытого третьего вызова. Provider/model/pricing и
 общий денежный лимит TBD до live smoke; model identifier и actual token usage фиксируются, стоимость
 не выдумывается. Product AI действительно вызывается в отдельном live acceptance, хотя core и CI
-работают offline. Диагностика: ≤10 заданий, по одному PRIMARY skill в топологическом порядке. Skip
+работают offline. Общая диагностика 5–10 по [general-v1](../api/adaptive-n016.md)
+включает до 10 заданий независимо от класса профиля. Приоритет первичного охвата
+всех классов, затем уточнение ошибок. Рекомендация класса при самостоятельных ответах
+во всех классах и двух ошибках в одном. Skip
 нейтрален; помощь снижает независимость, reveal запрещает diagnostic correct credit. Выбор
 опубликованного supported упражнения фиксируется до отправки клиенту. Завершение или повтор next
 не создаёт новый item. Onboarding не блокируется навечно при unsupported/no candidate: сохраняется
@@ -270,13 +273,13 @@ confidence<30 диагностический выбор начинает с 2, �
 mode; фиксируются reason/policy version/candidate IDs. Среди подходящих candidates предпочесть
 PRIMARY target и наибольшую mapped importance; для глубокой диагностики STEP_BY_STEP, для быстрой
 FINAL_ANSWER; затем difficulty ближе к нижней границе, code, version. Не использовать случайный
-неповторяемый порядок без seed. Исключаются последние 10 exercise IDs и текущие session items. При
-исчерпании обычного pool допускается repeat с reason REPEAT_POOL_EXHAUSTED и без повторного
-positive. Диагностика исключает revealed versions. Если допустимого кандидата нет — NO_CANDIDATE с
-доступным возвратом, без бесконечного цикла и без подмены unsupported задачей. PracticeSession:
-один active на user; target и origin_topic immutable. Успех: три последовательных independent correct на
-различных versions, либо mastery≥70/confidence≥60 после хотя бы одного session item. Лимит семь
-items, включая skip; wrong/help/reveal/unsupported/skip сбрасывают streak. Exit reasons SUCCESS,
+неповторяемый порядок без seed. Для добровольной тренировки нужны все пройденные
+актуальные PRIMARY задания навыка в классе темы и минимум две свежие задачи основ глубины 1–2.
+Повторов нет, последние 10 ID исключены. Диагностика также исключает раскрытые версии.
+Одна активная сессия на ученика, цель и исходная тема неизменны. Успех тренировки после
+двух самостоятельных верных ответов подряд. Иначе третье задание при наличии, максимум три
+с учётом пропусков. Ошибка, помощь, раскрытие, unsupported и пропуск прерывают серию.
+Exit reasons SUCCESS,
 LIMIT_REACHED, NO_CANDIDATE, ABANDONED. Next/finish idempotent; refresh восстанавливает текущий
 item. При архивном origin возврат на опубликованного parent/catalogue, без 404-тупика. Простыми
 словами: Tutor помогает безопасно, не выдавая ответ незаметно. Adaptive Practice выбирает короткую
@@ -448,8 +451,7 @@ OD-08 / Вызовы Product §10
 12s общий deadline;≤2calls/action, retries внутри него
 Ограничить ожидание и обеспечить fallback
 OD-09 / Diagnostic/Adaptive/Practice §10
-Diagnostic≤10; depth2; confidence30; mastery bands40/70; последние 10 excluded; streak3 или
-mastery70/confidence60 после 1item; max7; oneactive
+Diagnostic≤10; depth2; confidence30; mastery bands40/70; последние 10 excluded; два самостоятельных успеха подряд, 2–3 свежих задания, одна сессия
 Сохранить воспроизводимую учебную семантику
 OD-10 / Pagination/poll API §11
 default20/max100; poll1/2/4s затем manual retry

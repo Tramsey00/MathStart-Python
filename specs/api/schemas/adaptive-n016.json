@@ -1,0 +1,237 @@
+{
+  "$defs": {
+    "AdaptiveCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "enum": [
+            "test",
+            "train",
+            "skip",
+            "next",
+            "abandon"
+          ]
+        },
+        "vid": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "token",
+        "action"
+      ]
+    },
+    "AdaptiveItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "enum": [
+            null,
+            "correct",
+            "wrong",
+            "skip",
+            "help",
+            "unsupported"
+          ]
+        }
+      },
+      "required": [
+        "grade",
+        "title",
+        "url",
+        "result"
+      ]
+    },
+    "AdaptiveOffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "vid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "exercise": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "grade",
+        "vid",
+        "name",
+        "skill",
+        "exercise"
+      ]
+    },
+    "AdaptiveRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "enum": [
+            null,
+            "SUCCESS",
+            "LIMIT_REACHED",
+            "NO_CANDIDATE",
+            "ABANDONED"
+          ]
+        },
+        "back": {
+          "type": "string"
+        },
+        "grade": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AdaptiveItem"
+          },
+          "maxItems": 10
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicExerciseDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "end",
+        "back",
+        "grade",
+        "items",
+        "exercise"
+      ]
+    },
+    "AdaptiveResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "token": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "run": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdaptiveRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "diagnostic": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdaptiveRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "offers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/AdaptiveOffer"
+              }
+            }
+          },
+          "required": [
+            "token",
+            "run",
+            "diagnostic",
+            "offers"
+          ]
+        }
+      },
+      "required": [
+        "meta",
+        "data"
+      ]
+    }
+  }
+}

@@ -118,6 +118,7 @@ def runtime_dto():
     if practice.keys() & definitions.keys():
         raise ValueError("Practice flow schema overrides an existing DTO")
     definitions.update(practice)
+    definitions.update(document("specs/api/schemas/adaptive-n016.json")["$defs"])
     history = document("specs/api/schemas/attempt-history-v1.addendum.json")["$defs"]
     if history.keys() & definitions.keys():
         raise ValueError("Attempt history schema overrides an existing DTO")

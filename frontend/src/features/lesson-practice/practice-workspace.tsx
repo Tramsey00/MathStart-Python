@@ -1,3 +1,4 @@
+import {LessonOffer} from './adaptive-api';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PilotStatus, PublicExercise } from '../../shared/exercise/dispatcher';
 import { BankFigure } from './bank-figure';
@@ -118,7 +119,8 @@ function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onS
   </section>;
 }
 
-export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange }: {
+export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange, guided }: {
+  guided?:boolean;
   exercises: PublicExercise[]; owner: string; selected: string | null; highlightEquation: boolean;
   choose: (id: string) => void; onSessionChange: () => void;
 }) {
@@ -157,5 +159,8 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
     </div>
     {exercises.map(exercise => <PracticeWorkspaceTask key={exercise.exercise_version.id}
       exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
+    {!guided && current && !['assisted','independent'].includes(current.pilot_status ?? '')
+      && ['assisted','independent'].includes(statuses[current.id] ?? '') &&
+      <LessonOffer key={current.id} owner={owner} vid={current.exercise_version.id}/>}
   </div>;
 }

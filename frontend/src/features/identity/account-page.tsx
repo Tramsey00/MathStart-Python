@@ -1,3 +1,4 @@
+import {Adaptive} from '../lesson-practice/adaptive';
 import {PasswordChangeForm} from './password-change-form';
 import {lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {AuthModeTransition} from './auth-mode-transition';
@@ -143,8 +144,8 @@ export function AccountPage(){
  {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
  <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>
  <Link to="/account/?section=progress" className="identity-secondary">Посмотреть прогресс</Link>
- {!user.onboarding_complete&&<p className="identity-hint">Диагностика пока недоступна.</p>}
  </div>
+ <Adaptive key={user.id} owner={String(user.id)}/>
  </section>}
  {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}
  {section==='progress'&&<AccountProgress key={user.id+'-'+user.selected_grade_id} gradeId={user.selected_grade_id}/>}

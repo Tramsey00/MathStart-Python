@@ -1,0 +1,10 @@
+.adaptive,.adaptive-report,.adaptive-offer { display:grid; gap:1rem; min-width:0; overflow-wrap:anywhere; justify-items:start }
+.adaptive { padding-block:1.5rem; border-top:1px solid var(--border); scroll-margin-top:6rem }
+.adaptive .practice-workspace,.adaptive-report,.adaptive-grade { width:100%; min-width:0 }
+.adaptive-grade { display:grid; grid-template-columns:5.5rem 1fr; gap:1rem; padding-block:.8rem; border-bottom:1px solid var(--border) }
+.adaptive-grade small { display:block; margin-block:.3rem; color:var(--muted-foreground) }
+.adaptive-grade a { color:inherit; text-decoration:underline; text-underline-offset:.2em }
+.adaptive-grade p+p { margin-top:.8rem }
+.adaptive-offer { padding:1rem; background:var(--muted); border-radius:var(--radius) }
+.adaptive-offer button { min-height:44px; padding-inline:1rem }
+.practice-workspace > .adaptive-offer { grid-column:1 / -1 }
