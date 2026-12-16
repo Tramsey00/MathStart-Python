@@ -1,6 +1,6 @@
 # Задачи MathStart
 
-## Текущее состояние — 15.12.2026
+## Текущее состояние — 17.12.2026
 
 MS-T011 принята Русланом 18.11.2026 (дерево `0edef4c8549359a1a2af73807a7ff000e68eed1f`, локальный source `c63edfa`, опубликованный `a8dc0b2`, локальный выпуск на момент передачи `ms-t011-c63edfa-20261118`). [PR #85](https://github.com/Tramsey00/MathStart-Python/pull/85) вошёл в main. MS-N007–MS-N014 также вошли в main (#87, #89, #91, #93, #95, #99, #101, #97). MERGED фиксирует только интеграцию исходников.
 
@@ -63,7 +63,7 @@ BLOCKED_DECISION сопровождаются причиной. Merge фикси
 | 18 | MS-N013 — Atomic Analysis → Progress и аудит persisted loop | MERGED | MS-N012 | [SKILL.md](../../skills/tasks/0013-evidence-finalization/SKILL.md) | Реальная PG история объясняет каждый state change; retry не дублирует evidence; leak/owner/transaction boundaries доказаны. |
 | 19 | MS-N014 — Четыре exercise UI, typed steps и help/reveal recovery | MERGED | MS-N013, MS-T009 | [SKILL.md](../../skills/tasks/0014-exercise-ui/SKILL.md) | Все четыре режима работают с реальным backend, no secret in HTML/JSON/JS/network до reveal, новый attempt не сбрасывает exposure. Публичная самопроверка без LLM доступна без входа и не создаёт attempts/mastery. Задания с помощником для гостя размыты и неинтерактивны; сервер запрещает guest submit/LLM calls. |
 | 20 | MS-N015 — Прогресс, история и завершение onboarding | MERGED | MS-N014 | [SKILL.md](../../skills/tasks/0015-progress-history/SKILL.md) | UI точно отражает server state и explanation; reading/XP не дают mastery; diagnostic placeholder не имитирует готовую N016. |
-| 21 | MS-N016 — Диагностика и adaptive practice с возвратом | READY_FOR_REVIEW | MS-N015 | [SKILL.md](../../skills/tasks/0016-diagnostic-practice/SKILL.md) | Общая диагностика 5–10 до 10 заданий, класс по двум ошибкам при полном охвате, добровольные 2–3 свежих задания основ после полного прохождения навыка, нейтральные пропуски и возврат. |
+| 21 | MS-N016 — Диагностика и adaptive practice с возвратом | READY_FOR_REVIEW | MS-N015 | [SKILL.md](../../skills/tasks/0016-diagnostic-practice/SKILL.md) | Общая диагностика 5–10 до 10 заданий, класс по двум ошибкам при полном охвате, добровольные 2–3 свежих задания основ после полного прохождения навыка, подтверждённый пропуск в диагностике считается ошибкой без изменения Progress, возврат к теме. |
 | 22 | MS-N017 — Product LLM provider, AIRun и безопасный fallback | PLANNED | MS-N016 | [SKILL.md](../../skills/tasks/0017-product-provider/SKILL.md) | Обычные tests offline; bad output не создаёт strong negative; actual metadata без PII, provider outage не скрывает working core. |
 | 23 | MS-N018 — Tutor policy, reviewed hint bank и conversations UI | PLANNED | MS-N017 | [SKILL.md](../../skills/tasks/0018-tutor/SKILL.md) | No pre-reveal arbitrary mathematical prose leakage; exact context budgets, user/version scope и correct exposure; frontend не bypass-ит сервер. |
 | 24 | MS-N019 — Golden evaluation Analyzer/Tutor и safety gates | PLANNED | MS-N018 | [SKILL.md](../../skills/tasks/0019-product-evaluation/SKILL.md) | Сохранены количественные product thresholds/cohorts; failed/timeouts не исключены; модель/prompt/schema/version и бюджет указаны; результаты одного SHA не присвоены другому. |

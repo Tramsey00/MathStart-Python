@@ -1,9 +1,10 @@
-"""Pure rules for general-v1. No persistence or knowledge writes."""
+"""Versioned diagnostic and practice rules. No persistence or knowledge writes."""
 from collections import Counter
 from graphlib import TopologicalSorter
 
 GRADES = range(5, 11)
-VERSION = 'general-v1'
+LEGACY = 'general-v1'
+VERSION = 'general-v2'
 
 
 def foundations(target, graph):
@@ -11,9 +12,14 @@ def foundations(target, graph):
     return {**{k: 2 for p in direct for k in graph.get(p, ())}, **dict.fromkeys(direct, 1)}
 
 
-def recommend(items):
+def diagnostic_errors(items, policy):
+    counted = ('wrong', 'skip') if policy == VERSION else ('wrong',)
+    return Counter(i['grade'] for i in items if i['result'] in counted)
+
+
+def recommend(items, policy=VERSION):
     checked = {i['grade'] for i in items if i['result'] in ('correct', 'wrong')}
-    errors = Counter(i['grade'] for i in items if i['result'] == 'wrong')
+    errors = diagnostic_errors(items, policy)
     if checked == set(GRADES):
         return next((g for g in GRADES if errors[g] >= 2), None)
 
@@ -25,10 +31,10 @@ def stop(items, target):
         return 'LIMIT_REACHED'
 
 
-def ordered(pool, graph, scores, items, target=None):
+def ordered(pool, graph, scores, items, target=None, *, policy=VERSION):
     counts = Counter(i['grade'] for i in items)
     skills = Counter(i['skill'] for i in items)
-    errors = Counter(i['grade'] for i in items if i['result'] == 'wrong')
+    errors = diagnostic_errors(items, policy)
     checked = {i['grade'] for i in items if i['result'] in ('correct', 'wrong')}
     depth = foundations(target, graph)
     ranks = {}

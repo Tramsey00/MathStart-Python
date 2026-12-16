@@ -88,8 +88,10 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
   return { completed, acceptStatus, sessionChanged };
 }
 
-function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
-  exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
+export type DiagnosticStep = {token:string; position:number; onBusy:(busy:boolean)=>void};
+
+function PracticeWorkspaceTask({ diagnostic, exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
+  diagnostic?: DiagnosticStep | undefined; exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
   onSessionChange: () => void; onStatus: (id: string, status: PilotStatus | null) => void;
 }) {
   const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange);
@@ -114,13 +116,13 @@ function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onS
         {exercise.practice_card?.figure && <BankFigure figure={exercise.practice_card.figure}/>}
       </header>
       <PracticeFlowEditor exercise={exercise} owner={owner} open={active} emptyAnswerMessage="Введите ответ" trailingResultCheckmark
-        onCompletion={acceptStatus} onSessionChange={sessionChanged}/>
+        diagnostic={diagnostic} onCompletion={acceptStatus} onSessionChange={sessionChanged}/>
     </div>
   </section>;
 }
 
-export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange, guided }: {
-  guided?:boolean;
+export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange, guided, diagnostic }: {
+  guided?:boolean; diagnostic?:DiagnosticStep | undefined;
   exercises: PublicExercise[]; owner: string; selected: string | null; highlightEquation: boolean;
   choose: (id: string) => void; onSessionChange: () => void;
 }) {
@@ -138,7 +140,7 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
         const status = Object.hasOwn(statuses, exercise.id) ? statuses[exercise.id] : exercise.pilot_status;
         const taskType = practiceTaskTypesByCode.get(exercise.code);
         const title = exercise.practice_card?.title ?? (taskType ? practiceTaskTypeLabels[taskType] : 'Задание');
-        const numberedTitle = `${index + 1}. ${title}`;
+        const numberedTitle = `${diagnostic?.position ?? index + 1}. ${title}`;
         const taskId = exerciseAnchor(exercise.id);
         const completionId = taskId + '-picker-completion';
         const assisted = status === 'assisted';
@@ -158,7 +160,7 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
       })}
     </div>
     {exercises.map(exercise => <PracticeWorkspaceTask key={exercise.exercise_version.id}
-      exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
+      diagnostic={diagnostic} exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
     {!guided && current && !['assisted','independent'].includes(current.pilot_status ?? '')
       && ['assisted','independent'].includes(statuses[current.id] ?? '') &&
       <LessonOffer key={current.id} owner={owner} vid={current.exercise_version.id}/>}

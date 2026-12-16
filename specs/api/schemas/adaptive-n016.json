@@ -21,7 +21,8 @@
             "train",
             "skip",
             "next",
-            "abandon"
+            "abandon",
+            "confirm_skip"
           ]
         },
         "vid": {
@@ -32,7 +33,24 @@
       "required": [
         "token",
         "action"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "action": {
+            "const": "confirm_skip"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "vid"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      }
     },
     "AdaptiveItem": {
       "type": "object",
@@ -63,7 +81,8 @@
             "wrong",
             "skip",
             "help",
-            "unsupported"
+            "unsupported",
+            "unavailable"
           ]
         }
       },
@@ -160,6 +179,20 @@
               "type": "null"
             }
           ]
+        },
+        "policy": {
+          "enum": [
+            "general-v1",
+            "general-v2"
+          ]
+        },
+        "error_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
         }
       },
       "required": [
@@ -168,7 +201,9 @@
         "back",
         "grade",
         "items",
-        "exercise"
+        "exercise",
+        "policy",
+        "error_count"
       ]
     },
     "AdaptiveResponse": {

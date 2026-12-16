@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type {DiagnosticStep} from './practice-workspace';
 import { createApiClient } from '../../shared/api/client';
 import { renderFractions } from './practice-fractions';
 import { BankFigure } from './bank-figure';
@@ -53,9 +54,10 @@ class PracticeRequestError extends Error {
 
 async function exchange(path: string, signal: AbortSignal, operation?: {
   body: Check['body']; owner: string;
-}, expectedOwner?: string): Promise<SubmittedWork> {
+}, expectedOwner?: string, diagnosticToken?: string): Promise<SubmittedWork> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (expectedOwner !== undefined) headers['X-Practice-Owner'] = expectedOwner;
+  if (diagnosticToken) headers['X-Diagnostic-Step'] = diagnosticToken;
   if (operation) {
     const current = await identity.call('get_me', { signal });
     if (!current.ok) throw new PracticeRequestError(current.error.status ?? 503);
@@ -176,9 +178,10 @@ export function PracticeCheckmark() {
 }
 
 export function PracticeFlowEditor({
-  exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
+  diagnostic, exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
 }: {
   exercise: PublicExercise; owner: string; open: boolean; emptyAnswerMessage?: string; trailingResultCheckmark?: boolean;
+  diagnostic?: DiagnosticStep | undefined;
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
@@ -254,6 +257,7 @@ export function PracticeFlowEditor({
   async function run(check?: Check) {
     if (!lifetime.current || running.current) return;
     running.current = true;
+    diagnostic?.onBusy(true);
     setChecking(check?.kind ?? 'load');
     setProblem(null);
     const lifetimeSignal = lifetime.current.signal;
@@ -265,7 +269,7 @@ export function PracticeFlowEditor({
     const expectedOwner = staged ? owner : undefined;
     try {
       const next = await exchange(check ? path + check.kind + '/' : path, signal,
-        check && {body: check.body, owner}, expectedOwner);
+        check && {body: check.body, owner}, expectedOwner, check?.kind === 'assess' ? diagnostic?.token : undefined);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
       if (check?.kind === 'assess') {
@@ -357,6 +361,7 @@ export function PracticeFlowEditor({
       if (!lifetimeSignal.aborted) {
         running.current = false;
         setChecking(null);
+        diagnostic?.onBusy(false);
         if (visible.current && (focusResult || focusAnswer)) {
           requestAnimationFrame(() => {
             if (!visible.current) return;

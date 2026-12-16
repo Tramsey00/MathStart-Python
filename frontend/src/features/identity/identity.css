@@ -4,11 +4,13 @@
 @import '../public-pages/landing.css';
 @import '../public-pages/orbit.css';
 @import '../public-pages/home-materials-link.css';
+@import '../../shared/styles/math-font.css';
+@import '../lesson-practice/lesson-practice.css';
 .identity-page{min-height:100dvh;background:var(--background);color:var(--foreground);display:flex;flex-direction:column;font-family:var(--font-sans)}
 .identity-page fieldset{border:0;padding:0;margin:0;min-width:0}
-.identity-page input,.identity-page select{font:inherit;color:var(--foreground);background:var(--background)}
+.identity-page input:where(:not(.practice-section *)),.identity-page select:where(:not(.practice-section *)){font:inherit;color:var(--foreground);background:var(--background)}
 .identity-page button,.identity-page a{touch-action:manipulation}
-.identity-page :is(button,a,input:not(.login-field input),select):focus-visible{outline:2px solid var(--ring);outline-offset:4px}
+.identity-page :is(button,a,input:not(.login-field input),select):where(:not(.practice-section *)):focus-visible{outline:2px solid var(--ring);outline-offset:4px}
 .identity-page button:disabled{opacity:.55;cursor:default}
 .identity-hint{font-size:13px;line-height:1.65;color:var(--muted-foreground);margin:10px 0 22px}
 .identity-lead{color:var(--muted-foreground);font-size:14px;line-height:1.65;margin:0 0 26px}

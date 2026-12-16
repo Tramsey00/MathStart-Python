@@ -79,6 +79,9 @@ def exercise_loop(engine, package):
     for _ in range(10):
         solve(a['run']['exercise'])
         cmd = dict(action='next', token=a['token'])
+        if not a['run']['name'] and len(a['run']['items']) == 1:
+            # A second tab confirmed after the first tab submitted a correct answer.
+            cmd.update(action='confirm_skip', vid=a['run']['exercise']['exercise_version']['id'])
         a = call(cmd)
         assert call(cmd) == a
     assert a['run']['end'] == 'LIMIT_REACHED'
@@ -143,8 +146,8 @@ def exercise_loop(engine, package):
             csrf = client.get('/api/v1/auth/csrf/').json()['data']['csrf_token']
             headers = {'X-CSRFToken':csrf, 'Origin':ORIGIN, 'X-Practice-Owner':str(user.user_id)}
             assert client.get(path, headers={**headers, 'X-Practice-Owner':str(owner)}).status_code==401
-            def post(action, token):
-                reply = client.post(path, headers=headers, json=dict(action=action,token=token))
+            def post(action, token, **extra):
+                reply = client.post(path, headers=headers, json=dict(action=action,token=token, **extra))
                 assert reply.status_code==200, reply.status_code
                 return reply.json()['data']
             current = post('test', None)
@@ -153,12 +156,25 @@ def exercise_loop(engine, package):
                 transition(db, user.user_id, catalogue, dict(action='abandon',token=current['token']))
                 db.rollback()
                 assert db.scalar(sa.select(runs.c.active).where(runs.c.owner==user.user_id))
-            for _ in range(6):
-                current = post('skip', current['token'])
+            assert current['run']['policy']=='general-v2'
+            assert post('next', current['token'])==current
+            assert client.post(path, headers=headers, json=dict(action='skip',token=current['token'])).status_code==400
+            assert client.post(path, headers=headers, json=dict(
+                action='confirm_skip',token=current['token'],vid=str(uuid4()))).status_code==400
+            def confirm(snapshot):
+                vid = snapshot['run']['exercise']['exercise_version']['id']
+                return post('confirm_skip', snapshot['token'], vid=vid)
+            for n in range(6):
+                previous = current
+                current = confirm(previous)
+                assert confirm(previous)==current
+                assert current['run']['error_count']==n+1
+                assert current['run']['items'][n]['result']=='skip'
             assert {i['grade'] for i in current['run']['items'][:6]}==set(range(5,11))
             if grade['id']==5:
                 for _ in range(4):
-                    current = post('skip', current['token'])
+                    current = confirm(current)
+                assert current['run']['error_count']==10
                 assert current['run']['end']=='LIMIT_REACHED'
             else:
                 current = post('abandon', current['token'])

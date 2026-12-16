@@ -12,8 +12,14 @@ from backend.progress.models import state
 from .rules import GRADES
 
 
-def verdict(db, owner, vid):
+def verdict(db, owner, vid, *, diagnostic=False):
     a, r = attempt.c, analysis_record.c
+    # Check before reading the verdict. Finalization switches SUBMITTED to
+    # COMPLETED atomically, so a commit between these reads cannot look empty.
+    if diagnostic and db.scalar(sa.select(a.id).where(
+            a.user_id == owner, a.version_id == UUID(vid), a.state == 'SUBMITTED').limit(1)):
+        from backend.assessment.attempts import conflict
+        raise conflict()
     row = db.execute(sa.select(r.result, r.progress_event, r.eligibility, a.id)
         .select_from(attempt.join(analysis_record, a.id == r.attempt_id))
         .where(a.user_id == owner, r.user_id == owner, a.version_id == UUID(vid), a.state == 'COMPLETED')

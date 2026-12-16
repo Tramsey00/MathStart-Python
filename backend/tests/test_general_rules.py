@@ -1,6 +1,6 @@
 """General diagnostics and foundation selection."""
 import unittest
-from backend.adaptive_practice.rules import GRADES, eligible, ordered, recommend, stop
+from backend.adaptive_practice.rules import GRADES, LEGACY, VERSION, diagnostic_errors, eligible, ordered, recommend, stop
 
 
 def task(g, k, d=2):
@@ -27,10 +27,30 @@ class GeneralRules(unittest.TestCase):
     def test_no_inference_from_help_or_missing_coverage(self):
         items = [dict(grade=g, result='wrong') for g in GRADES]
         self.assertIsNone(recommend(items))
-        for result in ('help', 'skip', 'unsupported'):
+        for result in ('help', 'unavailable', 'unsupported'):
             self.assertIsNone(recommend(items+[dict(grade=5, result=result)]))
             self.assertIsNone(recommend([dict(grade=5, result='wrong')]*2+[dict(grade=6,result=result)]))
         self.assertIsNone(recommend([]))
+
+    def test_confirmed_skip_only_counts_in_new_diagnostics(self):
+        items = [dict(grade=g, skill=str(g), result='wrong' if g==7 else 'correct') for g in GRADES]
+        items.append(dict(grade=7, skill='other', result='skip'))
+        self.assertEqual(recommend(items, VERSION), 7)
+        self.assertIsNone(recommend(items, LEGACY))
+        self.assertEqual(diagnostic_errors(items, LEGACY)[7], 1)
+        self.assertEqual(diagnostic_errors(items, VERSION)[7], 2)
+        skipped = [dict(i, result='skip') for i in items]
+        self.assertIsNone(recommend(skipped, VERSION))
+        self.assertEqual(sum(diagnostic_errors(skipped, VERSION).values()), len(items))
+        self.assertFalse(diagnostic_errors(skipped, LEGACY))
+
+    def test_skip_triggers_clarification_only_in_v2(self):
+        items = [dict(grade=g, skill='s', result='skip' if g==8 else 'help' if g==5 else 'correct') for g in GRADES]
+        pool = [task(5,'a'), task(8,'b')]
+        self.assertEqual(ordered(pool, {}, {}, items, policy=VERSION)[0]['grade'], 8)
+        self.assertEqual(ordered(pool, {}, {}, items, policy=LEGACY)[0]['grade'], 5)
+        self.assertEqual(diagnostic_errors(items, VERSION)[8], 1)
+        self.assertEqual(diagnostic_errors(items, LEGACY)[8], 0)
 
     def test_gate_is_completion_only(self):
         for n in range(5):

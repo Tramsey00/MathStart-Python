@@ -414,7 +414,7 @@ budget/privacy решения и redacted evidence.
 
 Diagnostic <=10 items; skip/reveal не дают fake independent evidence.
 Adaptive читает weak prerequisites, depth <=2, deterministic selection/reasons,
-только свежие задания по [general-v1](specs/api/adaptive-n016.md). Practice сохраняет origin/target/return context,
+только свежие задания по [general-v2](specs/api/adaptive-n016.md). Practice сохраняет origin/target/return context,
 одну active session, immutable выбранные items, counters/status. Refresh/next/
 finish idempotent. No candidate не вызывает бесконечный цикл; архивный origin
 возвращает к published parent/catalogue. Серию двух успехов и лимит 2–3 заданий проверяет

@@ -8,11 +8,24 @@ afterEach(()=>{vi.unstubAllGlobals()});
 it.each([5,6,7,8,9,10])('links to recommended grade %i', async selected=>{
   const items=[5,6,7,8,9,10,selected].map(grade=>({grade,title:'Тема '+grade,
     result:grade===selected?'wrong':'correct',url:'/materials/topic-'+grade}));
-  const run={name:null,grade:selected,items,exercise:null,end:'NO_CANDIDATE',back:'/materials'};
+  const run={policy:'general-v2',error_count:2,name:null,grade:selected,items,exercise:null,end:'NO_CANDIDATE',back:'/materials'};
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({meta:{version:'http-v1'},
     data:{token:'token',run,diagnostic:null,offers:[]}}))));
   render(<Adaptive owner="1"/>);
   expect(await screen.findByText('Рекомендуем начать с '+selected+' класса')).toBeTruthy();
   expect(screen.getAllByText(/^[0-9]+ класс$/)).toHaveLength(6);
   expect(screen.getByText('Открыть '+selected+' класс').getAttribute('href')).toBe('/materials?grade='+selected+'-klass');
+});
+
+it.each(['general-v1','general-v2'])('keeps skip history for %s', async policy=>{
+  const items=Array.from({length:10},(_,i)=>({grade:5+i%6,title:'Задание '+i,result:'skip',url:null}));
+  const error_count=policy==='general-v2'?10:0;
+  const run={policy,error_count,name:null,grade:null,items,exercise:null,end:'LIMIT_REACHED',back:'/materials'};
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({meta:{version:'http-v1'},
+    data:{token:'token',run,diagnostic:null,offers:[]}}))));
+  render(<Adaptive owner="1"/>);
+  expect(await screen.findByText(/Все задания пропущены/)).toBeTruthy();
+  expect(screen.getByText('Ошибок в диагностике — '+error_count+'. Неверных ответов — 0. Пропусков — 10.')).toBeTruthy();
+  expect(screen.queryAllByText(/засчитано как ошибка/)).toHaveLength(error_count);
+  expect(screen.queryByText(/Рекомендуем начать/)).toBeNull();
 });

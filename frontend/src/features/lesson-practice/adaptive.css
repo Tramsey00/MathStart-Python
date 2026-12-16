@@ -8,3 +8,54 @@
 .adaptive-offer { padding:1rem; background:var(--muted); border-radius:var(--radius) }
 .adaptive-offer button { min-height:44px; padding-inline:1rem }
 .practice-workspace > .adaptive-offer { grid-column:1 / -1 }
+
+.adaptive-practice {
+  container: guided / inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+.adaptive-practice .practice-workspace .practice-flow { max-width: none }
+.adaptive-practice .practice-workspace-choice { grid-column: 1 / -1 }
+@container guided (max-width: 34rem) {
+  .practice-workspace { grid-template-columns: minmax(0, 1fr) }
+  .practice-workspace-picker {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--practice-workspace-line);
+    border-start-end-radius: inherit;
+    border-end-start-radius: 0;
+  }
+}
+.adaptive-shade, .adaptive-confirm {
+  position: fixed;
+  z-index: 1100;
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+.adaptive-shade { inset: 0; background: rgb(16 18 28 / 38%) }
+.adaptive-confirm {
+  z-index: 1101;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(27rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1.25rem, 4vw, 1.625rem);
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 16%);
+  font: 400 1rem/1.5 'Golos Text', sans-serif;
+}
+.adaptive-confirm h2 { margin: 0; font-size: 1.25rem; font-weight: 600 }
+.adaptive-confirm p { margin: .625rem 0 1.25rem }
+.adaptive-confirm > div { display: flex; gap: .625rem; flex-wrap: wrap }
+.adaptive-confirm button { flex: 1 0 auto }
+.adaptive-confirm button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px }
+:is(.adaptive-shade, .adaptive-confirm):is([data-starting-style], [data-ending-style]) { opacity: 0 }
+.adaptive-confirm:is([data-starting-style], [data-ending-style]) { transform: translateY(5px) scale(.99) }
+@media (prefers-reduced-motion: reduce) {
+  .adaptive-confirm, .adaptive-shade { transition: none }
+}

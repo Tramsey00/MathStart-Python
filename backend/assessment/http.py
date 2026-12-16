@@ -96,8 +96,13 @@ def install_practice_flow(app, identity_service, flow):
             else:
                 identity_service.security.require_csrf(request)
                 body = await wire.parse_request(request, schema)
+                guard = None
+                if operation == 'assess' and 'X-Diagnostic-Step' in request.headers:
+                    from functools import partial
+                    from backend.adaptive_practice.storage import current_step
+                    guard = partial(current_step, token=request.headers['X-Diagnostic-Step'])
                 data = await run_in_threadpool(flow.mutate, identity, version_id, operation, body,
-                                               wire.request_id(request), submitted=submitted)
+                                               wire.request_id(request), submitted=submitted, step_guard=guard)
             response_schema = 'PracticeSubmittedResponse' if submitted else 'PracticeStateResponse'
             return wire.success(request, data, schema=response_schema)
         return endpoint
