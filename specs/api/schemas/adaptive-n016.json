@@ -190,6 +190,23 @@
         },
         "resume": {
           "type": "boolean"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "mastery": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "count": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "recommended": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -309,6 +326,11 @@
           "items": {
             "type": "boolean"
           }
+        },
+        "correct_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         }
       },
       "required": [
@@ -371,6 +393,12 @@
               "items": {
                 "$ref": "#/$defs/AdaptiveOffer"
               }
+            },
+            "completed": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TrainingRecord"
+              }
             }
           },
           "required": [
@@ -406,6 +434,103 @@
         "numerator",
         "denominator",
         "passed"
+      ]
+    },
+    "TrainingRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "skill": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mastered": {
+          "type": "boolean"
+        },
+        "correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "details": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "statement": {
+                "type": "string"
+              },
+              "answer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "correct": {
+                "type": "boolean"
+              },
+              "result": {
+                "enum": [
+                  null,
+                  "correct",
+                  "wrong",
+                  "skip",
+                  "help",
+                  "unsupported",
+                  "unavailable",
+                  "revealed"
+                ]
+              }
+            },
+            "required": [
+              "statement",
+              "answer",
+              "correct",
+              "result"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "grade",
+        "skill",
+        "name",
+        "at",
+        "score",
+        "mastered",
+        "correct",
+        "details"
       ]
     }
   }

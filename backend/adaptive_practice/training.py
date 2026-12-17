@@ -10,9 +10,13 @@ from backend.assessment.attempts import conflict
 from backend.assessment.training_bank import EDITION, variant
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.uow import UnitOfWork
-from backend.progress.training import completion_event
+from backend.progress.training import achievements, completion_event
+from backend.progress.bank_mastery import displayed, score
 from .rules import eligible
 from .storage import lock_owner, runs
+
+
+PLAN_SIZE = 3
 
 
 def summary(run):
@@ -61,7 +65,7 @@ def start(bank, history, command, *, restarting=False):
     topic = bank.topics[choice['topic']]
     plan = [dict(variant(choice['skill'], choice['grade'], slot, number, topic),
                  grade=choice['grade'], skill=choice['skill'], topic=topic['id'], title=topic['title'])
-            for slot in range(3)]
+            for slot in range(PLAN_SIZE)]
     return dict(policy=EDITION, target=choice['skill'], name=choice['name'], origin=origin,
                 planned=len(plan), items=[plan[0]], remaining=plan[1:], end=None)
 
@@ -122,3 +126,44 @@ def install(app, service):
     for method, suffix in [('GET', ''), ('POST', 'assess/')]:
         app.add_api_route(base+suffix, endpoint, methods=[method], include_in_schema=False)
         app.state.implemented_routes.append(dict(path=base+suffix, method=method, operation_id=method.lower()+'_training_work'))
+
+
+def dashboard(db, owner, bank, history, offers, current):
+    # One row per grade and skill, even when practice spans several topics.
+    awards = achievements(db, owner)
+    subjects = {s['id']: s['title'] for s in bank.catalogue['subjects']}
+    choices = {}
+    mastery = {}
+    for offer in offers:
+        key = offer['grade'], offer['skill']
+        if key in choices:
+            continue
+        group = bank.groups[key]
+        value = score([bank.credits[t['vid']] for t in group], False)
+        mastery[key] = 100 if key in awards else float(displayed(value.ratio))
+        names = dict.fromkeys(subjects[bank.topics[t['topic']]['subject_id']] for t in group)
+        choices[key] = dict(offer, mastery=mastery[key], recommended=mastery[key] < 100, subject=', '.join(names),
+                            count=current['planned'] if offer['resume'] else PLAN_SIZE)
+    ordered_choices = sorted(choices.values(), key=lambda o: not o['resume'])
+    completed = []
+    for row in history:
+        run = row.snapshot
+        if not run['target'] or run['end'] not in ('SUCCESS', 'LIMIT_REACHED', 'NO_CANDIDATE'):
+            continue
+        grade = run['origin']['grade']
+        key = grade, run['target']
+        event = run.get('progress_event')
+        details = []
+        for item in run['items']:
+            checks = item.get('submissions', [])
+            last = checks[-1] if checks else None
+            details.append(dict(statement=item.get('exercise', {}).get('statement', item['title']),
+                                answer=last['request']['answer'] if last else None,
+                                correct=last['correct'] if last else item['result']=='correct',
+                                result=item['result']))
+        completed.append(dict(id=str(row.id), grade=grade, skill=run['target'], name=run['name'],
+                              at=event['at'] if event else None, score=summary(run),
+                              mastered=key in awards or mastery.get(key)==100 or
+                                       (key in bank.groups and all(t['independent'] for t in bank.groups[key])),
+                              correct=sum(d['correct'] for d in details), details=details))
+    return ordered_choices, completed

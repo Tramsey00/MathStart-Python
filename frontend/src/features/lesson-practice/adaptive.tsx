@@ -6,7 +6,8 @@ import {useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-a
 
 import {AttemptHistoryRow,HistoryRow} from '../identity/account-attempt-history';
 import {CompactMaterialsAction} from '../public-pages/home-materials-link';
-import {useProgressSummary} from '../identity/progress-summary';
+import {TrainingDirectory} from './training-directory';
+import {trainingHref} from './adaptive-api';
 
 function Report({run}:{run:Run}) {
   const grade=run.grade;
@@ -50,7 +51,7 @@ function Report({run}:{run:Run}) {
 
 function TrainingResult({run}:{run:Run}) {
   const score=run.score;
-  const correct=run.answered_correctly?.filter(Boolean).length;
+  const correct=run.correct_count;
   const helped=run.items.filter(i=>i.result==='help').length;
   const revealed=run.items.filter(i=>i.result==='revealed').length;
   return <section className="training-result" aria-label="Результат тренировки">
@@ -70,14 +71,14 @@ function TrainingResult({run}:{run:Run}) {
       </p>}
       {!score.passed && <p>Для зачёта нужно 50%. Откройте навык на карте, чтобы повторить теорию и попробовать снова.</p>}
     </> : run.end && <h2>{ends[run.end]}</h2>}
-    <a className="identity-button" href="/account/?section=progress">К карте навыков</a>
+    <a href="/account/?section=progress"><CompactMaterialsAction>К карте навыков</CompactMaterialsAction></a>
   </section>;
 }
 
-export function Adaptive({owner}:{owner:string}) {
-  const {data,busy,message,send}=useAdaptive(owner);
+export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolean}) {
+  const state=useAdaptive(owner,dashboard);
+  const {data,busy,message,send}=state;
   const {sessionChanged}=useSession();
-  const {refresh}=useProgressSummary();
   const [finishing,setFinishing]=useState(false);
   const nextButton=useRef<HTMLButtonElement>(null);
   const cancelButton=useRef<HTMLButtonElement>(null);
@@ -88,9 +89,10 @@ export function Adaptive({owner}:{owner:string}) {
     if (busy || checking) return;
     const token=await send('next');
     if (token) {setFinishing(false); setConfirmToken(token)}
-    if (data?.run?.policy==='training-v1') void refresh();
   }
-  const run=data?.run;
+  const last=data?.run;
+  const run=dashboard ? (last?.name ? last : null) : last?.name ? data?.diagnostic : last;
+  const blocked=!dashboard && !!last?.name && !last.end;
   const active=run && !run.end;
   const training=run?.policy==='training-v1';
   const previous=run?.previous ?? [];
@@ -108,9 +110,15 @@ export function Adaptive({owner}:{owner:string}) {
     }),
   } : undefined;
   const report=run?.end && !run.name && run.end!=='ABANDONED' ? run : data?.diagnostic;
-  return <section className="adaptive" id="adaptive">
+  if (dashboard && (!state.playing || !run)) return <section id="adaptive" className="account-pane training-page">
+    {message && <p role="status">{message}</p>}
+    <TrainingDirectory state={state}/>
+  </section>;
+  return <section className={dashboard?'adaptive training-page':'adaptive'} id="adaptive">
+    {dashboard && <button className="training-back" type="button" disabled={busy || checking}
+      onClick={()=>state.setPlaying(false)}>← Все тренировки</button>}
     {run?.name && run.end && <TrainingResult run={run}/>}
-    <h2>{active && run.name ? 'Тренировка · '+run.name : 'Диагностика знаний · 5–10 классы'}</h2>
+    {(!dashboard || active) && <h2>{dashboard ? run?.name : 'Диагностика знаний · 5–10 классы'}</h2>}
     {message && <p role="status">{message}</p>}
     {active ? <>
       <p aria-live="polite">Задание {position}{plan && ` из ${plan.size}`}</p>
@@ -123,18 +131,19 @@ export function Adaptive({owner}:{owner:string}) {
       </div>
         : <p>Задание больше недоступно. Перейдите к следующему.</p>}
       <div className="account-learning-actions">
-        <button ref={nextButton} className="identity-button" disabled={busy || checking} onClick={()=>selected ? select(undefined) : void next()}>
-          {selected ? 'К текущему заданию' : plan && position===plan.size ? 'Завершить тренировку' : 'Далее'}
+        <button ref={nextButton} className={dashboard?'training-action':'identity-button'} disabled={busy || checking} onClick={()=>selected ? select(undefined) : void next()}>
+          {dashboard ? <CompactMaterialsAction>{selected ? 'К текущему заданию' : plan && position===plan.size ? 'Завершить тренировку' : 'Далее'}</CompactMaterialsAction> : 'Далее'}
         </button>
         {run.name && run.policy!=='training-v1' && <button className="identity-secondary" disabled={busy} onClick={()=>void send('skip')}>Пропустить</button>}
         <button className="identity-secondary" disabled={busy || checking || (!run.name && !run.exercise)} onClick={()=>{
           if (run.name) void send('abandon');
           else {setFinishing(true); setConfirmToken(data?.token ?? null)}
         }}>Завершить досрочно</button>
-      </div></> : <>
+      </div></> : !dashboard && <>
       {run?.end==='ABANDONED' && !run.name && <p>Диагностика прервана. {report?'Ниже — предыдущий результат.':'Вы можете выбрать класс самостоятельно.'}</p>}
       {report && <Report run={report}/>}
-      <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>
+      {blocked ? <a className="identity-secondary" href={trainingHref}>Сначала завершите тренировку</a> :
+      <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>}
     </>}
     <Dialog.Root open={!!active && !run?.name && !!confirmToken && confirmToken===data?.token}
       onOpenChange={open=>{if (!open) setConfirmToken(null)}}>

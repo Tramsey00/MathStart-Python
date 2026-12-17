@@ -53,6 +53,7 @@ class Bank:
                        for r in db.execute(sa.select(state).where(state.c.user_id == owner)) if r.skill_id in nodes}
         from backend.progress.bank_mastery import confirmed
         credits = confirmed(db, owner, [t['version_id'] for t in tasks])
+        self.credits = {}
         self.groups, self.pool, self.rows = {}, [], {}
         rows = {str(r.version_id): r for r in db.execute(assisted_rows())}
         seen = set(db.scalars(sa.select(exposure.c.version_id).where(exposure.c.user_id == owner)))
@@ -66,8 +67,9 @@ class Bank:
             if not node or not row:
                 continue
             grade = grades[topic['grade_id']]
+            self.credits[vid] = credits.get((vid, node.id), 'unverified')
             data = dict(vid=vid, grade=grade, skill=node.code, name=node.name, topic=topic['id'],
-                        title=topic['title'], independent=credits.get((vid, node.id)) == 'independent', done=task['done'], code=row.code, version=row.version,
+                        title=topic['title'], independent=self.credits[vid] == 'independent', done=task['done'], code=row.code, version=row.version,
                         difficulty=row.difficulty, recent=row.id in recent)
             self.groups.setdefault((grade, node.code), []).append(data)
             if retry_practice(row.public_schema, row.version) and matches_public_contract(

@@ -78,6 +78,7 @@ def present(db, owner, bank, run):
                              previous=[i['exercise'] for i in items[:-1]] if current else [],
                              answered_correctly=[bool(i['submissions'] and i['submissions'][-1]['correct'])
                                                  for i in items])
+        training_view['correct_count'] = sum(training_view['answered_correctly'])
     return dict(**training_view, policy=run['policy'], error_count=errors, name=run['name'], end=run['end'],
                 back=bank.back(run['origin']),
                 grade=recommend(items, run['policy']) if final and not run['target'] else None,
@@ -87,7 +88,7 @@ def present(db, owner, bank, run):
                             url=bank.topics.get(i['topic'], {}).get('url')) for i in items])
 
 
-def transition(db, owner, catalogue, command):
+def transition(db, owner, catalogue, command, *, dashboard=False):
     lock_owner(db, owner)
     history = db.execute(sa.select(runs).where(runs.c.owner == owner).order_by(runs.c.started.desc())).all()
     last = history[0] if history else None
@@ -146,17 +147,20 @@ def transition(db, owner, catalogue, command):
             offer['resume'] = (run['policy'] == training.EDITION and offer['skill'] == run['target']
                                and offer['grade'] == run['origin']['grade'])
         offers.append(offer)
-    return dict(token=token, run=present(db, owner, bank, run), offers=offers,
+    extra = {}
+    if dashboard:
+        offers, extra['completed'] = training.dashboard(db, owner, bank, refreshed, offers, run)
+    return dict(**extra, token=token, run=present(db, owner, bank, run), offers=offers,
                 diagnostic=present(db, owner, bank, diagnostic) if diagnostic is not run else None)
 
 
 def install(app, service):
     training.install(app, service)
 
-    def execute(identity, command):
+    def execute(identity, command, dashboard):
         with UnitOfWork(service.engine) as uow:
             owner = service.current(uow.session, identity)
-            data = transition(uow.session, owner, service.public_release(uow).index['catalogue'], command)
+            data = transition(uow.session, owner, service.public_release(uow).index['catalogue'], command, dashboard=dashboard)
             uow.commit()
             return data
 
@@ -164,12 +168,14 @@ def install(app, service):
         identity = await run_in_threadpool(service.identity.authenticated, request)
         if request.headers.get('X-Practice-Owner') != str(identity.user_id):
             raise wire.authentication_required()
-        wire.singleton_query(request.query_params, set())
+        view = wire.singleton_query(request.query_params, {'view'}).get('view')
+        if view not in (None, 'training'):
+            raise wire.invalid()
         command = None
         if request.method == 'POST':
             service.identity.security.require_csrf(request)
             command = await wire.parse_request(request, 'AdaptiveCommand')
-        data = await run_in_threadpool(execute, identity, command)
+        data = await run_in_threadpool(execute, identity, command, view == 'training')
         return wire.success(request, data, schema='AdaptiveResponse')
 
     path = '/api/v1/adaptive/'
