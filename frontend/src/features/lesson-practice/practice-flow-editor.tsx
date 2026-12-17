@@ -1,3 +1,4 @@
+import {MaterialsButton} from '../public-pages/home-materials-link';
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type {DiagnosticStep} from './practice-workspace';
 import { createApiClient } from '../../shared/api/client';
@@ -532,10 +533,10 @@ export function PracticeFlowEditor({
             setProblem(null);
             setCelebration(null);
           }}/>
-        <Button type="submit" className="practice-flow-submit" data-primary
+        <MaterialsButton type="submit" className="practice-flow-submit" data-primary
           aria-busy={checking === 'assess' || undefined} disabled={busy || answerAccepted}>
-          {resumeAnswer ? 'Повторить проверку' : combined ? 'Отправить ответ и решение' : 'Проверить ответ'}
-        </Button>
+          {resumeAnswer ? 'Повторить проверку' : combined ? 'Проверить решение и ответ' : 'Проверить ответ'}
+        </MaterialsButton>
       </div>
       {/\d\s*\/\s*\d/u.test(answer) && <div className="practice-answer-preview">
         <span>Предпросмотр</span> {renderFractions(answer)}

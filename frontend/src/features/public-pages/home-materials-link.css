@@ -1,6 +1,7 @@
 /* Keep the existing link geometry and focus ring. Only the glass moves. */
 .orbit-home .orbit-materials-action.home-materials,
-.home-materials.compact-materials {
+.home-materials.compact-materials,
+:is(.orbit-progress-bar,.grade-track) {
     --cta-fill: transparent;
     --cta-hover: transparent;
     --cta-press: transparent;
@@ -10,13 +11,17 @@
     --beam: rgb(131 236 255 / 24%);
     --outline: rgb(27 65 177 / 50%);
     --shade: rgb(30 73 183 / 32%);
+}
+.orbit-home .orbit-materials-action.home-materials,
+.home-materials.compact-materials {
     border-radius: 18px;
     overflow: visible;
     text-align: center;
 }
 
 [data-theme=dark] .orbit-home .orbit-materials-action.home-materials,
-[data-theme=dark] .home-materials.compact-materials {
+[data-theme=dark] .home-materials.compact-materials,
+[data-theme=dark] :is(.orbit-progress-bar,.grade-track) {
     --glass: radial-gradient(ellipse at 12% -40%, #195889eb, #253f98db 55%, #302d83dc);
     --reflection: .78;
     --beam: rgb(111 199 255 / 26%);
@@ -99,4 +104,65 @@
 @media (forced-colors: active) {
     .home-materials .materials-lens { display: none }
     .orbit-home .orbit-materials-action.home-materials { --cta-edge: LinkText }
+}
+
+/* Native actions share the compact lens. Geometry remains context-specific. */
+button.materials-button.materials-button {
+    position:relative;
+    isolation:isolate;
+    padding:0;
+    border:0;
+    border-radius:14px;
+    background:transparent;
+    color:#fff;
+    font:inherit;
+    cursor:pointer;
+}
+button.materials-button > .compact-materials {
+    min-height:inherit;
+    box-sizing:border-box;
+    font:inherit;
+    padding:9px 18px;
+}
+.practice-section button.materials-button > .compact-materials {padding:7px 14px;min-height:40px}
+button.materials-button:focus-visible {outline:2px solid var(--ring);outline-offset:4px}
+button.materials-button:disabled {opacity:.55;cursor:default}
+button.materials-button[aria-busy=true] {cursor:progress}
+button.materials-button:disabled .materials-lens {transform:none}
+button.materials-button:disabled .materials-lens::after {opacity:.3;transform:none}
+button.materials-button:enabled:hover .materials-lens::after,
+button.materials-button:focus-visible .materials-lens::after {opacity:.85}
+@media (prefers-reduced-motion:no-preference) {
+    button.materials-button {transition:opacity 180ms ease-out}
+}
+/* Inset rails and a clipped highlight preserve exact data widths, including zero. */
+:is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {
+    background:color-mix(in srgb,var(--border) 55%,transparent);
+    box-shadow:inset 0 1px 2px rgb(15 31 70 / 15%),inset 0 -1px 0 rgb(255 255 255 / 45%);
+    overflow:hidden;
+}
+html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span {
+    position:relative;
+    min-width:0;
+    overflow:hidden;
+    background:var(--glass);
+    box-shadow:inset 0 1px 0 rgb(213 245 255 / 72%),inset 0 -1px 1px rgb(6 22 86 / 42%);
+}
+html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    background:linear-gradient(180deg,rgb(223 248 255 / 30%),transparent 50%,rgb(4 17 70 / 12%));
+    pointer-events:none;
+}
+[data-theme=dark] :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {
+    background:color-mix(in srgb,var(--border) 50%,transparent);
+    box-shadow:inset 0 1px 2px rgb(0 0 0 / 40%),inset 0 -1px 0 rgb(168 191 232 / 10%);
+}
+@media (forced-colors:active) {
+    button.materials-button.materials-button {border:1px solid ButtonText;color:ButtonText}
+    :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {outline:1px solid CanvasText;box-shadow:none}
+    html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span {background:Highlight;box-shadow:none}
+    :is(.orbit-progress-bar,.grade-track)>span::after {display:none}
 }

@@ -5,7 +5,7 @@ import {PracticeWorkspace} from './practice-workspace';
 import {useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-api';
 
 import {AttemptHistoryRow,HistoryRow} from '../identity/account-attempt-history';
-import {CompactMaterialsAction} from '../public-pages/home-materials-link';
+import {MaterialsButton,CompactMaterialsAction} from '../public-pages/home-materials-link';
 import {TrainingDirectory} from './training-directory';
 import {trainingHref} from './adaptive-api';
 
@@ -131,8 +131,8 @@ export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolea
       </div>
         : <p>Задание больше недоступно. Перейдите к следующему.</p>}
       <div className="account-learning-actions">
-        <button ref={nextButton} className={dashboard?'training-action':'identity-button'} disabled={busy || checking} onClick={()=>selected ? select(undefined) : void next()}>
-          {dashboard ? <CompactMaterialsAction>{selected ? 'К текущему заданию' : plan && position===plan.size ? 'Завершить тренировку' : 'Далее'}</CompactMaterialsAction> : 'Далее'}
+        <button ref={nextButton} className="materials-button" disabled={busy || checking} onClick={()=>selected ? select(undefined) : void next()}>
+          {dashboard ? <CompactMaterialsAction>{selected ? 'К текущему заданию' : plan && position===plan.size ? 'Завершить тренировку' : 'Далее'}</CompactMaterialsAction> : <CompactMaterialsAction>Далее</CompactMaterialsAction>}
         </button>
         {run.name && run.policy!=='training-v1' && <button className="identity-secondary" disabled={busy} onClick={()=>void send('skip')}>Пропустить</button>}
         <button className="identity-secondary" disabled={busy || checking || (!run.name && !run.exercise)} onClick={()=>{
@@ -143,7 +143,7 @@ export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolea
       {run?.end==='ABANDONED' && !run.name && <p>Диагностика прервана. {report?'Ниже — предыдущий результат.':'Вы можете выбрать класс самостоятельно.'}</p>}
       {report && <Report run={report}/>}
       {blocked ? <a className="identity-secondary" href={trainingHref}>Сначала завершите тренировку</a> :
-      <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>}
+      <MaterialsButton disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</MaterialsButton>}
     </>}
     <Dialog.Root open={!!active && !run?.name && !!confirmToken && confirmToken===data?.token}
       onOpenChange={open=>{if (!open) setConfirmToken(null)}}>

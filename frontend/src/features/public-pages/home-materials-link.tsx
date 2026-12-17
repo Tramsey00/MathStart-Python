@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent, type ButtonHTMLAttributes } from 'react';
 
 // Sample the studio lights through a rounded rectangle. A single continuous
 // surface replaces the stretched displacement texture and masked highlights.
@@ -98,4 +98,11 @@ export function HomeMaterialsLink() {
         <MaterialsLens />
         <span className="materials-label">Открыть материалы</span>
     </a>;
+}
+
+// Shared action shell preserves native button semantics and the approved glass lens.
+export function MaterialsButton({children,className,...props}: ButtonHTMLAttributes<HTMLButtonElement> & {children:string}) {
+    return <button type="button" {...props} className={['materials-button',className].filter(Boolean).join(' ')}>
+        <CompactMaterialsAction>{children}</CompactMaterialsAction>
+    </button>;
 }
