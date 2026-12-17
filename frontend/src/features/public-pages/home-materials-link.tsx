@@ -1,4 +1,5 @@
-import { useEffect, useRef, type PointerEvent } from 'react';
+import './home-materials-link.css';
+import { useEffect, useRef, type PointerEvent, type ButtonHTMLAttributes } from 'react';
 
 // Sample the studio lights through a rounded rectangle. A single continuous
 // surface replaces the stretched displacement texture and masked highlights.
@@ -39,7 +40,7 @@ function paintGlass(canvas: HTMLCanvasElement, width: number, height: number) {
     ctx.putImageData(pixels, 0, 0);
 }
 
-function MaterialsLens() {
+function MaterialsLens({bounded=false}:{bounded?:boolean}) {
     const rim = useRef<HTMLCanvasElement>(null);
     useEffect(() => {
         const canvas = rim.current;
@@ -49,9 +50,9 @@ function MaterialsLens() {
             const { width, height } = entry.contentRect;
             paintGlass(canvas, width, height);
         });
-        observer.observe(canvas);
+        observer.observe(bounded ? canvas.parentElement! : canvas);
         return () => observer.disconnect();
-    }, []);
+    }, [bounded]);
 
     return <span aria-hidden="true" className="materials-lens">
         <canvas ref={rim} />
@@ -87,7 +88,7 @@ const lightEvents = {
 
 export function CompactMaterialsAction({children}: {children: string}) {
     return <span className="home-materials compact-materials" {...lightEvents}>
-        <MaterialsLens />
+        <MaterialsLens bounded />
         <span className="materials-label">{children}</span>
     </span>;
 }
@@ -98,4 +99,11 @@ export function HomeMaterialsLink() {
         <MaterialsLens />
         <span className="materials-label">Открыть материалы</span>
     </a>;
+}
+
+// Shared action shell preserves native button semantics and the approved glass lens.
+export function MaterialsButton({children,className,...props}: ButtonHTMLAttributes<HTMLButtonElement> & {children:string}) {
+    return <button type="button" {...props} className={['materials-button',className].filter(Boolean).join(' ')}>
+        <CompactMaterialsAction>{children}</CompactMaterialsAction>
+    </button>;
 }

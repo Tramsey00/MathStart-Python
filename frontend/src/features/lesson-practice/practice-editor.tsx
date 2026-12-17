@@ -1,3 +1,4 @@
+import {MaterialsButton} from '../public-pages/home-materials-link';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { PublicExercise } from '../../shared/exercise/dispatcher';
 import { Button } from '../../shared/ui/components';
@@ -141,10 +142,10 @@ export function PracticeEditor({ form, exercise, owner, login, onSessionChange }
         <Button className="practice-primary" type="submit" disabled={loading}>Повторить отправку</Button>
         <Button onClick={attempt.reload} disabled={loading}>Проверить состояние</Button>
       </> : <>
-        <Button className="practice-primary" type="submit" disabled={Boolean(busy) || loading}>
+        <MaterialsButton className="practice-primary" type="submit" disabled={Boolean(busy) || loading}>
           {isEquation ? 'Проверить уравнение' : isCoordinate ? 'Проверить координату'
             : form.mode === 'final-answer' && form.solutionLabel ? 'Проверить ответ' : 'Отправить решение'}
-        </Button>
+        </MaterialsButton>
         <Button onClick={() => void attempt.run('save')} disabled={Boolean(busy) || loading || !work.dirty}>Сохранить черновик</Button>
       </>}
     </div>}

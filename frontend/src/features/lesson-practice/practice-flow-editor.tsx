@@ -1,4 +1,6 @@
+import {MaterialsButton} from '../public-pages/home-materials-link';
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type {DiagnosticStep} from './practice-workspace';
 import { createApiClient } from '../../shared/api/client';
 import { renderFractions } from './practice-fractions';
 import { BankFigure } from './bank-figure';
@@ -53,9 +55,10 @@ class PracticeRequestError extends Error {
 
 async function exchange(path: string, signal: AbortSignal, operation?: {
   body: Check['body']; owner: string;
-}, expectedOwner?: string): Promise<SubmittedWork> {
+}, expectedOwner?: string, diagnosticToken?: string): Promise<SubmittedWork> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (expectedOwner !== undefined) headers['X-Practice-Owner'] = expectedOwner;
+  if (diagnosticToken) headers[path.startsWith('/api/v1/adaptive/') ? 'X-Training-Step' : 'X-Diagnostic-Step'] = diagnosticToken;
   if (operation) {
     const current = await identity.call('get_me', { signal });
     if (!current.ok) throw new PracticeRequestError(current.error.status ?? 503);
@@ -176,14 +179,15 @@ export function PracticeCheckmark() {
 }
 
 export function PracticeFlowEditor({
-  exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
+  diagnostic, exercise, owner, open, onCompletion, onSessionChange, emptyAnswerMessage = 'Введи ответ.', trailingResultCheckmark = false,
 }: {
   exercise: PublicExercise; owner: string; open: boolean; emptyAnswerMessage?: string; trailingResultCheckmark?: boolean;
+  diagnostic?: DiagnosticStep | undefined;
   onCompletion?: (status: 'started' | 'independent' | 'assisted') => void; onSessionChange: () => void;
 }) {
   const id = useId();
   const {refresh: refreshProgressSummary} = useProgressSummary();
-  const path = '/api/v1/practice/' + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
+  const path = (diagnostic?.training ? '/api/v1/adaptive/' : '/api/v1/practice/') + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
   const withSolution = exercise.practice_kind === 'ANSWER_AND_SOLUTION';
   const staged = isRetryPractice(exercise);
   const [submitted, setSubmitted] = useState<SubmittedWork | null>(null);
@@ -254,6 +258,7 @@ export function PracticeFlowEditor({
   async function run(check?: Check) {
     if (!lifetime.current || running.current) return;
     running.current = true;
+    diagnostic?.onBusy(true);
     setChecking(check?.kind ?? 'load');
     setProblem(null);
     const lifetimeSignal = lifetime.current.signal;
@@ -265,7 +270,7 @@ export function PracticeFlowEditor({
     const expectedOwner = staged ? owner : undefined;
     try {
       const next = await exchange(check ? path + check.kind + '/' : path, signal,
-        check && {body: check.body, owner}, expectedOwner);
+        check && {body: check.body, owner}, expectedOwner, diagnostic?.training || check?.kind === 'assess' ? diagnostic?.token : undefined);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
       if (check?.kind === 'assess') {
@@ -326,7 +331,7 @@ export function PracticeFlowEditor({
       }
       if (status === 409 && active) {
         try {
-          const latest = await exchange(path, signal, undefined, expectedOwner);
+          const latest = await exchange(path, signal, undefined, expectedOwner, diagnostic?.training ? diagnostic.token : undefined);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
           if (active.kind === 'assess' && latest.state.answer_revision >= active.body.answer_revision
@@ -357,6 +362,7 @@ export function PracticeFlowEditor({
       if (!lifetimeSignal.aborted) {
         running.current = false;
         setChecking(null);
+        diagnostic?.onBusy(false);
         if (visible.current && (focusResult || focusAnswer)) {
           requestAnimationFrame(() => {
             if (!visible.current) return;
@@ -402,7 +408,7 @@ export function PracticeFlowEditor({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!submitted || answerAccepted || running.current) return;
+    if (diagnostic?.readOnly || !submitted || answerAccepted || running.current) return;
     if (resumeAnswer && state) {
       void run({kind: 'assess', body: {answer_revision: state.answer_revision, answer: state.answer,
         ...(state.solution.paragraphs.length ? {solution: state.solution} : {})}});
@@ -463,7 +469,7 @@ export function PracticeFlowEditor({
     PENDING: 'Ответ ещё проверяется. Можно повторить запрос.', CORRECT: 'Ответ верный' } as const;
   const answerMessage = problem?.kind === 'assess' ? problem.text
     : resumeAnswer ? feedback.PENDING : verdict ? feedback[verdict] : null;
-  const retryFeedback = staged && verdict === 'WRONG' && problem?.kind !== 'assess';
+  const retryFeedback = !diagnostic?.readOnly && staged && verdict === 'WRONG' && problem?.kind !== 'assess';
   const retryHint = withSolution && wrongCount === 1 && !revealed
     ? 'Попробуй записать решение, а потом ещё раз ответ.'
     : 'Попробуй ещё раз.';
@@ -490,9 +496,10 @@ export function PracticeFlowEditor({
       <i/><i/><i/><i/><i/><i/>
     </span>}
   </span>;
-  const Container = completion ? 'div' : 'form';
+  const archived = diagnostic?.readOnly;
+  const Container = completion || archived ? 'div' : 'form';
 
-  return <Container className="practice-flow" onSubmit={completion ? undefined : submit}>
+  return <Container className="practice-flow" onSubmit={completion || archived ? undefined : submit}>
     {completion ? <div className="practice-flow-result" ref={result} tabIndex={-1} role="group"
       aria-labelledby={id + '-result'}>
       <div className="practice-flow-result-line" id={id + '-result'}>
@@ -501,6 +508,13 @@ export function PracticeFlowEditor({
           <dd>{renderPracticeMath(completion.answer.trim())}</dd>
         </dl>
         {success}
+      </div>
+    </div> : archived ? <div className="practice-flow-result">
+      <div className="practice-flow-result-line">
+        <dl className="practice-flow-result-answer">
+          <dt>Ваш ответ:</dt><dd>{renderPracticeMath(answer)}</dd>
+        </dl>
+        <span className="practice-flow-wrong">Неверно</span>
       </div>
     </div> : <div className="practice-field practice-flow-answer">
       <label htmlFor={id + '-answer'}>Ответ</label>
@@ -519,10 +533,10 @@ export function PracticeFlowEditor({
             setProblem(null);
             setCelebration(null);
           }}/>
-        <Button type="submit" className="practice-flow-submit" data-primary
+        <MaterialsButton type="submit" className="practice-flow-submit" data-primary
           aria-busy={checking === 'assess' || undefined} disabled={busy || answerAccepted}>
-          {resumeAnswer ? 'Повторить проверку' : combined ? 'Отправить ответ и решение' : 'Проверить ответ'}
-        </Button>
+          {resumeAnswer ? 'Повторить проверку' : combined ? 'Проверить решение и ответ' : 'Проверить ответ'}
+        </MaterialsButton>
       </div>
       {/\d\s*\/\s*\d/u.test(answer) && <div className="practice-answer-preview">
         <span>Предпросмотр</span> {renderFractions(answer)}
@@ -536,7 +550,7 @@ export function PracticeFlowEditor({
             ? <span className="practice-flow-wrong">{feedback.WRONG}</span> : answerMessage && renderFractions(answerMessage)}
       </p>
     </div>}
-    {!completion && showEditor && <div className="practice-flow-solution">
+    {!archived && !completion && showEditor && <div className="practice-flow-solution">
       <EditorBoundary><Suspense fallback={<p role="status">Загружаем редактор решения…</p>}>
         <SolutionEditor ref={editor} document={solution} readOnly={busy || answerAccepted} genericPower={staged}
           describedBy={staged && diagnosisMessage ? solutionHintId : undefined}

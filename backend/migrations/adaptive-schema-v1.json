@@ -1,0 +1,85 @@
+{
+  "tables": [
+    "adaptive_run"
+  ],
+  "schema_objects": [],
+  "columns": [
+    {
+      "table_name": "adaptive_run",
+      "column_name": "id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_run",
+      "column_name": "owner",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_run",
+      "column_name": "active",
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "adaptive_run",
+      "column_name": "started",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    },
+    {
+      "table_name": "adaptive_run",
+      "column_name": "snapshot",
+      "data_type": "json",
+      "udt_name": "json",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "adaptive_run",
+      "name": "adaptive_run_owner_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (owner) REFERENCES auth_user(id)"
+    },
+    {
+      "table_name": "adaptive_run",
+      "name": "adaptive_run_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "adaptive_run",
+      "indexname": "adaptive_one_active",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_one_active ON public.adaptive_run USING btree (owner) WHERE active"
+    },
+    {
+      "tablename": "adaptive_run",
+      "indexname": "adaptive_run_pkey",
+      "indexdef": "CREATE UNIQUE INDEX adaptive_run_pkey ON public.adaptive_run USING btree (id)"
+    }
+  ],
+  "identity_columns": []
+}

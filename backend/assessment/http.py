@@ -13,6 +13,8 @@ from .practice_flow import PracticeFlow
 
 def install(app, identity_service, signer, public_release, *, public_page=None):
     service = AttemptService(identity_service, signer, public_release=public_release, public_page=public_page)
+    from backend.adaptive_practice.routes import install as install_adaptive
+    install_adaptive(app, service)
     finalization = FinalizationService(service)
     install_practice_flow(app, identity_service, PracticeFlow(service, finalization))
     history = document('specs/api/schemas/attempt-history-v1.addendum.json')['operation']
@@ -94,8 +96,13 @@ def install_practice_flow(app, identity_service, flow):
             else:
                 identity_service.security.require_csrf(request)
                 body = await wire.parse_request(request, schema)
+                guard = None
+                if operation == 'assess' and 'X-Diagnostic-Step' in request.headers:
+                    from functools import partial
+                    from backend.adaptive_practice.storage import current_step
+                    guard = partial(current_step, token=request.headers['X-Diagnostic-Step'])
                 data = await run_in_threadpool(flow.mutate, identity, version_id, operation, body,
-                                               wire.request_id(request), submitted=submitted)
+                                               wire.request_id(request), submitted=submitted, step_guard=guard)
             response_schema = 'PracticeSubmittedResponse' if submitted else 'PracticeStateResponse'
             return wire.success(request, data, schema=response_schema)
         return endpoint

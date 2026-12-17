@@ -120,7 +120,10 @@ def bootstrap_changes(before, bundles, root, instant, *, retirement=None, previo
         raw = file_inside(root, 'site_content/media/' + item['file']).read_bytes()
         if sha256(raw).hexdigest() != item['sha256']:
             raise SourceError('Bootstrap seed media hash mismatch')
-        if item['related_page'] and item['related_page'] not in page_ids:
+        # A fresh T011 catalogue has no rows for explicitly retired pages.
+        # Keep their media with a null FK, preserving existing links on upgrade.
+        if (item['related_page'] and item['related_page'] not in page_ids
+                and not (retirement and item['related_page'] in retirement.pages)):
             raise SourceError('Bootstrap media page is absent')
         values = {key: item[key] for key in ('title', 'file', 'alt_text')}
         values['related_page_id'] = page_ids.get(item['related_page'])

@@ -1,3 +1,5 @@
+import {useSession} from './session';
+import {OfferButton,useAdaptive} from '../lesson-practice/adaptive-api';
 import {AccountDisclosure} from './account-disclosure';
 import {Select} from '@base-ui/react/select';
 import {useState} from 'react';
@@ -67,6 +69,8 @@ const sortItems = [
 ];
 
 export function SkillMap({skills, averages, report, message, pending}:MapProps) {
+  const {user}=useSession();
+  const adaptive=useAdaptive(String(user?.id));
   const [subject,setSubject] = useState('');
   const [order,setOrder] = useState('default');
   const subjects = new Map<string,GradeSkill[]>();
@@ -144,6 +148,8 @@ export function SkillMap({skills, averages, report, message, pending}:MapProps) 
             </>}>
             <div className="skill-work">
               <Topics links={links}/>
+              <OfferButton state={adaptive} offer={adaptive.data?.offers.find(o=>o.skill===skill.code &&
+                links.some(l=>l.url.endsWith('#practice-exercise-'+o.exercise)))}/>
               {skill.available && <div className="skill-report">
                 <p>Знакомы с темой? Самооценку можно поставить один раз. Она повлияет на владение навыком.</p>
                 <button className="identity-secondary" type="button" disabled={pending!==null}

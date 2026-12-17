@@ -7,13 +7,15 @@
 `npm.cmd --prefix frontend run dev:host:stop` из второго терминала этой папки.
 Vite/FastAPI работают на Windows, PostgreSQL — в Docker. Каждый checkout имеет
 собственные настройки и данные. Уже подготовленным коллегам достаточно сохранить
-свою папку и получить изменения через Git; повторять установку не требуется.
+свою папку. Git pull не обновляет БД и банк. Для полного сценария PR #108 используйте
+[host-dev с закрытым пакетом](local-development-host.md#первая-установка-с-банком).
+Compose ниже не устанавливает закрытый банк автоматически.
 
 ## Альтернативный полный Docker Compose
 
 Нужны **Git, Docker Desktop с Linux engine/Compose и PowerShell**. Python,
-Node/npm и PostgreSQL на хосте не нужны. Примеры ниже используют `main` после
-merge PR #58. Точный проверенный SHA и ограничения — в карточке MS-T002A.
+Node/npm и PostgreSQL на хосте не нужны. Пример ниже относится к main.
+Для тестирования #108 до слияния используйте ветку PR и host-dev из README.
 Windows entry point `dev.cmd` вызывает локальный dev.ps1 через системный
 PowerShell; execution policy задаётся только этому процессу, глобальные настройки
 Windows не меняются. Все четыре операции реализованы в одном PowerShell workflow.
@@ -56,7 +58,7 @@ Windows/PowerShell — целевой хост; другие ОС не объя�
 | `.\dev.cmd prepare` | Первая подготовка; повторно сохраняет DB/credentials и пропускает неизменившиеся шаги |
 | `.\dev.cmd start` | Запуск подготовленной БД и Vite/FastAPI; без install, DDL, seed, build/publication |
 | `.\dev.cmd update` | Явная подготовка изменений после вашего pull; останавливает только свой app |
-| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0008` до `v01_0009` с отдельным review и выдачей runtime-прав |
+| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0008` до `v01_0011` с отдельным review и выдачей runtime-прав |
 | `.\dev.cmd stop` | Остановка своего app/DB с сохранением volumes, credentials и Content |
 | `.\dev.cmd reconcile -OperationId <UUID> -ContentDigest <SHA256>` | Согласование локальной отметки готовности после завершённого внешнего recovery |
 
@@ -139,7 +141,7 @@ publication guards остаются 5 секунд. Успех — только 
 
 <a id="обновление-установленной-compose-базы-до-v01_0008"></a>
 
-### Обновление установленной Compose базы до v01_0009
+### Обновление установленной Compose базы до v01_0011
 
 Из checkout с кодом MS-N013 выполните команды ниже. Для установленной N012
 (`v01_0008`) автоматически выбирается `TARGET_0008`. Для установленной N009/N011

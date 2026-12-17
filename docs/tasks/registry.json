@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated": "2026-12-14",
+  "updated": "2026-12-17",
   "status": "ACTIVE",
   "execution": "Основной путь MVP по dependencies; отложенные задачи не запускаются автоматически. Стабильные ID сохранены; order задаёт порядок, не номер задания.",
   "tasks": [
@@ -725,7 +725,7 @@
       "id": "MS-N015",
       "order": 20,
       "title": "Прогресс, история и завершение onboarding",
-      "status": "READY_FOR_REVIEW",
+      "status": "MERGED",
       "dependencies": [
         "MS-N014"
       ],
@@ -737,12 +737,12 @@
       "id": "MS-N016",
       "order": 21,
       "title": "Диагностика и adaptive practice с возвратом",
-      "status": "PLANNED",
+      "status": "READY_FOR_REVIEW",
       "dependencies": [
         "MS-N015"
       ],
       "skill": "skills/tasks/0016-diagnostic-practice/SKILL.md",
-      "acceptance": "Exact §10 selection/stop rules и нейтральность skip/unsupported, stable item under refresh, real evidence path и доступный возврат.",
+      "acceptance": "Общая диагностика 5–10 до 10 заданий, класс по двум ошибкам при полном охвате, три отдельных задания после полного прохождения при владении ниже 100, зачёт от 50%, повтор, пропуск и досрочное завершение учитываются только в диагностике, возврат к теме.",
       "workflow": "regular"
     },
     {
@@ -937,5 +937,5 @@
   },
   "deferred_list": "docs/backlog/README.md",
   "next_task": "MS-N016",
-  "next_task_note": "MS-N015 в PR #105 вместе с банком #104 и работой из #103. Визуальная часть принята. Требуются независимое ревью, итоговая приёмка, решение об интеграции и отдельное поручение."
+  "next_task_note": "MS-N015 вошла через #105. MS-N016 в ms-n016-general-diagnostic по #106. Требуются независимое ревью и приёмка. MS-N017 отдельно."
 }

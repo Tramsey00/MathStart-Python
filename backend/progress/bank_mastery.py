@@ -91,11 +91,14 @@ def primary_slots(tasks, evidence):
     return grouped
 
 
-def project_bank(slots, rows, subjects):
+def project_bank(slots, rows, subjects, awards=None):
     skills, ratios, by_subject = [], [], {}
     for row in rows:
         entries = slots[row.id].values()
         value = score([result for _, result in entries], row.reported)
+        trained = row.id in (awards or {})
+        if trained:
+            value = Score(Fraction(1), 'MASTERED', True)
         ratios.append(value.ratio)
         links = []
         subject_results = {}
@@ -107,7 +110,7 @@ def project_bank(slots, rows, subjects):
                               primary=True, done=task['done'], result=result, help=task['help'],
                               points=displayed(CREDIT[result] / len(entries))))
         for subject_id, results in subject_results.items():
-            by_subject.setdefault(subject_id, []).append(score(results, row.reported).ratio)
+            by_subject.setdefault(subject_id, []).append(Fraction(1) if trained else score(results, row.reported).ratio)
         skills.append(dict(code=row.code, name=row.name, mastery=displayed(value.ratio), status=value.status,
                            reported=row.reported, assessed=value.assessed, available=not (
                                row.reported or row.finished or row.assessed or value.assessed), links=links))
@@ -117,7 +120,7 @@ def project_bank(slots, rows, subjects):
                           for sid, values in by_subject.items()])
 
 
-def mastery_trend(slots, reports, credited_at, current):
+def mastery_trend(slots, reports, credited_at, current, awards=None):
     """Reconstruct changes on today's PRIMARY slots, not the historical catalogue."""
     from collections import defaultdict
     from backend.infrastructure.http.transport import timestamp
@@ -140,6 +143,9 @@ def mastery_trend(slots, reports, credited_at, current):
             if credit_time is not None:
                 changes[credit_time].append((sid, vid, result))
 
+    for sid, at in (awards or {}).items():
+        changes[at].append((sid, None, 'training'))
+    trained = set()
     reported = set()
     ratios = dict.fromkeys(slots, Fraction())
     points = []
@@ -147,12 +153,14 @@ def mastery_trend(slots, reports, credited_at, current):
         touched = set()
         for sid, vid, result in batch:
             touched.add(sid)
-            if vid is None:
+            if result == 'training':
+                trained.add(sid)
+            elif vid is None:
                 reported.add(sid)
             else:
                 outcomes[sid][vid] = result
         for sid in touched:
-            ratios[sid] = score(outcomes[sid].values(), sid in reported).ratio
+            ratios[sid] = Fraction(1) if sid in trained else score(outcomes[sid].values(), sid in reported).ratio
         value = average(ratios.values())
         # A first graded check may leave the displayed score unchanged. Keep this
         # observation for horizontal segments, without synthesising idle-day points.

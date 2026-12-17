@@ -2,6 +2,8 @@
 
 Для выбранного класса с 14.12.2026 действует [bank-mastery-v2](progress/bank-mastery-v2.md).
 Его правила приоритетны для account/summary. Глобальная проекция N012 сохраняется.
+Для MS-N016 применяются [general-v3 и training-v1](api/adaptive-n016.md)
+и дополнение training-credit-v1 к bank-mastery-v2.
 
 ## Knowledge и Progress · grades-5-10-v1
 

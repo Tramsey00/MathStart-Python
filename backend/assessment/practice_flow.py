@@ -193,12 +193,14 @@ class PracticeFlow:
                         'next_solution_revision': solution_revision + 1}
             return state
 
-    def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False):
+    def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False, step_guard=None):
         accepted = None
         fresh_assessment = False
         with UnitOfWork(self.attempts.engine) as uow:
             session = uow.session
             owner = self.attempts.current(session, identity)
+            if step_guard is not None and not step_guard(session, owner, version_id):
+                raise conflict()
             v = self.version(uow, version_id, lock=True, submitted=submitted)
             staged = retry_practice(v.public_schema, v.version)
             if operation == 'assess':

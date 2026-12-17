@@ -8,33 +8,37 @@ React/TypeScript с immutable Content/SSG. Исходники 263 тем 5–10 
 Каталог, уроки и самопроверка доступны гостям. Проверяемые попытки, помощь,
 раскрытие и история привязаны к аккаунту. Проверка ответов выполняется на сервере.
 
-[Кандидат #105](https://github.com/Tramsey00/MathStart-Python/pull/105) объединяет
-[банк из 150 заданий на 66 темах](specs/exercises/grades-5-10.md) и MS-N015.
+[PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108) добавляет диагностику и тренировки MS-N016 поверх
+[банка из 150 заданий на 66 темах](specs/exercises/grades-5-10.md) и MS-N015.
 Кабинет показывает историю, карту навыков, практику и динамику выбранного и всех классов.
 График использует [правила текущего банка](specs/progress/bank-mastery-v2.md).
 Закрытые пакеты оператора не входят в Git. Обновление исходников не публикует банк.
 Интерфейс использует React Router, Vite, Three.js для орбиты и Base UI Select для сортировки.
-Следующая задача после ревью и решения по MS-N015 — MS-N016, только по отдельному поручению.
+Для полного командного тестирования нужен закрытый архив MathStart-grades-5-10-v1.zip от ответственного за банк.
 См. [очередь](docs/tasks/INDEX.md), [отложенные задачи](docs/backlog/README.md)
 и [контракты](specs/current-contracts.md).
 
 Основной командный dev на Windows — **host-dev**. Нужны Git, Python 3.12,
 Node 24/npm 11, PowerShell, Docker Desktop и включённые длинные пути Windows.
 Vite/FastAPI работают на Windows, PostgreSQL — в Docker. Используйте одну обычную
-папку проекта. После merge PR #58 используйте опубликованный main:
+папку проекта. До слияния #108 используйте ветку PR, после слияния — main:
 
 ```powershell
-git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch main --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
+git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n016-general-diagnostic --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
 Set-Location MathStart-Python
 git config core.longpaths true
 git config core.autocrlf false
 git config http.version HTTP/1.1
-# Одна первая подготовка по инструкции ниже, затем ежедневный запуск:
+# Только новый checkout. Получите ZIP по закрытому каналу и положите рядом с папкой проекта.
+Expand-Archive ..\MathStart-grades-5-10-v1.zip -DestinationPath .
+python scripts/team_setup.py
+# Ежедневный запуск
 npm.cmd --prefix frontend run dev:host
 ```
 
 Первая подготовка включает `.venv`, locked dependencies, свою БД и явные schema/
-Content планы с review полного SHA256. Пошаговые команды — в
+Content планы с review полного SHA256, затем установку навыков и заданий.
+Ключи ИИ не нужны для локальной проверки ответов, прогресса, диагностики и тренировок. Пошаговые команды — в
 [инструкции host-dev](docs/local-development-host.md). Уже подготовленный clone
 можно использовать как основную рабочую папку; отдельный host-check не требуется.
 
@@ -48,7 +52,7 @@ Content планы с review полного SHA256. Пошаговые кома�
 ```powershell
 npm.cmd --prefix frontend run dev:host
 # После сохранения своих изменений и отдельного Git pull:
-git pull --ff-only origin main
+git pull --ff-only
 # Изменения зависимостей/схемы/Content подготавливаются явно по инструкции.
 # Для повторного запуска остановленного окружения:
 npm.cmd --prefix frontend run dev:host

@@ -1,6 +1,6 @@
 /* Keep the existing link geometry and focus ring. Only the glass moves. */
 .orbit-home .orbit-materials-action.home-materials,
-.grade-next .compact-materials {
+.home-materials.compact-materials {
     --cta-fill: transparent;
     --cta-hover: transparent;
     --cta-press: transparent;
@@ -10,18 +10,35 @@
     --beam: rgb(131 236 255 / 24%);
     --outline: rgb(27 65 177 / 50%);
     --shade: rgb(30 73 183 / 32%);
+}
+.orbit-home .orbit-materials-action.home-materials,
+.home-materials.compact-materials {
     border-radius: 18px;
     overflow: visible;
     text-align: center;
 }
 
 [data-theme=dark] .orbit-home .orbit-materials-action.home-materials,
-[data-theme=dark] .grade-next .compact-materials {
+[data-theme=dark] .home-materials.compact-materials {
     --glass: radial-gradient(ellipse at 12% -40%, #195889eb, #253f98db 55%, #302d83dc);
     --reflection: .78;
     --beam: rgb(111 199 255 / 26%);
     --outline: rgb(139 192 255 / 48%);
     --shade: rgb(2 10 40 / 48%);
+}
+
+.home-materials.compact-materials {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 9px 18px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--cta-ink);
+    font-size: .9rem;
+    font-weight: 550;
 }
 
 .home-materials > * { pointer-events: none }
@@ -85,4 +102,65 @@
 @media (forced-colors: active) {
     .home-materials .materials-lens { display: none }
     .orbit-home .orbit-materials-action.home-materials { --cta-edge: LinkText }
+}
+
+/* Native actions share the compact lens. Geometry remains context-specific. */
+button.materials-button.materials-button {
+    position:relative;
+    isolation:isolate;
+    padding:0;
+    border:0;
+    border-radius:14px;
+    background:transparent;
+    color:#fff;
+    font:inherit;
+    cursor:pointer;
+}
+button.materials-button > .compact-materials {
+    min-height:inherit;
+    box-sizing:border-box;
+    font:inherit;
+    padding:9px 18px;
+}
+.practice-section button.materials-button > .compact-materials {padding:7px 14px;min-height:40px}
+button.materials-button:focus-visible {outline:2px solid var(--ring);outline-offset:4px}
+button.materials-button:disabled {opacity:.55;cursor:default}
+button.materials-button[aria-busy=true] {cursor:progress}
+button.materials-button:disabled .materials-lens {transform:none}
+button.materials-button:disabled .materials-lens::after {opacity:.3;transform:none}
+button.materials-button:enabled:hover .materials-lens::after,
+button.materials-button:focus-visible .materials-lens::after {opacity:.85}
+@media (prefers-reduced-motion:no-preference) {
+    button.materials-button {transition:opacity 180ms ease-out}
+}
+/* Local containment keeps decoration independent of intrinsic canvas dimensions. */
+.home-materials.compact-materials {
+    contain:layout;
+    overflow:clip;
+    min-inline-size:0;
+    max-inline-size:100%;
+}
+.home-materials.compact-materials > .materials-lens {
+    inset:0;
+    contain:strict;
+    overflow:clip;
+}
+.home-materials.compact-materials > .materials-lens > canvas {
+    position:absolute;
+    inset:0;
+}
+@media (forced-colors:active) {
+    button.materials-button.materials-button {border:1px solid ButtonText;color:ButtonText}
+}
+
+/* Match the home materials action independently of form and button inheritance. */
+.home-materials.compact-materials,
+button.materials-button > .compact-materials,
+.home-materials.compact-materials > .materials-label {
+    font-family: 'Golos Text', sans-serif;
+    font-size: 16px;
+    font-style: normal;
+    font-weight: 550;
+    letter-spacing: var(--tracking-normal);
+    line-height: 1.5;
 }

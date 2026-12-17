@@ -1,0 +1,537 @@
+{
+  "$defs": {
+    "AdaptiveCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "enum": [
+            "test",
+            "train",
+            "skip",
+            "next",
+            "abandon",
+            "confirm_skip",
+            "finish",
+            "repeat"
+          ]
+        },
+        "vid": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "token",
+        "action"
+      ],
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "confirm_skip",
+              "finish"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "vid"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "train",
+                  "repeat"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "vid"
+            ]
+          }
+        }
+      ]
+    },
+    "AdaptiveItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "enum": [
+            null,
+            "correct",
+            "wrong",
+            "skip",
+            "help",
+            "unsupported",
+            "unavailable",
+            "revealed"
+          ]
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttemptHistoryItem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statement": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "grade",
+        "title",
+        "url",
+        "result"
+      ]
+    },
+    "AdaptiveOffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "vid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "exercise": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theory": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "url"
+            ]
+          }
+        },
+        "resume": {
+          "type": "boolean"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "mastery": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "count": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "recommended": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "grade",
+        "vid",
+        "name",
+        "skill",
+        "exercise",
+        "score",
+        "theory",
+        "resume"
+      ]
+    },
+    "AdaptiveRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "enum": [
+            null,
+            "SUCCESS",
+            "LIMIT_REACHED",
+            "NO_CANDIDATE",
+            "ABANDONED",
+            "FINISHED_EARLY"
+          ]
+        },
+        "back": {
+          "type": "string"
+        },
+        "grade": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AdaptiveItem"
+          },
+          "maxItems": 10
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicExerciseDTO"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy": {
+          "enum": [
+            "general-v1",
+            "general-v2",
+            "general-v3",
+            "training-v1"
+          ]
+        },
+        "error_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unassigned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "planned": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "previous": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/PublicExerciseDTO"
+          }
+        },
+        "answered_correctly": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "correct_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "required": [
+        "name",
+        "end",
+        "back",
+        "grade",
+        "items",
+        "exercise",
+        "policy",
+        "error_count",
+        "score",
+        "unassigned"
+      ]
+    },
+    "AdaptiveResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "token": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "run": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdaptiveRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "diagnostic": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdaptiveRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "offers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/AdaptiveOffer"
+              }
+            },
+            "completed": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TrainingRecord"
+              }
+            }
+          },
+          "required": [
+            "token",
+            "run",
+            "diagnostic",
+            "offers"
+          ]
+        }
+      },
+      "required": [
+        "meta",
+        "data"
+      ]
+    },
+    "AdaptiveScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "passed"
+      ]
+    },
+    "TrainingRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "grade": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10
+        },
+        "skill": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mastered": {
+          "type": "boolean"
+        },
+        "correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "details": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "statement": {
+                "type": "string"
+              },
+              "answer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "correct": {
+                "type": "boolean"
+              },
+              "result": {
+                "enum": [
+                  null,
+                  "correct",
+                  "wrong",
+                  "skip",
+                  "help",
+                  "unsupported",
+                  "unavailable",
+                  "revealed"
+                ]
+              }
+            },
+            "required": [
+              "statement",
+              "answer",
+              "correct",
+              "result"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "grade",
+        "skill",
+        "name",
+        "at",
+        "score",
+        "mastered",
+        "correct",
+        "details"
+      ]
+    }
+  }
+}

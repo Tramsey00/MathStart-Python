@@ -8,6 +8,7 @@ import argparse
 from contextlib import contextmanager
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import sys
 import threading

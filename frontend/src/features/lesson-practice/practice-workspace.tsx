@@ -1,3 +1,4 @@
+import {LessonOffer} from './adaptive-api';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PilotStatus, PublicExercise } from '../../shared/exercise/dispatcher';
 import { BankFigure } from './bank-figure';
@@ -29,7 +30,7 @@ export function exerciseAnchor(id: string) {
   return 'practice-exercise-' + id;
 }
 
-function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void) {
+function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void, training = false) {
   const [completed, setCompleted] = useState<PilotStatus | null>(exercise.pilot_status ?? null);
   const completionRequest = useRef<AbortController | null>(null);
   const versionId = exercise.exercise_version.id;
@@ -46,6 +47,7 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
   const refreshSession = useEffectEvent(sessionChanged);
 
   useEffect(() => {
+    if (training) return;
     async function readCompletion() {
       completionRequest.current?.abort();
       const controller = new AbortController();
@@ -82,16 +84,22 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
       window.removeEventListener('focus', readCompletion);
       completionRequest.current?.abort();
     };
-  }, [versionId, owner, exercise.pilot_status]);
+  }, [versionId, owner, exercise.pilot_status, training]);
 
   return { completed, acceptStatus, sessionChanged };
 }
 
-function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
-  exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
+export type DiagnosticStep = {
+  training?:boolean;
+  readOnly?:boolean;
+  plan?: {size:number; name:string; locked:boolean; previous:('independent'|'assisted'|'wrong'|'revealed'|'help')[]};
+  token:string; position:number; onBusy:(busy:boolean)=>void};
+
+function PracticeWorkspaceTask({ diagnostic, exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
+  diagnostic?: DiagnosticStep | undefined; exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
   onSessionChange: () => void; onStatus: (id: string, status: PilotStatus | null) => void;
 }) {
-  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange);
+  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange, diagnostic?.training);
   const id = exerciseAnchor(exercise.id);
   const reportStatus = useEffectEvent((status: PilotStatus | null) => onStatus(exercise.id, status));
   useEffect(() => reportStatus(completed), [completed]);
@@ -113,49 +121,65 @@ function PracticeWorkspaceTask({ exercise, owner, active, highlightEquation, onS
         {exercise.practice_card?.figure && <BankFigure figure={exercise.practice_card.figure}/>}
       </header>
       <PracticeFlowEditor exercise={exercise} owner={owner} open={active} emptyAnswerMessage="Введите ответ" trailingResultCheckmark
-        onCompletion={acceptStatus} onSessionChange={sessionChanged}/>
+        diagnostic={diagnostic} onCompletion={acceptStatus} onSessionChange={sessionChanged}/>
     </div>
   </section>;
 }
 
-export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange }: {
+export function PracticeWorkspace({ exercises, owner, selected, choose, highlightEquation, onSessionChange, guided, diagnostic }: {
+  guided?:boolean; diagnostic?:DiagnosticStep | undefined;
   exercises: PublicExercise[]; owner: string; selected: string | null; highlightEquation: boolean;
   choose: (id: string) => void; onSessionChange: () => void;
 }) {
   const current = exercises.find(exercise => exercise.id === selected) ?? exercises[0];
+  const plan = diagnostic?.plan;
   const [hasSwitched, setHasSwitched] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, PilotStatus | null>>({});
   function updateStatus(id: string, status: PilotStatus | null) {
     setStatuses(previous => Object.hasOwn(previous, id) && previous[id] === status ? previous : { ...previous, [id]: status });
   }
 
-  return <div className="practice-workspace" data-task-transition={hasSwitched || undefined}>
-    <div className="practice-workspace-picker" role="group" aria-labelledby="practice-workspace-picker-title">
+  return <div className="practice-workspace" data-diagnostic={diagnostic && !diagnostic.training || undefined} data-task-transition={hasSwitched || undefined}>
+    {(!diagnostic || diagnostic.training) && <div className="practice-workspace-picker" role="group" aria-labelledby="practice-workspace-picker-title">
       <p className="practice-workspace-picker-title" id="practice-workspace-picker-title">Задания</p>
       {exercises.map((exercise, index) => {
         const status = Object.hasOwn(statuses, exercise.id) ? statuses[exercise.id] : exercise.pilot_status;
         const taskType = practiceTaskTypesByCode.get(exercise.code);
         const title = exercise.practice_card?.title ?? (taskType ? practiceTaskTypeLabels[taskType] : 'Задание');
-        const numberedTitle = `${index + 1}. ${title}`;
+        const numberedTitle = `${plan ? index + 1 : diagnostic?.position ?? index + 1}. ${plan?.name ?? title}`;
         const taskId = exerciseAnchor(exercise.id);
         const completionId = taskId + '-picker-completion';
-        const assisted = status === 'assisted';
-        const completionLabel = assisted ? 'Выполнено после раскрытия' : status === 'independent' ? 'Выполнено' : null;
+        const recorded = plan?.previous[index];
+        const outcome = recorded ?? status;
+        const assisted = outcome === 'assisted' || outcome === 'help' || outcome === 'revealed';
+        const completionLabel = outcome === 'assisted' ? 'Выполнено после раскрытия'
+          : outcome === 'help' ? 'С подсказкой' : outcome === 'revealed' ? 'Ответ раскрыт'
+          : outcome === 'wrong' ? 'Неверно' : outcome === 'independent' ? 'Выполнено' : null;
         return <button type="button" className="practice-workspace-choice" key={exercise.exercise_version.id}
-          aria-pressed={exercise === current} aria-controls={taskId}
+          disabled={plan?.locked} aria-pressed={exercise === current} aria-controls={taskId}
           aria-label={numberedTitle} aria-describedby={completionLabel ? completionId : undefined}
           onClick={() => {
             if (exercise !== current) setHasSwitched(true);
             choose(exercise.id);
           }}>
           <span className="practice-workspace-choice-title" aria-hidden="true">{numberedTitle}</span>
-          {completionLabel && <span id={completionId} className="practice-workspace-completion" data-assisted={assisted || undefined}>
-            <PracticeCheckmark/>{completionLabel}
+          {completionLabel && <span id={completionId} className="practice-workspace-completion"
+            data-wrong={outcome==='wrong' || undefined} data-assisted={assisted || undefined}>
+            {outcome !== 'wrong' && outcome !== 'revealed' && <PracticeCheckmark/>}{completionLabel}
           </span>}
         </button>;
       })}
-    </div>
+      {plan && Array.from({length:plan.size-exercises.length},(_,offset)=>
+        <button type="button" className="practice-workspace-choice" key={offset} disabled data-locked="">
+          <span className="practice-workspace-choice-title">{exercises.length+offset+1}. {plan.name}</span>
+          <span className="practice-workspace-completion">Откроется после предыдущего</span>
+        </button>)}
+    </div>}
     {exercises.map(exercise => <PracticeWorkspaceTask key={exercise.exercise_version.id}
+      diagnostic={plan && diagnostic ? {...diagnostic,readOnly:exercise!==exercises.at(-1)} : diagnostic}
       exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
+    {!guided && current && !['assisted','independent'].includes(current.pilot_status ?? '')
+      && ['assisted','independent'].includes(statuses[current.id] ?? '') &&
+      <LessonOffer key={current.id} owner={owner} vid={current.exercise_version.id}/>}
   </div>;
 }

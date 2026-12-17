@@ -1,10 +1,10 @@
 # Задачи MathStart
 
-## Текущее состояние — 14.12.2026
+## Текущее состояние — 17.12.2026
 
 MS-T011 принята Русланом 18.11.2026 (дерево `0edef4c8549359a1a2af73807a7ff000e68eed1f`, локальный source `c63edfa`, опубликованный `a8dc0b2`, локальный выпуск на момент передачи `ms-t011-c63edfa-20261118`). [PR #85](https://github.com/Tramsey00/MathStart-Python/pull/85) вошёл в main. MS-N007–MS-N014 также вошли в main (#87, #89, #91, #93, #95, #99, #101, #97). MERGED фиксирует только интеграцию исходников.
 
-**MS-N015 находится на этапе ревью.** [PR #105](https://github.com/Tramsey00/MathStart-Python/pull/105) объединяет банк #104 и реализацию #102 из [PR #103](https://github.com/Tramsey00/MathStart-Python/pull/103) до `87bd1d05` через `86a1d4c0`. Повторный перенос требует сверки. Принято оформление. Независимое техническое и архитектурное ревью, итоговая приёмка и решение об интеграции остаются открытыми. Следующий функциональный этап **MS-N016** зависит от MS-N015, не начат и требует отдельного поручения. MS-T010/N006/N020 остаются в backlog.
+MS-N015 и банк вошли в main через [PR #105](https://github.com/Tramsey00/MathStart-Python/pull/105). MS-N016 выполняется по [Issue #106](https://github.com/Tramsey00/MathStart-Python/issues/106) в ms-n016-general-diagnostic. Следующие задачи требуют отдельного поручения. MS-T010/N006/N020 остаются в backlog.
 
 Внутренние ссылки должны вести прямо на новые canonical URL. Старые публичные учебные адреса после вывода возвращают 404, без прежнего UI и без перенаправления. Это решение 16.11.2026 заменяет прежнее требование сохранять legacy lesson redirects. Технические HTTPS/auth redirects не отменяются. Подробная карта вывода lesson/category/prefix aliases, runtime/pinned-release границы и приёмка GET/HEAD/SPA закреплены в карточке T011 (уточнение 18.11.2026).
 
@@ -24,7 +24,7 @@ PR #63 и PR #62 объединены Русланом в main (итоговый
 
 ## Текущее сопровождение
 
-[Issue #66](https://github.com/Tramsey00/MathStart-Python/issues/66) закрыт. [Карточка организации](../../skills/tasks/project-organization/HISTORY.md) хранит отчёт исходного этапа. Уборка периода миграции вошла в PR #85. Стабилизация MS-N015 ведётся в PR #105.
+[Issue #66](https://github.com/Tramsey00/MathStart-Python/issues/66) закрыт. [Карточка организации](../../skills/tasks/project-organization/HISTORY.md) хранит отчёт исходного этапа. Уборка периода миграции вошла в PR #85. MS-N015 вошла через PR #105.
 
 ## Как пользоваться очередью
 
@@ -62,8 +62,8 @@ BLOCKED_DECISION сопровождаются причиной. Merge фикси
 | 17 | MS-N012 — ProgressEvent, CompletionFact, проекция и replay | MERGED | MS-N011 | [SKILL.md](../../skills/tasks/0012-progress-replay/SKILL.md) | Online/replay равны по всем state fields, progress-v1 compatibility сохранена; mirror не зависит от Assessment ORM; no evidence overwrite. |
 | 18 | MS-N013 — Atomic Analysis → Progress и аудит persisted loop | MERGED | MS-N012 | [SKILL.md](../../skills/tasks/0013-evidence-finalization/SKILL.md) | Реальная PG история объясняет каждый state change; retry не дублирует evidence; leak/owner/transaction boundaries доказаны. |
 | 19 | MS-N014 — Четыре exercise UI, typed steps и help/reveal recovery | MERGED | MS-N013, MS-T009 | [SKILL.md](../../skills/tasks/0014-exercise-ui/SKILL.md) | Все четыре режима работают с реальным backend, no secret in HTML/JSON/JS/network до reveal, новый attempt не сбрасывает exposure. Публичная самопроверка без LLM доступна без входа и не создаёт attempts/mastery. Задания с помощником для гостя размыты и неинтерактивны; сервер запрещает guest submit/LLM calls. |
-| 20 | MS-N015 — Прогресс, история и завершение onboarding | READY_FOR_REVIEW | MS-N014 | [SKILL.md](../../skills/tasks/0015-progress-history/SKILL.md) | UI точно отражает server state и explanation; reading/XP не дают mastery; diagnostic placeholder не имитирует готовую N016. |
-| 21 | MS-N016 — Диагностика и adaptive practice с возвратом | PLANNED | MS-N015 | [SKILL.md](../../skills/tasks/0016-diagnostic-practice/SKILL.md) | Exact §10 selection/stop rules и нейтральность skip/unsupported, stable item under refresh, real evidence path и доступный возврат. |
+| 20 | MS-N015 — Прогресс, история и завершение onboarding | MERGED | MS-N014 | [SKILL.md](../../skills/tasks/0015-progress-history/SKILL.md) | UI точно отражает server state и explanation; reading/XP не дают mastery; diagnostic placeholder не имитирует готовую N016. |
+| 21 | MS-N016 — Диагностика и adaptive practice с возвратом | READY_FOR_REVIEW | MS-N015 | [SKILL.md](../../skills/tasks/0016-diagnostic-practice/SKILL.md) | Общая диагностика 5–10 до 10 заданий, класс по двум ошибкам при полном охвате, три отдельных задания после полного прохождения при владении ниже 100, зачёт от 50%, повтор, пропуск и досрочное завершение учитываются только в диагностике, возврат к теме. |
 | 22 | MS-N017 — Product LLM provider, AIRun и безопасный fallback | PLANNED | MS-N016 | [SKILL.md](../../skills/tasks/0017-product-provider/SKILL.md) | Обычные tests offline; bad output не создаёт strong negative; actual metadata без PII, provider outage не скрывает working core. |
 | 23 | MS-N018 — Tutor policy, reviewed hint bank и conversations UI | PLANNED | MS-N017 | [SKILL.md](../../skills/tasks/0018-tutor/SKILL.md) | No pre-reveal arbitrary mathematical prose leakage; exact context budgets, user/version scope и correct exposure; frontend не bypass-ит сервер. |
 | 24 | MS-N019 — Golden evaluation Analyzer/Tutor и safety gates | PLANNED | MS-N018 | [SKILL.md](../../skills/tasks/0019-product-evaluation/SKILL.md) | Сохранены количественные product thresholds/cohorts; failed/timeouts не исключены; модель/prompt/schema/version и бюджет указаны; результаты одного SHA не присвоены другому. |

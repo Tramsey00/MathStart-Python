@@ -1,0 +1,46 @@
+.orbit-account .account-pane.training-page {max-width:none}
+.training-page.adaptive {border:0;margin:0;padding-top:0}
+.training-directory {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(22px,3vw,34px)}
+.training-directory h4 {font-size:1.08rem;font-weight:600;line-height:1.35;letter-spacing:-.015em;margin:4px 0}
+.training-directory small,.training-directory .training-status,.training-details strong {
+  font-size:.88rem;color:var(--muted-foreground);font-weight:450
+}
+.training-directory p {margin:0;line-height:1.55;font-size:.95rem}
+.training-directory .training-status[data-passed=true] {color:var(--success);font-weight:550}
+.training-directory .account-attempt-list {list-style:none;margin:0}
+.training-entry+.training-entry,.training-row+.training-row {border-top:1px solid var(--border)}
+.training-row,.training-empty {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:14px 22px;padding-block:20px;overflow-wrap:anywhere
+}
+.training-row>div:first-child,.training-empty p {flex:1 1 17rem;min-width:0}
+.training-entry {padding-bottom:6px}
+.training-entry .training-row {padding-bottom:0}
+.training-details {background:var(--account-action);padding:4px 18px 14px 38px;border-radius:12px;margin:0 0 12px}
+.training-details li+li {border-top:1px solid var(--border);margin-top:12px}
+.training-details strong {color:var(--foreground);font-weight:550}
+.training-empty {color:var(--muted-foreground);background:var(--card);border-radius:16px;padding:20px}
+.training-empty a,.training-result a {text-decoration:none}
+.training-result a {margin-top:8px}
+.training-action,.training-back,.training-filters button {
+  background:transparent;border:0;color:inherit;padding:0;cursor:pointer;font:inherit;border-radius:14px
+}
+.training-action:disabled,.training-back:disabled {opacity:.65;cursor:default}
+.training-filters {display:flex;flex-wrap:wrap;gap:6px}
+.training-filters button,.training-back {font-size:.92rem;font-weight:500;min-height:42px}
+.training-filters button {padding:8px 14px;border-radius:12px}
+.training-filters button:hover,.training-filters button[aria-pressed=true] {
+  background:var(--account-nav-active);color:var(--account-action-ink)
+}
+.training-back {color:var(--account-action-ink)}
+.training-back:hover {text-decoration:underline}
+.training-page :is(a,button):focus-visible {outline:2px solid var(--ring);outline-offset:3px}
+@media (prefers-reduced-motion:no-preference) {
+  .training-filters button {transition:background-color .18s,color .18s}
+  .training-directory>section,.training-result {animation:grade-saved .18s ease-out}
+}
+@media (max-width:560px) {
+  .training-filters {gap:4px}
+  .training-filters button {padding:7px 10px}
+  .training-row .training-action,.training-row .training-repeat,.training-empty a {width:100%}
+}

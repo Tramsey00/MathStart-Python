@@ -81,13 +81,18 @@ def grade_summary(session, owner, catalogue, grade_id, *, trend=False):
     if trend:
         reports = {r.id: r.occurred_at for r in rows if r.reported}
 
+    from .training import achievements
+    earned = achievements(session, owner)
+
     def project(gid):
         group = slots.get(gid, {})
         members = [r for r in rows if r.id in group]
-        data = project_bank(group, members, subjects)
+        awards = {r.id: earned[int(grades[gid]), r.code] for r in members
+                  if gid in grades and (int(grades[gid]), r.code) in earned}
+        data = project_bank(group, members, subjects, awards)
         if trend:
             active = {r.id: group[r.id] for r in members}
-            data['trend'] = mastery_trend(active, reports, credited_at, data['average_mastery'])
+            data['trend'] = mastery_trend(active, reports, credited_at, data['average_mastery'], awards)
         return data
 
     projection = project(grade_id)

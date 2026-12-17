@@ -1,3 +1,4 @@
+import {Adaptive} from '../lesson-practice/adaptive';
 import {PasswordChangeForm} from './password-change-form';
 import {lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {AuthModeTransition} from './auth-mode-transition';
@@ -57,8 +58,7 @@ type Grade=IdentityContracts['list_grades']['response']['data'][number];
 function GradeForm({grades,selectedGradeId,disabled,onSubmit,saved,onEdit}:{saved:boolean;onEdit:()=>void;grades:Grade[];selectedGradeId:User['selected_grade_id'];disabled:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void}){
  const error=useFieldError('account-grade');
  return <form className="orbit-grade-form" onChange={onEdit} onSubmit={onSubmit}>
-  <fieldset disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}>
-   <legend>Выберите свой класс</legend>
+  <fieldset aria-label="Класс" disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}>
    <div className="orbit-grades">{grades.map(g=><label className="orbit-grade" key={g.id}>
     <input id={`account-grade-${g.id}`} data-validation-group="account-grade" type="radio" name="grade" value={String(g.id)} defaultChecked={g.id===selectedGradeId} required aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}/>
     <span className="orbit-grade-disc"><strong>{g.number}</strong><span>класс</span></span>
@@ -122,9 +122,9 @@ export function AccountPage(){
  async function logout(){if(busy||blocked)return;setBusy(true);const r=await api.call('logout',{body:{}});if(r.ok){sessionChanged();location.assign('/');return;}await refresh();setMessage('Не удалось подтвердить выход. Проверьте соединение и обновите страницу.');setBlocked(true);setBusy(false);}
  const [params,setParams]=useSearchParams();
  const requestedSection=params.get('section');
- const section=requestedSection==='account'||requestedSection==='security'||requestedSection==='history'||requestedSection==='progress'?requestedSection:'learn';
+ const section=requestedSection==='account'||requestedSection==='security'||requestedSection==='training'||requestedSection==='history'||requestedSection==='progress'?requestedSection:'learn';
  const grade=grades.find(g=>g.id===user?.selected_grade_id);
- const sections=[{id:'learn',label:'Мой класс',icon:'book'},{id:'progress',label:'Прогресс',icon:'progress'},{id:'history',label:'История',icon:'history'},{id:'account',label:'Аккаунт',icon:'user'},{id:'security',label:'Безопасность',icon:'shield'}] as const;
+ const sections=[{id:'learn',label:'Мой класс',icon:'book'},{id:'progress',label:'Прогресс',icon:'progress'},{id:'training',label:'Тренировки',icon:'training'},{id:'history',label:'История',icon:'history'},{id:'account',label:'Аккаунт',icon:'user'},{id:'security',label:'Безопасность',icon:'shield'}] as const;
  const heading=sections.find(s=>s.id===section)!.label;
  const catalogueHref=grade?`/materials?grade=${grade.number}-klass`:'/materials';
  return <IdentityShell catalogueHref={catalogueHref} grades={grades.map(g=>({title:g.title,href:`/materials?grade=${g.number}-klass`}))}>
@@ -133,19 +133,16 @@ export function AccountPage(){
  <aside className="account-sidebar" aria-label="Личный кабинет"><div className="account-profile">{status==='ready'&&user&&<><strong>{user.username}</strong><span>Ваш аккаунт</span></>}</div>
  <nav className="account-nav" aria-label="Разделы кабинета">{sections.map(s=><button type="button" key={s.id} disabled={busy} aria-current={section===s.id?'page':undefined} onClick={()=>{setParams(s.id==='learn'?{}:{section:s.id});setMessage('');}}><IdentityIcon name={s.icon}/><span>{s.label}</span></button>)}</nav>
  {status==='ready'&&user&&<button className="account-logout" disabled={busy||blocked} onClick={()=>void logout()}><IdentityIcon name="logout"/><span>Выйти</span></button>}</aside>
- <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
+ <main id="identity-main" className="account-main" tabIndex={-1} aria-busy={busy||status==='checking'}><header className="account-intro"><h2>{heading}</h2>{section!=='training'&&section!=='history'&&section!=='progress'&&<p>{section==='learn'?'Ваш класс и материалы для занятий.':section==='account'?'Логин и восстановление доступа.':'Пароль и вход на ваших устройствах.'}</p>}</header>
  {status==='checking'?null:status==='error'?<div className="account-pane identity-retry"><p role="status">Не удалось проверить вход. Проверьте соединение.</p><button className="identity-button" onClick={()=>void refresh()}>Попробовать снова</button></div>:user&&<>
  {message&&message!=='Класс сохранён.'&&<p className="account-feedback" role="status">{message}</p>}
  {section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
  <div className="orbit-learning-intro"><h2>{grade?grade.title:'С чего начнём?'}</h2><p className="identity-hint">Выберите класс и сохраните изменения.</p></div>
  {grades.length>0&&<GradeForm saved={message==='Класс сохранён.'} onEdit={()=>setMessage(m=>m==='Класс сохранён.'?'':m)} key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
- <div className="account-learning-actions">
  {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
- <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>
- <Link to="/account/?section=progress" className="identity-secondary">Посмотреть прогресс</Link>
- {!user.onboarding_complete&&<p className="identity-hint">Диагностика пока недоступна.</p>}
- </div>
+ <Adaptive key={user.id} owner={String(user.id)}/>
  </section>}
+ {section==='training'&&<Adaptive key={'training-'+user.id} owner={String(user.id)} dashboard/>}
  {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}
  {section==='progress'&&<AccountProgress key={user.id+'-'+user.selected_grade_id} gradeId={user.selected_grade_id}/>}
  {section==='account'&&<section className="account-pane" aria-label="Настройки аккаунта"><dl className="account-login"><dt>Логин</dt><dd>{user.username}</dd></dl><h3>Почта для восстановления</h3>
