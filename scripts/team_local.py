@@ -404,9 +404,48 @@ def publish(values, state, reviewed):
     print('Publication complete; temporary gateway stopped.')
 
 
+def team_bank():
+    from backend.assessment.package import read_package
+
+    package = ROOT / 'var/private/practice-5-10/full-skills.json'
+    if not package.is_file():
+        raise RuntimeError('Extract the team bank archive into the checkout first')
+    rows, _, sha, _, scope = read_package(package, include_scope=True)
+    if scope != 'grades-5-10-v1':
+        raise RuntimeError('Expected the reviewed grades-5-10-v1 package')
+    return rows, sha, scope
+
+
+def install_practice(state, values):
+    """Explicit local bootstrap. Never retire an existing exercise."""
+    import sqlalchemy as sa
+    from backend.assessment.edition import publish_edition
+    from backend.content.import_pilot_knowledge import import_pilot, read_fixture
+    from backend.infrastructure.database import DatabaseConfig, create_engine
+    from backend.release_migrate import HEAD
+
+    url = local_database_url(state, 'schema')
+    if values['MATHSTART_DATABASE_URL'] != url:
+        raise RuntimeError('Local database binding mismatch')
+    rows, sha, scope = team_bank()
+    engine = create_engine(DatabaseConfig(sa.engine.make_url(url)))
+    try:
+        with engine.connect() as connection:
+            if connection.execute(sa.text('SELECT version_num FROM alembic_version')).scalar_one() != HEAD:
+                raise RuntimeError('Complete the local schema installation first')
+        import_pilot(engine, *(read_fixture(name) for name in (
+            'pilot-skills-v1.json', 'pilot-dependencies-v1.json', 'pilot-topic-skills-v1.json')))
+        # The signed-off package also contains a replacement list for upgrades.
+        # Fresh installs accept only empty scope or the exact installed edition.
+        changed = publish_edition(engine, rows, [])
+        print(f'{scope}: {len(rows)} tasks, {changed} changed, SHA256 {sha}')
+    finally:
+        engine.dispose()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['init', 'schema-preview', 'schema-apply', 'finish-acl', 'content', 'publish', 'db-start', 'db-stop'])
+    parser.add_argument('action', choices=['init', 'schema-preview', 'schema-apply', 'finish-acl', 'content', 'publish', 'practice', 'db-start', 'db-stop'])
     parser.add_argument('--pg-port', type=int, default=55449)
     parser.add_argument('--reviewed-plan-sha256')
     parser.add_argument('--profile', choices=SCHEMA_PROFILES, default='FRESH')
@@ -423,6 +462,9 @@ def main(argv=None):
             return 0
         owned_container(state)
         values = read_json(LOCAL / 'schema-env.json')
+        if args.action == 'practice':
+            install_practice(state, values)
+            return 0
         plan_name = 'schema.json' if args.profile == 'FRESH' else f'schema-{args.profile.lower().replace("_", "-")}.json'
         if args.action == 'schema-preview':
             if (LOCAL / 'schema-apply-pending.json').exists():
@@ -441,7 +483,7 @@ def main(argv=None):
                 (LOCAL / 'schema-apply-pending.json').unlink()
             else:
                 publish(values, state, args.reviewed_plan_sha256)
-                print('Start npm.cmd --prefix frontend run dev:host.')
+                print('For the full team bank run scripts/team_local.py practice before dev:host.')
         else:
             content(values, state)
         return 0

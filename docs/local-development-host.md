@@ -26,7 +26,7 @@ npm.cmd --prefix frontend run dev:host
 npm.cmd --prefix frontend run dev:host:stop
 ```
 
-Команды ниже рассчитаны на актуальный опубликованный main. Основной сайт — React + Content + FastAPI + PostgreSQL,
+Команды ниже рассчитаны на ветку PR #108 до слияния, затем на main. Основной сайт — React + Content + FastAPI + PostgreSQL,
 один browser origin **http://127.0.0.1:8131**. Это локальная установка, не production.
 
 ## Требования
@@ -54,12 +54,31 @@ Runtime packages закреплены requirements.lock и вложенными 
 package-lock.json. Django/DRF и oracle не нужны. Assets/шрифты/curriculum берутся
 из Git. Не копируйте чужие var/, БД, .env, cookies, runner или готовые builds.
 
-## 1. Clone и locked установка
+## Первая установка с банком
+
+Выполните блок из [README](../README.md) в новом полном клоне с запущенным Docker Desktop.
+До merge используйте ms-n016-general-diagnostic. Получите ZIP у оператора по закрытому каналу
+только при наличии доступа к материалам. В корне ZIP один файл
+`var/private/practice-5-10/full-skills.json`. SHA256 файла
+`fc03e8605c4bf36a58e4f58f848fd048be6b30b3c99dad793a7d236f821819d4`
+проверяется до создания БД. Не публикуйте архив, ключи или каталог var.
+Не копируйте чужие настройки и данные. Для скачивания зависимостей и образа нужен интернет.
+
+`python scripts/team_setup.py` выполняет шаги 1–3 после clone, включая установку банка.
+Дважды откройте указанный JSON в редакторе и после сверки введите полный SHA256 из вывода.
+У схемы должны быть FRESH, пустая БД mathstart_dev, local_schema и v01_0011,
+у Content — локальный origin 8131 и previous=null. Подготовка может занять несколько минут.
+При прерывании сохраните состояние и продолжайте с соответствующего шага вручную.
+Для ежедневной работы используйте dev:host. Создайте новый локальный аккаунт через /auth.
+Проверка ответов работает без ключей. Функции помощи и оценки решений через LLM
+без провайдера ограничены.
+
+## 1. Clone и locked установка вручную
 
 В PowerShell из родительского каталога (выберите своё новое имя папки):
 
 ```powershell
-git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch main --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
+git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n016-general-diagnostic --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
 Set-Location MathStart-Python
 git config core.longpaths true
 git config core.autocrlf false
@@ -164,7 +183,21 @@ Init/schema/content — первая установка: существующи�
 и [RECOVERY](../deploy/RECOVERY.md). Повтор bootstrap поверх данных не нужен.
 При изменении schema/состава/URL контента нужна отдельная подготовка release.
 
+### 3.1. Банк после успешной публикации Content
+
+```powershell
+& .\.venv\Scripts\python.exe scripts/team_local.py practice
+```
+
+Команда загружает pilot-v1 из Git и grades-5-10-v1 из закрытого пакета.
+Ожидаются 150 опубликованных заданий и 50 активных навыков. Повтор той же редакции
+безопасен. Для замены другого опубликованного банка требуется отдельный операторский план.
+При обычном старте публикации нет.
+
 ## 4. Ежедневный старт и остановка
+
+На v01_0011 пропустите миграции ниже. Для v01_0009 замените TARGET_0008 на
+TARGET_0009 и 0008 на 0009 в именах файлов примера.
 
 Для установленной N012 (`v01_0008`) используйте план `TARGET_0008`.
 Для N009/N011 (`v01_0007`) сохранён профиль `TARGET_0007`.
@@ -181,7 +214,7 @@ npm.cmd --prefix frontend run dev:host:stop
 & .\.venv\Scripts\python.exe scripts/team_local.py schema-apply --profile TARGET_0008 --reviewed-plan-sha256 <SCHEMA_SHA256>
 ```
 
-Команда проверяет схему `v01_0009` и выдаёт `local_runtime` права для
+Команда проверяет схему `v01_0011` и выдаёт `local_runtime` права для
 финализации Assessment и записи Progress. Если сохранены маркер и квитанция
 `APPLIED` в `logs/schema-target-0008-apply.log`, используйте тот же digest.
 
@@ -274,7 +307,7 @@ npm.cmd --prefix frontend run dev:host -- --enable-profile-reset
 
 ## После git pull
 
-Сохраните свои правки и выполните `git pull --ff-only origin main`.
+Сохраните свои правки и выполните `git pull --ff-only`.
 
 - Обычные изменения React/CSS и Python в `backend/` подхватываются в работающем
   режиме. Если окружение остановлено, выполните `dev:host`. Для изменений
