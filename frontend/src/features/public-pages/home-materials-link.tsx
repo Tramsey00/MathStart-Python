@@ -40,7 +40,7 @@ function paintGlass(canvas: HTMLCanvasElement, width: number, height: number) {
     ctx.putImageData(pixels, 0, 0);
 }
 
-function MaterialsLens() {
+function MaterialsLens({bounded=false}:{bounded?:boolean}) {
     const rim = useRef<HTMLCanvasElement>(null);
     useEffect(() => {
         const canvas = rim.current;
@@ -50,9 +50,9 @@ function MaterialsLens() {
             const { width, height } = entry.contentRect;
             paintGlass(canvas, width, height);
         });
-        observer.observe(canvas);
+        observer.observe(bounded ? canvas.parentElement! : canvas);
         return () => observer.disconnect();
-    }, []);
+    }, [bounded]);
 
     return <span aria-hidden="true" className="materials-lens">
         <canvas ref={rim} />
@@ -88,7 +88,7 @@ const lightEvents = {
 
 export function CompactMaterialsAction({children}: {children: string}) {
     return <span className="home-materials compact-materials" {...lightEvents}>
-        <span aria-hidden="true" className="materials-lens" />
+        <MaterialsLens bounded />
         <span className="materials-label">{children}</span>
     </span>;
 }
