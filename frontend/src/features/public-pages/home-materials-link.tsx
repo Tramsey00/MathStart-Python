@@ -1,3 +1,4 @@
+import './home-materials-link.css';
 import { useEffect, useRef, type PointerEvent, type ButtonHTMLAttributes } from 'react';
 
 // Sample the studio lights through a rounded rectangle. A single continuous
@@ -87,7 +88,7 @@ const lightEvents = {
 
 export function CompactMaterialsAction({children}: {children: string}) {
     return <span className="home-materials compact-materials" {...lightEvents}>
-        <MaterialsLens />
+        <span aria-hidden="true" className="materials-lens" />
         <span className="materials-label">{children}</span>
     </span>;
 }

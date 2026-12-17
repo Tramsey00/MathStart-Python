@@ -39,8 +39,17 @@
     border: 1px solid transparent;
     border-radius: 14px;
     color: var(--cta-ink);
-    font-size: .9rem;
+    font-family: 'Golos Text', sans-serif;
+    font-size: var(--materials-text-size, 16px);
+    font-style: normal;
     font-weight: 550;
+    line-height: 1.5;
+    letter-spacing: var(--tracking-normal);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    box-sizing: border-box;
+    contain: layout;
+    overflow: clip;
 }
 
 .home-materials > * { pointer-events: none }
@@ -115,13 +124,13 @@ button.materials-button.materials-button {
     border-radius:14px;
     background:transparent;
     color:#fff;
-    font:inherit;
+    font:550 var(--materials-text-size,16px)/1.5 'Golos Text',sans-serif;
+    letter-spacing:var(--tracking-normal);
     cursor:pointer;
 }
 button.materials-button > .compact-materials {
     min-height:inherit;
     box-sizing:border-box;
-    font:inherit;
     padding:9px 18px;
 }
 .practice-section button.materials-button > .compact-materials {padding:7px 14px;min-height:40px}
@@ -135,34 +144,63 @@ button.materials-button:focus-visible .materials-lens::after {opacity:.85}
 @media (prefers-reduced-motion:no-preference) {
     button.materials-button {transition:opacity 180ms ease-out}
 }
-/* Inset rails and a clipped highlight preserve exact data widths, including zero. */
-:is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {
-    background:color-mix(in srgb,var(--border) 55%,transparent);
-    box-shadow:inset 0 1px 2px rgb(15 31 70 / 15%),inset 0 -1px 0 rgb(255 255 255 / 45%);
+/* Compact lenses never measure their own intrinsic canvas dimensions. */
+.home-materials.compact-materials > .materials-lens {
+    position:absolute;
+    inset:0;
+    inline-size:auto;
+    block-size:auto;
+    contain:strict;
+    overflow:clip;
+    pointer-events:none;
+    z-index:-1;
+    backdrop-filter:none;
+    background:
+      linear-gradient(180deg,rgb(218 249 255 / 24%),transparent 38%,rgb(9 17 75 / 14%)),
+      var(--glass);
+    box-shadow:inset 0 1px 0 rgb(222 250 255 / 70%),inset 0 -1px 1px rgb(6 18 73 / 48%),inset 1px 0 0 rgb(171 230 255 / 25%);
+}
+.home-materials.compact-materials > .materials-label {position:relative;z-index:0}
+.home-materials.compact-materials[data-beam] > .materials-lens {
+    box-shadow:inset 0 1px 0 rgb(235 252 255 / 85%),inset 0 -1px 1px rgb(6 18 73 / 48%);
+}
+/* Rails retain the data-driven width and clip highlights even at zero. */
+html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {
+    border-radius:999px;
+    background:linear-gradient(180deg,rgb(38 64 123 / 12%),rgb(88 121 175 / 7%));
+    box-shadow:inset 0 1px 2px rgb(18 38 78 / 17%),inset 0 -1px 0 rgb(255 255 255 / 65%);
     overflow:hidden;
 }
 html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span {
     position:relative;
     min-width:0;
     overflow:hidden;
-    background:var(--glass);
-    box-shadow:inset 0 1px 0 rgb(213 245 255 / 72%),inset 0 -1px 1px rgb(6 22 86 / 42%);
+    border-radius:inherit;
+    background:linear-gradient(110deg,#007caf,#225bdb 52%,#3939b8);
+    box-shadow:inset 0 1px 0 rgb(221 250 255 / 72%),inset 0 -1px 1px rgb(10 22 91 / 48%);
 }
 html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span::after {
     content:'';
     position:absolute;
     inset:0;
     border-radius:inherit;
-    background:linear-gradient(180deg,rgb(223 248 255 / 30%),transparent 50%,rgb(4 17 70 / 12%));
+    background:linear-gradient(180deg,rgb(225 251 255 / 24%),transparent 45%,rgb(7 20 80 / 12%));
     pointer-events:none;
 }
 [data-theme=dark] :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {
-    background:color-mix(in srgb,var(--border) 50%,transparent);
-    box-shadow:inset 0 1px 2px rgb(0 0 0 / 40%),inset 0 -1px 0 rgb(168 191 232 / 10%);
+    background:linear-gradient(180deg,rgb(0 6 24 / 25%),rgb(125 156 206 / 8%));
+    box-shadow:inset 0 1px 2px rgb(0 0 0 / 40%),inset 0 -1px 0 rgb(168 191 232 / 14%);
+}
+html[data-theme=dark] :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span {
+    background:linear-gradient(110deg,#138db5,#426ce2 52%,#6354cb);
+}
+@media (prefers-reduced-motion:no-preference) {
+    html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track)>span {transition:width 320ms cubic-bezier(.2,.7,.25,1)}
 }
 @media (forced-colors:active) {
     button.materials-button.materials-button {border:1px solid ButtonText;color:ButtonText}
-    :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {outline:1px solid CanvasText;box-shadow:none}
+    .home-materials.compact-materials {color:ButtonText}
+    html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-track) {outline:1px solid CanvasText;box-shadow:none}
     html :is(.orbit-site,.orbit-account) :is(.orbit-progress-bar,.grade-map .grade-track)>span {background:Highlight;box-shadow:none}
     :is(.orbit-progress-bar,.grade-track)>span::after {display:none}
 }
