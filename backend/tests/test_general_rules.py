@@ -52,13 +52,13 @@ class GeneralRules(unittest.TestCase):
         self.assertEqual(diagnostic_errors(items, VERSION)[8], 1)
         self.assertEqual(diagnostic_errors(items, LEGACY)[8], 0)
 
-    def test_gate_is_completion_only(self):
+    def test_gate_requires_completion_below_full_credit(self):
         for n in range(5):
             group = [dict(done=i<n, topic=i, mastery=100, reported=True) for i in range(4)]
-            self.assertEqual(eligible(group, ['a','b']), n==4)
-        self.assertFalse(eligible([], ['a','b']))
-        self.assertFalse(eligible([dict(done=True)], ['a']))
-        self.assertTrue(eligible([dict(done=True, mastery=0)], ['a','b']))
+            self.assertEqual(eligible(group, False), n==4)
+        self.assertFalse(eligible([], False))
+        self.assertFalse(eligible([dict(done=True)], True))
+        self.assertTrue(eligible([dict(done=True, mastery=0)], False))
 
     def test_fresh_depth_and_difficulty(self):
         graph = {'t':{'b'}, 'b':{'a'}, 'a':{'z'}}
@@ -77,6 +77,29 @@ class GeneralRules(unittest.TestCase):
             self.assertIsNone(stop([other,ok], 't'))
             self.assertEqual(stop([other,ok,ok], 't'),'SUCCESS')
             self.assertEqual(stop([ok,other,ok], 't'),'LIMIT_REACHED')
+
+    def test_completed_training_credit(self):
+        from datetime import datetime, timezone
+        from backend.progress.training import completion_event
+
+        def item(n, outcome):
+            checks = [dict(request=dict(answer_revision=1, answer='0'), correct=False)]
+            if outcome != 'wrong':
+                checks.append(dict(request=dict(answer_revision=2, answer='1'), correct=True))
+            return dict(vid=str(n), grade=6, skill='negative_numbers', answer='1',
+                        exercise=dict(skill_codes=['negative_numbers'], answer_form='INTEGER',
+                                      exercise_version=dict(id=str(n))),
+                        submissions=checks, result=outcome, hint_used=outcome=='help')
+
+        for outcomes, passed in [(('correct','wrong'), True), (('help','wrong'), False),
+                                 (('correct','wrong','wrong'), False), (('correct','help','wrong'), True),
+                                 (('help','help','wrong'), False)]:
+            run = dict(policy='training-v1', planned=len(outcomes), target='negative_numbers',
+                       origin=dict(grade=6), items=[item(n, value) for n, value in enumerate(outcomes)])
+            self.assertEqual(completion_event(run, 1, 'run', datetime.now(timezone.utc))['passed'], passed)
+            run['items'].pop()
+            with self.assertRaises(ValueError):
+                completion_event(run, 1, 'run', datetime.now(timezone.utc))
 
     def test_return_after_archive(self):
         from backend.adaptive_practice.bank import Bank

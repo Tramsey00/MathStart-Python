@@ -22,7 +22,9 @@
             "skip",
             "next",
             "abandon",
-            "confirm_skip"
+            "confirm_skip",
+            "finish",
+            "repeat"
           ]
         },
         "vid": {
@@ -37,7 +39,10 @@
       "if": {
         "properties": {
           "action": {
-            "const": "confirm_skip"
+            "enum": [
+              "confirm_skip",
+              "finish"
+            ]
           }
         }
       },
@@ -50,7 +55,26 @@
             "type": "string"
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "train",
+                  "repeat"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "vid"
+            ]
+          }
+        }
+      ]
     },
     "AdaptiveItem": {
       "type": "object",
@@ -82,7 +106,8 @@
             "skip",
             "help",
             "unsupported",
-            "unavailable"
+            "unavailable",
+            "revealed"
           ]
         }
       },
@@ -115,6 +140,39 @@
         "exercise": {
           "type": "string",
           "format": "uuid"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theory": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "url"
+            ]
+          }
+        },
+        "resume": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -122,7 +180,10 @@
         "vid",
         "name",
         "skill",
-        "exercise"
+        "exercise",
+        "score",
+        "theory",
+        "resume"
       ]
     },
     "AdaptiveRun": {
@@ -145,7 +206,8 @@
             "SUCCESS",
             "LIMIT_REACHED",
             "NO_CANDIDATE",
-            "ABANDONED"
+            "ABANDONED",
+            "FINISHED_EARLY"
           ]
         },
         "back": {
@@ -183,7 +245,9 @@
         "policy": {
           "enum": [
             "general-v1",
-            "general-v2"
+            "general-v2",
+            "general-v3",
+            "training-v1"
           ]
         },
         "error_count": {
@@ -191,6 +255,21 @@
             "integer",
             "null"
           ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdaptiveScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unassigned": {
+          "type": "integer",
           "minimum": 0,
           "maximum": 10
         }
@@ -203,7 +282,9 @@
         "items",
         "exercise",
         "policy",
-        "error_count"
+        "error_count",
+        "score",
+        "unassigned"
       ]
     },
     "AdaptiveResponse": {
@@ -266,6 +347,28 @@
       "required": [
         "meta",
         "data"
+      ]
+    },
+    "AdaptiveScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "passed"
       ]
     }
   }

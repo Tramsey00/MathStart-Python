@@ -92,6 +92,9 @@ def exercise_loop(engine, package):
     from backend.assessment.models import exercise
     from backend.progress.models import event
     import sqlalchemy as sa
+    from backend.adaptive_practice.storage import runs
+    from backend.assessment import training_work
+    from backend.progress.training import achievements
     identity = other
     owner = other.user_id
     target = [r for r in rows if r['primary']=='negative_numbers' and r['catalogue']['grade']=='6-klass']
@@ -101,29 +104,44 @@ def exercise_loop(engine, package):
     assert tasks
     for ex in tasks:
         assert not call(None, owner)['offers']
-        solve(ex)
+        for rev in (1, 2):
+            flow.mutate(identity, UUID(ex['exercise_version']['id']), 'assess',
+                        dict(answer_revision=rev, answer='999999'), str(uuid4()), submitted=True)
+        answer = next(r['answer'] for r in target if r['code']==ex['code'])
+        flow.mutate(identity, UUID(ex['exercise_version']['id']), 'assess',
+                    dict(answer_revision=3, answer=answer), str(uuid4()), submitted=True)
     offer = call(None, owner)['offers'][0]
     start = dict(action='train', vid=offer['vid'], token=None)
     with ThreadPoolExecutor(2) as workers:
         a, b = workers.map(lambda cmd: call(cmd, owner), [start, start])
     assert a == b
-    for _ in range(2):
-        solve(a['run']['exercise'])
+    for index in range(3):
+        assert not a['run']['end']
+        assert 'answer' not in a['run']['exercise']
+        with Session(engine) as db, db.begin():
+            row = db.execute(sa.select(runs).where(runs.c.owner==owner, runs.c.active)).one()
+            item = row.snapshot['items'][-1]
+            for rev in (1, 2):
+                body = dict(answer_revision=rev, answer=item['answer'] if rev==2 and index<2 else '999999')
+                training_work.assess(db, owner, KEY, item, body)
+                training_work.assess(db, owner, KEY, item, body)
+                assert len(item['submissions'])==rev
+            db.execute(runs.update().where(runs.c.id==row.id).values(snapshot=row.snapshot))
         cmd = dict(action='next', token=a['token'])
         a = call(cmd, owner)
         assert call(cmd, owner) == a
     assert a['run']['end']=='SUCCESS' and a['run']['back']==target[0]['catalogue']['url']
+    assert a['run']['score']==dict(numerator=2, denominator=3, passed=True)
+    repeat = call(dict(action='repeat', token=a['token'], vid=offer['vid']), owner)
+    assert repeat['run']['score'] is None
+    call(dict(action='abandon', token=repeat['token']), owner)
     with Session(engine) as db:
-        assert db.scalar(sa.select(sa.func.count()).select_from(event).where(event.c.user_id==owner))==len(tasks)+2
+        assert (6,'negative_numbers') in achievements(db, owner)
     identity, _ = Fixture.new_user(engine)
     owner = identity.user_id
     for ex in tasks:
         solve(ex)
-    a = call(start, owner)
-    for _ in range(2):
-        a = call(dict(action='skip', token=a['token']), owner)
-    assert a['run']['end']=='NO_CANDIDATE'
-    assert len(a['run']['items'])==2 and not a['offers']
+    assert not call(None, owner)['offers']
     print('training OK')
 
     from types import SimpleNamespace
@@ -153,10 +171,11 @@ def exercise_loop(engine, package):
             current = post('test', None)
             assert client.get(path, headers=headers).json()['data']==current
             with Session(engine) as db:
-                transition(db, user.user_id, catalogue, dict(action='abandon',token=current['token']))
+                transition(db, user.user_id, catalogue, dict(action='finish',token=current['token'],
+                    vid=current['run']['exercise']['exercise_version']['id']))
                 db.rollback()
                 assert db.scalar(sa.select(runs.c.active).where(runs.c.owner==user.user_id))
-            assert current['run']['policy']=='general-v2'
+            assert current['run']['policy']=='general-v3'
             assert post('next', current['token'])==current
             assert client.post(path, headers=headers, json=dict(action='skip',token=current['token'])).status_code==400
             assert client.post(path, headers=headers, json=dict(
@@ -177,8 +196,9 @@ def exercise_loop(engine, package):
                 assert current['run']['error_count']==10
                 assert current['run']['end']=='LIMIT_REACHED'
             else:
-                current = post('abandon', current['token'])
-                assert current['run']['end']=='ABANDONED'
+                current = post('finish', current['token'], vid=current['run']['exercise']['exercise_version']['id'])
+                assert current['run']['end']=='FINISHED_EARLY'
+                assert current['run']['unassigned']==3 and current['run']['error_count']==10
             assert current['run']['grade'] is None
             with Session(engine) as db:
                 assert db.scalar(sa.select(StudentProfile.selected_grade_id).where(

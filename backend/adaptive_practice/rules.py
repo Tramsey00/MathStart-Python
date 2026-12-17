@@ -4,7 +4,8 @@ from graphlib import TopologicalSorter
 
 GRADES = range(5, 11)
 LEGACY = 'general-v1'
-VERSION = 'general-v2'
+PREVIOUS = 'general-v2'
+VERSION = 'general-v3'
 
 
 def foundations(target, graph):
@@ -13,7 +14,7 @@ def foundations(target, graph):
 
 
 def diagnostic_errors(items, policy):
-    counted = ('wrong', 'skip') if policy == VERSION else ('wrong',)
+    counted = ('wrong', 'skip') if policy in (PREVIOUS, VERSION) else ('wrong',)
     return Counter(i['grade'] for i in items if i['result'] in counted)
 
 
@@ -61,5 +62,5 @@ def ordered(pool, graph, scores, items, target=None, *, policy=VERSION):
     return [t for _, t in sorted(ranked, key=lambda pair: pair[0])]
 
 
-def eligible(group, candidates):
-    return bool(group) and all(t['done'] for t in group) and len(candidates) >= 2
+def eligible(group, mastered):
+    return bool(group) and all(t['done'] for t in group) and not mastered
