@@ -1,5 +1,11 @@
 .adaptive,.adaptive-report,.adaptive-offer { display:grid; gap:1rem; min-width:0; overflow-wrap:anywhere; justify-items:start }
-.adaptive { padding-block:1.5rem; border-top:1px solid var(--border); scroll-margin-top:6rem }
+.adaptive {
+  --section-space:clamp(1.75rem,4vw,2.5rem);
+  margin-block-start:var(--section-space);
+  padding-block:var(--section-space) 1.5rem;
+  border-top:1px solid var(--border);
+  scroll-margin-top:6rem;
+}
 .adaptive .practice-workspace,.adaptive-report { width:100%; min-width:0 }
 .adaptive-offer { padding:1rem; background:var(--muted); border-radius:var(--radius) }
 .adaptive-offer button { min-height:44px; padding-inline:1rem }
@@ -71,3 +77,53 @@
 .adaptive-confirm nav a { color:var(--primary); overflow-wrap:anywhere }
 .adaptive-offer { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem }
 .adaptive-offer p { margin:0 }
+
+.adaptive .training-result {
+  display:grid;
+  justify-items:start;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:clamp(1.125rem,3vw,2rem);
+  gap:.65rem;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:1rem;
+}
+.training-result :is(p,h2) { margin:0; line-height:1.5 }
+.training-result .training-caption,.training-result .training-note {
+  color:var(--muted-foreground);
+  font-size:.94rem;
+}
+.orbit-account .training-result h2 {
+  margin:0;
+  font-size:clamp(1.4rem,3vw,1.8rem);
+  font-weight:600;
+  line-height:1.25;
+}
+.training-mastery {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  font-size:1.125rem;
+  font-weight:600;
+  color:#16796f;
+}
+.training-mastery svg { flex:none }
+[data-theme=dark] .training-mastery { color:#70d5c6 }
+.training-result .identity-button { margin-top:.5rem }
+.orbit-account .adaptive .training-result + h2 {
+  width:100%;
+  margin:calc(var(--section-space) - .7rem) 0 0;
+  padding-top:var(--section-space);
+  border-top:1px solid var(--border);
+}
+.adaptive-practice .practice-workspace-choice[data-locked] {
+  background:transparent;
+  cursor:default;
+}
+.adaptive-practice .practice-workspace-choice[data-locked],
+.adaptive-practice .practice-workspace-choice[data-locked] .practice-workspace-completion {
+  color:var(--practice-workspace-muted);
+}
+.adaptive-practice .practice-workspace-completion[data-wrong] { color:var(--practice-workspace-error) }

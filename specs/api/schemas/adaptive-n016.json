@@ -289,6 +289,26 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 10
+        },
+        "planned": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "previous": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/PublicExerciseDTO"
+          }
+        },
+        "answered_correctly": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "boolean"
+          }
         }
       },
       "required": [

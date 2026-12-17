@@ -71,7 +71,14 @@ def present(db, owner, bank, run):
     exercise = None
     if current:
         exercise = current['exercise'] if run['policy'] == training.EDITION else bank.exercise(db, current['vid'])
-    return dict(policy=run['policy'], error_count=errors, name=run['name'], end=run['end'],
+    # Only issued variants are public. Future slots need a count, never a DTO.
+    training_view = {}
+    if run['policy'] == training.EDITION:
+        training_view = dict(planned=run['planned'],
+                             previous=[i['exercise'] for i in items[:-1]] if current else [],
+                             answered_correctly=[bool(i['submissions'] and i['submissions'][-1]['correct'])
+                                                 for i in items])
+    return dict(**training_view, policy=run['policy'], error_count=errors, name=run['name'], end=run['end'],
                 back=bank.back(run['origin']),
                 grade=recommend(items, run['policy']) if final and not run['target'] else None,
                 exercise=exercise, unassigned=unassigned, score=training.summary(run),

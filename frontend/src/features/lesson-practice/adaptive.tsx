@@ -48,6 +48,32 @@ function Report({run}:{run:Run}) {
   </section>;
 }
 
+function TrainingResult({run}:{run:Run}) {
+  const score=run.score;
+  const correct=run.answered_correctly?.filter(Boolean).length;
+  const helped=run.items.filter(i=>i.result==='help').length;
+  const revealed=run.items.filter(i=>i.result==='revealed').length;
+  return <section className="training-result" aria-label="Результат тренировки">
+    <p className="training-caption">Тренировка · {run.name}</p>
+    {score ? <>
+      <h2>{score.passed ? 'Отличная работа!' : 'Ещё немного практики — и всё получится!'}</h2>
+      {score.passed && <p className="training-mastery">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/>
+        </svg>Навык освоен на 100%
+      </p>}
+      <p>Верных ответов — {correct} из {run.items.length}. Результат тренировки — <strong>{percent(score)}</strong>.</p>
+      {(helped>0 || revealed>0) && <p className="training-note">
+        {helped>0 && 'За верный ответ с подсказкой засчитывается ⅔ балла. '}
+        {revealed>0 && 'Задания с раскрытым ответом не дают баллов.'}
+      </p>}
+      {!score.passed && <p>Для зачёта нужно 50%. Откройте навык на карте, чтобы повторить теорию и попробовать снова.</p>}
+    </> : run.end && <h2>{ends[run.end]}</h2>}
+    <a className="identity-button" href="/account/?section=progress">К карте навыков</a>
+  </section>;
+}
+
 export function Adaptive({owner}:{owner:string}) {
   const {data,busy,message,send}=useAdaptive(owner);
   const {sessionChanged}=useSession();
@@ -56,6 +82,7 @@ export function Adaptive({owner}:{owner:string}) {
   const nextButton=useRef<HTMLButtonElement>(null);
   const cancelButton=useRef<HTMLButtonElement>(null);
   const [confirmToken,setConfirmToken]=useState<string|null>(null);
+  const [selection,select]=useState<{step:string; id:string}>();
   const [checking,setChecking]=useState(false);
   async function next() {
     if (busy || checking) return;
@@ -65,32 +92,47 @@ export function Adaptive({owner}:{owner:string}) {
   }
   const run=data?.run;
   const active=run && !run.end;
+  const training=run?.policy==='training-v1';
+  const previous=run?.previous ?? [];
+  const selected=training && selection?.step===data?.token
+    ? previous.find(e=>e.id===selection?.id) : undefined;
+  const position=selected ? previous.indexOf(selected)+1 : run?.items.length;
+  const plan=training && run.planned && run.name ? {
+    size:run.planned, name:run.name, locked:checking || busy,
+    previous:previous.map((_,index)=>{
+      const result=run.items[index]?.result;
+      if (result==='correct') return 'independent' as const;
+      if (result==='help') return 'help' as const;
+      if (result==='revealed') return run.answered_correctly?.[index] ? 'assisted' as const : 'revealed' as const;
+      return 'wrong' as const;
+    }),
+  } : undefined;
   const report=run?.end && !run.name && run.end!=='ABANDONED' ? run : data?.diagnostic;
   return <section className="adaptive" id="adaptive">
-    <h2>{run?.name ? 'Тренировка · '+run.name : 'Диагностика знаний · 5–10 классы'}</h2>
+    {run?.name && run.end && <TrainingResult run={run}/>}
+    <h2>{active && run.name ? 'Тренировка · '+run.name : 'Диагностика знаний · 5–10 классы'}</h2>
     {message && <p role="status">{message}</p>}
     {active ? <>
-      <p aria-live="polite">Задание {run.items.length}{run.policy==='training-v1' && ' из 3'}</p>
+      <p aria-live="polite">Задание {position}{plan && ` из ${plan.size}`}</p>
       {run.exercise ? <div className="adaptive-practice practice-section" inert={busy}>
-        <PracticeWorkspace key={run.exercise.exercise_version.id} exercises={[run.exercise]}
-          diagnostic={(!run.name || run.policy==='training-v1') && data?.token ? {training:!!run.name,token:data.token,position:run.items.length,onBusy:setChecking} : undefined}
-          owner={owner} selected={run.exercise.id} choose={()=>{}} highlightEquation={run.exercise.topic.slug==='reshenie-linejnyh-uravnenij'}
+        <PracticeWorkspace key={run.exercise.exercise_version.id} exercises={[...previous,run.exercise]}
+          diagnostic={(!run.name || run.policy==='training-v1') && data?.token ? {training:!!run.name,...(plan && {plan}),token:data.token,position:run.items.length,onBusy:setChecking} : undefined}
+          owner={owner} selected={selected?.id ?? run.exercise.id}
+          choose={id=>{if (plan && data?.token && !plan.locked) select({step:data.token,id})}} highlightEquation={run.exercise.topic.slug==='reshenie-linejnyh-uravnenij'}
           onSessionChange={sessionChanged} guided/>
       </div>
         : <p>Задание больше недоступно. Перейдите к следующему.</p>}
       <div className="account-learning-actions">
-        <button ref={nextButton} className="identity-button" disabled={busy || checking} onClick={()=>void next()}>Далее</button>
+        <button ref={nextButton} className="identity-button" disabled={busy || checking} onClick={()=>selected ? select(undefined) : void next()}>
+          {selected ? 'К текущему заданию' : plan && position===plan.size ? 'Завершить тренировку' : 'Далее'}
+        </button>
         {run.name && run.policy!=='training-v1' && <button className="identity-secondary" disabled={busy} onClick={()=>void send('skip')}>Пропустить</button>}
         <button className="identity-secondary" disabled={busy || checking || (!run.name && !run.exercise)} onClick={()=>{
           if (run.name) void send('abandon');
           else {setFinishing(true); setConfirmToken(data?.token ?? null)}
         }}>Завершить досрочно</button>
       </div></> : <>
-      {run?.name && run.end && <div><p>{run.score ? `Результат тренировки · ${percent(run.score)}. ${run.score.passed?'Навык освоен · 100 из 100.':'Для зачёта нужно 50%. Владение навыком сохранено.'}` : ends[run.end]}</p>
-        <a className="identity-button" href="/account/?section=progress">К карте навыков</a>
-        <a className="identity-secondary" href={run.back}>Вернуться к материалу</a></div>}
       {run?.end==='ABANDONED' && !run.name && <p>Диагностика прервана. {report?'Ниже — предыдущий результат.':'Вы можете выбрать класс самостоятельно.'}</p>}
-      {run?.name && <h3>Диагностика знаний · 5–10 классы</h3>}
       {report && <Report run={report}/>}
       <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>
     </>}

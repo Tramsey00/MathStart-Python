@@ -407,7 +407,7 @@ export function PracticeFlowEditor({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!submitted || answerAccepted || running.current) return;
+    if (diagnostic?.readOnly || !submitted || answerAccepted || running.current) return;
     if (resumeAnswer && state) {
       void run({kind: 'assess', body: {answer_revision: state.answer_revision, answer: state.answer,
         ...(state.solution.paragraphs.length ? {solution: state.solution} : {})}});
@@ -468,7 +468,7 @@ export function PracticeFlowEditor({
     PENDING: 'Ответ ещё проверяется. Можно повторить запрос.', CORRECT: 'Ответ верный' } as const;
   const answerMessage = problem?.kind === 'assess' ? problem.text
     : resumeAnswer ? feedback.PENDING : verdict ? feedback[verdict] : null;
-  const retryFeedback = staged && verdict === 'WRONG' && problem?.kind !== 'assess';
+  const retryFeedback = !diagnostic?.readOnly && staged && verdict === 'WRONG' && problem?.kind !== 'assess';
   const retryHint = withSolution && wrongCount === 1 && !revealed
     ? 'Попробуй записать решение, а потом ещё раз ответ.'
     : 'Попробуй ещё раз.';
@@ -495,9 +495,10 @@ export function PracticeFlowEditor({
       <i/><i/><i/><i/><i/><i/>
     </span>}
   </span>;
-  const Container = completion ? 'div' : 'form';
+  const archived = diagnostic?.readOnly;
+  const Container = completion || archived ? 'div' : 'form';
 
-  return <Container className="practice-flow" onSubmit={completion ? undefined : submit}>
+  return <Container className="practice-flow" onSubmit={completion || archived ? undefined : submit}>
     {completion ? <div className="practice-flow-result" ref={result} tabIndex={-1} role="group"
       aria-labelledby={id + '-result'}>
       <div className="practice-flow-result-line" id={id + '-result'}>
@@ -506,6 +507,13 @@ export function PracticeFlowEditor({
           <dd>{renderPracticeMath(completion.answer.trim())}</dd>
         </dl>
         {success}
+      </div>
+    </div> : archived ? <div className="practice-flow-result">
+      <div className="practice-flow-result-line">
+        <dl className="practice-flow-result-answer">
+          <dt>Ваш ответ:</dt><dd>{renderPracticeMath(answer)}</dd>
+        </dl>
+        <span className="practice-flow-wrong">Неверно</span>
       </div>
     </div> : <div className="practice-field practice-flow-answer">
       <label htmlFor={id + '-answer'}>Ответ</label>
@@ -541,7 +549,7 @@ export function PracticeFlowEditor({
             ? <span className="practice-flow-wrong">{feedback.WRONG}</span> : answerMessage && renderFractions(answerMessage)}
       </p>
     </div>}
-    {!completion && showEditor && <div className="practice-flow-solution">
+    {!archived && !completion && showEditor && <div className="practice-flow-solution">
       <EditorBoundary><Suspense fallback={<p role="status">Загружаем редактор решения…</p>}>
         <SolutionEditor ref={editor} document={solution} readOnly={busy || answerAccepted} genericPower={staged}
           describedBy={staged && diagnosisMessage ? solutionHintId : undefined}

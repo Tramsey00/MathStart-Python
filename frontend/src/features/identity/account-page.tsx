@@ -58,8 +58,7 @@ type Grade=IdentityContracts['list_grades']['response']['data'][number];
 function GradeForm({grades,selectedGradeId,disabled,onSubmit,saved,onEdit}:{saved:boolean;onEdit:()=>void;grades:Grade[];selectedGradeId:User['selected_grade_id'];disabled:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void}){
  const error=useFieldError('account-grade');
  return <form className="orbit-grade-form" onChange={onEdit} onSubmit={onSubmit}>
-  <fieldset disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}>
-   <legend>Выберите свой класс</legend>
+  <fieldset aria-label="Класс" disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}>
    <div className="orbit-grades">{grades.map(g=><label className="orbit-grade" key={g.id}>
     <input id={`account-grade-${g.id}`} data-validation-group="account-grade" type="radio" name="grade" value={String(g.id)} defaultChecked={g.id===selectedGradeId} required aria-invalid={error?true:undefined} aria-describedby={error?'account-grade-error':undefined}/>
     <span className="orbit-grade-disc"><strong>{g.number}</strong><span>класс</span></span>

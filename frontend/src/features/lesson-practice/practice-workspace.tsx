@@ -89,7 +89,11 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
   return { completed, acceptStatus, sessionChanged };
 }
 
-export type DiagnosticStep = {training?:boolean; token:string; position:number; onBusy:(busy:boolean)=>void};
+export type DiagnosticStep = {
+  training?:boolean;
+  readOnly?:boolean;
+  plan?: {size:number; name:string; locked:boolean; previous:('independent'|'assisted'|'wrong'|'revealed'|'help')[]};
+  token:string; position:number; onBusy:(busy:boolean)=>void};
 
 function PracticeWorkspaceTask({ diagnostic, exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
   diagnostic?: DiagnosticStep | undefined; exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
@@ -128,6 +132,7 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
   choose: (id: string) => void; onSessionChange: () => void;
 }) {
   const current = exercises.find(exercise => exercise.id === selected) ?? exercises[0];
+  const plan = diagnostic?.plan;
   const [hasSwitched, setHasSwitched] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, PilotStatus | null>>({});
   function updateStatus(id: string, status: PilotStatus | null) {
@@ -141,27 +146,38 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
         const status = Object.hasOwn(statuses, exercise.id) ? statuses[exercise.id] : exercise.pilot_status;
         const taskType = practiceTaskTypesByCode.get(exercise.code);
         const title = exercise.practice_card?.title ?? (taskType ? practiceTaskTypeLabels[taskType] : 'Задание');
-        const numberedTitle = `${diagnostic?.position ?? index + 1}. ${title}`;
+        const numberedTitle = `${plan ? index + 1 : diagnostic?.position ?? index + 1}. ${plan?.name ?? title}`;
         const taskId = exerciseAnchor(exercise.id);
         const completionId = taskId + '-picker-completion';
-        const assisted = status === 'assisted';
-        const completionLabel = assisted ? 'Выполнено после раскрытия' : status === 'independent' ? 'Выполнено' : null;
+        const recorded = plan?.previous[index];
+        const outcome = recorded ?? status;
+        const assisted = outcome === 'assisted' || outcome === 'help' || outcome === 'revealed';
+        const completionLabel = outcome === 'assisted' ? 'Выполнено после раскрытия'
+          : outcome === 'help' ? 'С подсказкой' : outcome === 'revealed' ? 'Ответ раскрыт'
+          : outcome === 'wrong' ? 'Неверно' : outcome === 'independent' ? 'Выполнено' : null;
         return <button type="button" className="practice-workspace-choice" key={exercise.exercise_version.id}
-          aria-pressed={exercise === current} aria-controls={taskId}
+          disabled={plan?.locked} aria-pressed={exercise === current} aria-controls={taskId}
           aria-label={numberedTitle} aria-describedby={completionLabel ? completionId : undefined}
           onClick={() => {
             if (exercise !== current) setHasSwitched(true);
             choose(exercise.id);
           }}>
           <span className="practice-workspace-choice-title" aria-hidden="true">{numberedTitle}</span>
-          {completionLabel && <span id={completionId} className="practice-workspace-completion" data-assisted={assisted || undefined}>
-            <PracticeCheckmark/>{completionLabel}
+          {completionLabel && <span id={completionId} className="practice-workspace-completion"
+            data-wrong={outcome==='wrong' || undefined} data-assisted={assisted || undefined}>
+            {outcome !== 'wrong' && outcome !== 'revealed' && <PracticeCheckmark/>}{completionLabel}
           </span>}
         </button>;
       })}
+      {plan && Array.from({length:plan.size-exercises.length},(_,offset)=>
+        <button type="button" className="practice-workspace-choice" key={offset} disabled data-locked="">
+          <span className="practice-workspace-choice-title">{exercises.length+offset+1}. {plan.name}</span>
+          <span className="practice-workspace-completion">Откроется после предыдущего</span>
+        </button>)}
     </div>}
     {exercises.map(exercise => <PracticeWorkspaceTask key={exercise.exercise_version.id}
-      diagnostic={diagnostic} exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
+      diagnostic={plan && diagnostic ? {...diagnostic,readOnly:exercise!==exercises.at(-1)} : diagnostic}
+      exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
     {!guided && current && !['assisted','independent'].includes(current.pilot_status ?? '')
       && ['assisted','independent'].includes(statuses[current.id] ?? '') &&
       <LessonOffer key={current.id} owner={owner} vid={current.exercise_version.id}/>}

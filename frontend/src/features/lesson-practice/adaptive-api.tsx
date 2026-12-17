@@ -11,7 +11,7 @@ type Score = {numerator:number; denominator:number; passed:boolean};
 export const percent=(s:Score)=>Math.round(100*s.numerator/s.denominator)+'%';
 const validScore=(s:Score|null)=>s===null || (s && Number.isInteger(s.numerator) && Number.isInteger(s.denominator)
   && s.denominator>0 && s.numerator>=0 && s.numerator<=s.denominator && s.passed===(2*s.numerator>=s.denominator));
-export type Run = {unassigned:number; score:Score|null; error_count:number|null; policy:'general-v1'|'general-v2'|'general-v3'|'training-v1'; items:Item[]; grade:number|null; name:string|null; exercise:PublicExercise|null;
+export type Run = {planned?:number; previous?:PublicExercise[]; answered_correctly?:boolean[]; unassigned:number; score:Score|null; error_count:number|null; policy:'general-v1'|'general-v2'|'general-v3'|'training-v1'; items:Item[]; grade:number|null; name:string|null; exercise:PublicExercise|null;
   end:'FINISHED_EARLY'|'SUCCESS'|'LIMIT_REACHED'|'NO_CANDIDATE'|'ABANDONED'|null; back:string};
 type Offer = {resume:boolean; score:Score|null; theory:{title:string;url:string}[]; vid:string; name:string; grade:number; skill:string; exercise:string};
 type Data = {token:string|null; run:Run|null; diagnostic:Run|null; offers:Offer[]};
@@ -31,6 +31,11 @@ function validRun(r:Run|null) {
     && (r.name!==null ? r.error_count===null : r.error_count!==null &&
         Number.isInteger(r.error_count) && r.error_count>=0 && r.error_count<=10)
     && Array.isArray(r.items) && r.items.length <= (r.name ? 3 : 10)
+    && (r.policy!=='training-v1' || ((r.planned===2 || r.planned===3) && r.items.length<=r.planned
+      && Array.isArray(r.previous) && r.previous.length===(r.end ? 0 : r.items.length-1)
+      && r.previous.every(e=>isPublicExercise(e) && isRetryPractice(e))
+      && Array.isArray(r.answered_correctly) && r.answered_correctly.length===r.items.length
+      && r.answered_correctly.every(v=>typeof v==='boolean')))
     && r.items.every(i=>grades.includes(i.grade) && typeof i.title==='string'
       && (i.statement==null || typeof i.statement==='string')
       && (i.history==null || (typeof i.history.id==='string' && typeof i.history.statement==='string'

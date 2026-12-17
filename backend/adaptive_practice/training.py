@@ -95,8 +95,8 @@ def install(app, service):
             if not row or row.snapshot['policy'] != EDITION or row.snapshot['token'] != token:
                 raise conflict()
             run = row.snapshot
-            item = run['items'][-1]
-            if item['vid'] != vid:
+            item = next((i for i in run['items'] if i['vid'] == vid), None)
+            if item is None or (body is not None and item is not run['items'][-1]):
                 raise conflict()
             if body is not None:
                 training_work.assess(db, owner, service.identity.security.key, item, body)
