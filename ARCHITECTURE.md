@@ -413,12 +413,11 @@ bounded retries, error normalization, structured validation и AIRun.
 budget/privacy решения и redacted evidence.
 
 Diagnostic <=10 items; skip/reveal не дают fake independent evidence.
-Adaptive читает weak prerequisites, depth <=2, deterministic selection/reasons,
-только свежие задания по [general-v2](specs/api/adaptive-n016.md). Practice сохраняет origin/target/return context,
-одну active session, immutable выбранные items, counters/status. Refresh/next/
-finish idempotent. No candidate не вызывает бесконечный цикл; архивный origin
-возвращает к published parent/catalogue. Серию двух успехов и лимит 2–3 заданий проверяет
-сервер. Practice results проходят обычный Assessment → Progress path.
+[Диагностика general-v3 и тренировки training-v1](specs/api/adaptive-n016.md)
+используют одну активную сессию и блокировку владельца. Assessment создаёт отдельные
+варианты Exercise Bank и проверяет ревизии. Приватные ключи и отправки остаются
+в серверном снимке. Progress валидирует training-credit-v1 при завершении и проекции.
+Обычные слоты и глобальные события не подменяются. Возврат ведёт к теме или её разделу.
 
 ## Данные, эксплуатация и проверки
 

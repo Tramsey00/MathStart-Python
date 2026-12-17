@@ -2,44 +2,53 @@ import {useRef, useState} from 'react';
 import {Dialog} from '@base-ui/react/dialog';
 import {useSession} from '../identity/session';
 import {PracticeWorkspace} from './practice-workspace';
-import {useAdaptive, grades, labels, ends, type Run} from './adaptive-api';
+import {useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-api';
+
+import {CompactMaterialsAction} from '../public-pages/home-materials-link';
+import {useProgressSummary} from '../identity/progress-summary';
 
 function Report({run}:{run:Run}) {
-  const grade = run.grade;
-  const skips = run.items.filter(i=>i.result==='skip').length;
-  const wrong = run.items.filter(i=>i.result==='wrong').length;
-  const counted = run.policy==='general-v2';
-  const allSkipped = skips>0 && skips===run.items.length;
-  const gradeSkips = counted ? run.items.filter(i=>i.grade===grade && i.result==='skip').length : 0;
-  const gradeWrong = run.items.filter(i=>i.grade===grade && i.result==='wrong').length;
-  const reason = !gradeSkips ? 'вы ошиблись как минимум дважды' :
-    gradeWrong ? 'есть и неверные ответы, и пропуски' : 'вы пропустили как минимум два задания';
+  const grade=run.grade;
+  const counted=run.policy!=='general-v1';
+  const skipped=run.items.filter(i=>i.result==='skip');
+  const allSkipped=skipped.length>0 && skipped.length===run.items.length;
+  const gradeSkips=counted ? skipped.filter(i=>i.grade===grade).length : 0;
+  const reason=gradeSkips>=2 ? 'вы пропустили несколько заданий' : gradeSkips
+    ? 'есть и неверные ответы, и пропуски' : 'вы ошиблись как минимум дважды';
   return <section className="adaptive-report">
     <h3>{grade ? `Рекомендуем начать с ${grade} класса` : 'Результаты диагностики'}</h3>
-    {grade ? <><p>В заданиях за {grade} класс {reason}.
-      Начните с отмеченных тем. Класс в профиле останется прежним.</p>
-      <a className="identity-button" href={`/materials?grade=${grade}-klass`}>Открыть {grade} класс</a></>
-    : <p>{allSkipped ? 'Все задания пропущены. Определить уровень знаний пока нельзя' : run.end==='ABANDONED' ? ends.ABANDONED : run.end==='NO_CANDIDATE' ? ends.NO_CANDIDATE :
-      'Чтобы предложить класс, нужны самостоятельные ответы за все шесть классов и две ошибки в одном из них'}. Выберите класс сами.</p>}
-    <p>Ошибок в диагностике — {run.error_count}. Неверных ответов — {wrong}. Пропусков — {skips}.</p>
-    <p>Здесь показаны только задания этой диагностики. Они не охватывают всю программу.</p>
+    {grade ? <><p>В заданиях за {grade} класс {reason}. Начните с этих тем.</p>
+      <a href={`/materials?grade=${grade}-klass`}><CompactMaterialsAction>{`Открыть ${grade} класс`}</CompactMaterialsAction></a></>
+      : <p>{allSkipped ? 'Все задания пропущены. Определить уровень знаний пока нельзя.' :
+        run.end==='NO_CANDIDATE' ? ends.NO_CANDIDATE+'.' : 'Данных для рекомендации пока недостаточно.'} Выберите класс сами.</p>}
+    <p>Ошибок в диагностике — {run.error_count}. {run.unassigned>0 && `Из них за оставшиеся задания — ${run.unassigned}.`}</p>
     {grades.map(g=>{
       const items=run.items.filter(i=>i.grade===g);
-      return <div key={g} className="adaptive-grade">
-        <a href={`/materials?grade=${g}-klass`}>{g} класс</a>
-        <div>{!items.some(i=>i.result==='correct'||i.result==='wrong') && <small>Недостаточно данных</small>}
-          {items.map((i,n)=><p key={n}>{i.url ? <a href={i.url}>{i.title}</a> : i.title}
-            <small>{counted && i.result==='skip' ? 'Пропущено · засчитано как ошибка. Стоит повторить' : i.result ? labels[i.result] : 'Без ответа'}</small></p>)}</div>
-      </div>;
+      if (!items.length) return null;
+      return <section key={g} className="attempt-day">
+        <h4><a href={`/materials?grade=${g}-klass`}>{g} класс</a></h4>
+        <div className="account-attempt-list">
+          {Array.from(new Set(items.map(i=>i.title)),title=>{
+            const group=items.filter(i=>i.title===title);
+            const url=group[0]?.url;
+            return <div key={title} className="account-attempt-row">
+              {url ? <a href={url}>{title}</a> : <span>{title}</span>}
+              <div>{group.map((i,n)=><span key={n} data-outcome={i.result}>
+                {i.result==='skip' && counted ? 'Пропущено · ошибка' : i.result ? labels[i.result] : 'Без ответа'}
+              </span>)}</div>
+            </div>;
+          })}
+        </div>
+      </section>;
     })}
-    <div className="account-learning-actions"><a className="identity-secondary" href="/materials">Все материалы</a>
-      <a href="/account/">В кабинет</a></div>
   </section>;
 }
 
 export function Adaptive({owner}:{owner:string}) {
   const {data,busy,message,send}=useAdaptive(owner);
   const {sessionChanged}=useSession();
+  const {refresh}=useProgressSummary();
+  const [finishing,setFinishing]=useState(false);
   const nextButton=useRef<HTMLButtonElement>(null);
   const cancelButton=useRef<HTMLButtonElement>(null);
   const [confirmToken,setConfirmToken]=useState<string|null>(null);
@@ -47,56 +56,60 @@ export function Adaptive({owner}:{owner:string}) {
   async function next() {
     if (busy || checking) return;
     const token=await send('next');
-    if (token) setConfirmToken(token);
+    if (token) {setFinishing(false); setConfirmToken(token)}
+    if (data?.run?.policy==='training-v1') void refresh();
   }
   const run=data?.run;
-  const item=run?.items.at(-1);
   const active=run && !run.end;
   const report=run?.end && !run.name && run.end!=='ABANDONED' ? run : data?.diagnostic;
   return <section className="adaptive" id="adaptive">
     <h2>{run?.name ? 'Тренировка · '+run.name : 'Диагностика знаний · 5–10 классы'}</h2>
     {message && <p role="status">{message}</p>}
     {active ? <>
-      <p aria-live="polite">Задание {run.items.length} · {item?.grade} класс · {item?.title}</p>
-      <p>{run.name ? 'Закрепляем основу навыка. В тренировке 2–3 задания.' : 'До 10 заданий. Учитываем первый проверенный ответ.'}</p>
+      <p aria-live="polite">Задание {run.items.length}{run.policy==='training-v1' && ' из 3'}</p>
       {run.exercise ? <div className="adaptive-practice practice-section" inert={busy}>
         <PracticeWorkspace key={run.exercise.exercise_version.id} exercises={[run.exercise]}
-          diagnostic={!run.name && data?.token ? {token:data.token,position:run.items.length,onBusy:setChecking} : undefined}
+          diagnostic={(!run.name || run.policy==='training-v1') && data?.token ? {training:!!run.name,token:data.token,position:run.items.length,onBusy:setChecking} : undefined}
           owner={owner} selected={run.exercise.id} choose={()=>{}} highlightEquation={run.exercise.topic.slug==='reshenie-linejnyh-uravnenij'}
           onSessionChange={sessionChanged} guided/>
       </div>
         : <p>Задание больше недоступно. Перейдите к следующему.</p>}
       <div className="account-learning-actions">
         <button ref={nextButton} className="identity-button" disabled={busy || checking} onClick={()=>void next()}>Далее</button>
-        {run.name && <button className="identity-secondary" disabled={busy} onClick={()=>void send('skip')}>Пропустить</button>}
-        <button className="identity-secondary" disabled={busy || checking} onClick={()=>void send('abandon')}>Завершить досрочно</button>
+        {run.name && run.policy!=='training-v1' && <button className="identity-secondary" disabled={busy} onClick={()=>void send('skip')}>Пропустить</button>}
+        <button className="identity-secondary" disabled={busy || checking || (!run.name && !run.exercise)} onClick={()=>{
+          if (run.name) void send('abandon');
+          else {setFinishing(true); setConfirmToken(data?.token ?? null)}
+        }}>Завершить досрочно</button>
         {!run.name && <Dialog.Root open={!!confirmToken && confirmToken===data?.token}
           onOpenChange={open=>{if (!open) setConfirmToken(null)}}>
           <Dialog.Portal>
             <Dialog.Backdrop className="adaptive-shade"/>
             <Dialog.Popup className="adaptive-confirm" aria-modal="true" initialFocus={cancelButton} finalFocus={nextButton}>
-              <Dialog.Title>Пропустить задание?</Dialog.Title>
-              <Dialog.Description>{run.policy==='general-v2'
+              <Dialog.Title>{finishing?'Завершить диагностику?':'Пропустить задание?'}</Dialog.Title>
+              <Dialog.Description>{finishing
+                ? 'Оставшиеся задания будут засчитаны как неправильные ответы.'
+                : run.policy!=='general-v1'
                 ? 'Если вы пропустите задание, оно будет засчитано как неправильный ответ в диагностике.'
                 : 'Вы начали эту диагностику по прежним правилам. Пропуск не засчитается как ошибка.'}</Dialog.Description>
               <div>
-                <Dialog.Close ref={cancelButton} className="identity-button">Продолжить решение</Dialog.Close>
+                <Dialog.Close ref={cancelButton} className="identity-button">{finishing?'Продолжить диагностику':'Продолжить решение'}</Dialog.Close>
                 <button type="button" className="identity-secondary" disabled={busy || checking} onClick={()=>{
                   if (!confirmToken || confirmToken!==data?.token || !run.exercise || checking) return;
                   setConfirmToken(null);
-                  void send('confirm_skip',run.exercise.exercise_version.id);
-                }}>Пропустить</button>
+                  void send(finishing?'finish':'confirm_skip',run.exercise.exercise_version.id);
+                }}>{finishing?'Завершить':'Пропустить'}</button>
               </div>
             </Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>}
       </div></> : <>
-      {run?.name && run.end && <div><p>{ends[run.end]}</p>
+      {run?.name && run.end && <div><p>{run.score ? `Результат тренировки · ${percent(run.score)}. ${run.score.passed?'Навык освоен · 100 из 100.':'Для зачёта нужно 50%. Владение навыком сохранено.'}` : ends[run.end]}</p>
+        <a className="identity-button" href="/account/?section=progress">К карте навыков</a>
         <a className="identity-secondary" href={run.back}>Вернуться к материалу</a></div>}
       {run?.end==='ABANDONED' && !run.name && <p>Диагностика прервана. {report?'Ниже — предыдущий результат.':'Вы можете выбрать класс самостоятельно.'}</p>}
       {run?.name && <h3>Диагностика знаний · 5–10 классы</h3>}
       {report && <Report run={report}/>}
-      <p>До 10 заданий из разных классов помогут выбрать темы для повторения.</p>
       <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>
     </>}
   </section>;

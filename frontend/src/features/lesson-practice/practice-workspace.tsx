@@ -30,7 +30,7 @@ export function exerciseAnchor(id: string) {
   return 'practice-exercise-' + id;
 }
 
-function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void) {
+function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void, training = false) {
   const [completed, setCompleted] = useState<PilotStatus | null>(exercise.pilot_status ?? null);
   const completionRequest = useRef<AbortController | null>(null);
   const versionId = exercise.exercise_version.id;
@@ -47,6 +47,7 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
   const refreshSession = useEffectEvent(sessionChanged);
 
   useEffect(() => {
+    if (training) return;
     async function readCompletion() {
       completionRequest.current?.abort();
       const controller = new AbortController();
@@ -83,18 +84,18 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
       window.removeEventListener('focus', readCompletion);
       completionRequest.current?.abort();
     };
-  }, [versionId, owner, exercise.pilot_status]);
+  }, [versionId, owner, exercise.pilot_status, training]);
 
   return { completed, acceptStatus, sessionChanged };
 }
 
-export type DiagnosticStep = {token:string; position:number; onBusy:(busy:boolean)=>void};
+export type DiagnosticStep = {training?:boolean; token:string; position:number; onBusy:(busy:boolean)=>void};
 
 function PracticeWorkspaceTask({ diagnostic, exercise, owner, active, highlightEquation, onSessionChange, onStatus }: {
   diagnostic?: DiagnosticStep | undefined; exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
   onSessionChange: () => void; onStatus: (id: string, status: PilotStatus | null) => void;
 }) {
-  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange);
+  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange, diagnostic?.training);
   const id = exerciseAnchor(exercise.id);
   const reportStatus = useEffectEvent((status: PilotStatus | null) => onStatus(exercise.id, status));
   useEffect(() => reportStatus(completed), [completed]);
@@ -133,8 +134,8 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
     setStatuses(previous => Object.hasOwn(previous, id) && previous[id] === status ? previous : { ...previous, [id]: status });
   }
 
-  return <div className="practice-workspace" data-task-transition={hasSwitched || undefined}>
-    <div className="practice-workspace-picker" role="group" aria-labelledby="practice-workspace-picker-title">
+  return <div className="practice-workspace" data-diagnostic={diagnostic && !diagnostic.training || undefined} data-task-transition={hasSwitched || undefined}>
+    {(!diagnostic || diagnostic.training) && <div className="practice-workspace-picker" role="group" aria-labelledby="practice-workspace-picker-title">
       <p className="practice-workspace-picker-title" id="practice-workspace-picker-title">Задания</p>
       {exercises.map((exercise, index) => {
         const status = Object.hasOwn(statuses, exercise.id) ? statuses[exercise.id] : exercise.pilot_status;
@@ -158,7 +159,7 @@ export function PracticeWorkspace({ exercises, owner, selected, choose, highligh
           </span>}
         </button>;
       })}
-    </div>
+    </div>}
     {exercises.map(exercise => <PracticeWorkspaceTask key={exercise.exercise_version.id}
       diagnostic={diagnostic} exercise={exercise} owner={owner} active={exercise === current} highlightEquation={highlightEquation} onSessionChange={onSessionChange} onStatus={updateStatus}/>)}
     {!guided && current && !['assisted','independent'].includes(current.pilot_status ?? '')

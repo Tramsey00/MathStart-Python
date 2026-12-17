@@ -140,11 +140,7 @@ export function AccountPage(){
  {section==='learn'&&<section className="account-pane orbit-learning" aria-label="Ваше обучение">
  <div className="orbit-learning-intro"><h2>{grade?grade.title:'С чего начнём?'}</h2><p className="identity-hint">Выберите класс и сохраните изменения.</p></div>
  {grades.length>0&&<GradeForm saved={message==='Класс сохранён.'} onEdit={()=>setMessage(m=>m==='Класс сохранён.'?'':m)} key={user.id+'-'+user.selected_grade_id+'-'+grades.length} grades={grades} selectedGradeId={user.selected_grade_id} disabled={busy||blocked} onSubmit={e=>void perform(e,'grade')}/>}
- <div className="account-learning-actions">
  {user.selected_grade_id!==null&&!user.onboarding_complete&&<button className="identity-button" type="button" disabled={busy||blocked} onClick={()=>void completeLearning()}>Завершить настройку</button>}
- <Link to={catalogueHref} className="identity-secondary">{user.selected_grade_id===null?'К материалам':'Продолжить обучение'}</Link>
- <Link to="/account/?section=progress" className="identity-secondary">Посмотреть прогресс</Link>
- </div>
  <Adaptive key={user.id} owner={String(user.id)}/>
  </section>}
  {section==='history'&&<AccountAttemptHistory key={user.id} catalogueHref={catalogueHref}/>}

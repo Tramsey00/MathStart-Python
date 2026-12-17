@@ -1,10 +1,6 @@
 .adaptive,.adaptive-report,.adaptive-offer { display:grid; gap:1rem; min-width:0; overflow-wrap:anywhere; justify-items:start }
 .adaptive { padding-block:1.5rem; border-top:1px solid var(--border); scroll-margin-top:6rem }
-.adaptive .practice-workspace,.adaptive-report,.adaptive-grade { width:100%; min-width:0 }
-.adaptive-grade { display:grid; grid-template-columns:5.5rem 1fr; gap:1rem; padding-block:.8rem; border-bottom:1px solid var(--border) }
-.adaptive-grade small { display:block; margin-block:.3rem; color:var(--muted-foreground) }
-.adaptive-grade a { color:inherit; text-decoration:underline; text-underline-offset:.2em }
-.adaptive-grade p+p { margin-top:.8rem }
+.adaptive .practice-workspace,.adaptive-report { width:100%; min-width:0 }
 .adaptive-offer { padding:1rem; background:var(--muted); border-radius:var(--radius) }
 .adaptive-offer button { min-height:44px; padding-inline:1rem }
 .practice-workspace > .adaptive-offer { grid-column:1 / -1 }
@@ -59,3 +55,24 @@
 @media (prefers-reduced-motion: reduce) {
   .adaptive-confirm, .adaptive-shade { transition: none }
 }
+
+.adaptive { gap:.7rem; width:100%; box-sizing:border-box }
+.adaptive :is(h2,h3,h4,p) { margin-block:0 }
+.adaptive-practice .practice-workspace[data-diagnostic] { grid-template-columns:minmax(0,1fr) }
+.adaptive-report .attempt-day { width:100%; margin:0 }
+.adaptive-report h4 { font-size:1.04rem; margin-bottom:.55rem }
+.adaptive-report a { text-decoration:none; color:inherit }
+.adaptive-report .attempt-day a:hover,.adaptive-confirm nav a:hover { text-decoration:underline }
+.adaptive-report .account-attempt-row { display:flex; flex-wrap:wrap; gap:.45rem 1rem; padding:1rem 0; align-items:baseline }
+.adaptive-report .account-attempt-row > :first-child { flex:1 1 17rem; min-width:0 }
+.adaptive-report .account-attempt-row > div { display:grid; gap:.25rem; font-size:.92rem; color:var(--muted-foreground) }
+.adaptive-report [data-outcome=correct] { color:#16796f }
+.adaptive-report [data-outcome=wrong] { color:#a33d53 }
+.adaptive-report [data-outcome=skip] { color:#945612 }
+[data-theme=dark] .adaptive-report [data-outcome=correct] { color:#70d5c6 }
+[data-theme=dark] .adaptive-report [data-outcome=wrong] { color:#ff9bad }
+[data-theme=dark] .adaptive-report [data-outcome=skip] { color:#f3be80 }
+.adaptive-confirm nav { display:grid; gap:.6rem; margin-bottom:1.2rem }
+.adaptive-confirm nav a { color:var(--primary); overflow-wrap:anywhere }
+.adaptive-offer { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem }
+.adaptive-offer p { margin:0 }

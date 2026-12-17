@@ -57,7 +57,7 @@ async function exchange(path: string, signal: AbortSignal, operation?: {
 }, expectedOwner?: string, diagnosticToken?: string): Promise<SubmittedWork> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (expectedOwner !== undefined) headers['X-Practice-Owner'] = expectedOwner;
-  if (diagnosticToken) headers['X-Diagnostic-Step'] = diagnosticToken;
+  if (diagnosticToken) headers[path.startsWith('/api/v1/adaptive/') ? 'X-Training-Step' : 'X-Diagnostic-Step'] = diagnosticToken;
   if (operation) {
     const current = await identity.call('get_me', { signal });
     if (!current.ok) throw new PracticeRequestError(current.error.status ?? 503);
@@ -186,7 +186,7 @@ export function PracticeFlowEditor({
 }) {
   const id = useId();
   const {refresh: refreshProgressSummary} = useProgressSummary();
-  const path = '/api/v1/practice/' + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
+  const path = (diagnostic?.training ? '/api/v1/adaptive/' : '/api/v1/practice/') + encodeURIComponent(exercise.exercise_version.id) + '/submitted/';
   const withSolution = exercise.practice_kind === 'ANSWER_AND_SOLUTION';
   const staged = isRetryPractice(exercise);
   const [submitted, setSubmitted] = useState<SubmittedWork | null>(null);
@@ -269,7 +269,7 @@ export function PracticeFlowEditor({
     const expectedOwner = staged ? owner : undefined;
     try {
       const next = await exchange(check ? path + check.kind + '/' : path, signal,
-        check && {body: check.body, owner}, expectedOwner, check?.kind === 'assess' ? diagnostic?.token : undefined);
+        check && {body: check.body, owner}, expectedOwner, diagnostic?.training || check?.kind === 'assess' ? diagnostic?.token : undefined);
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
       if (check?.kind === 'assess') {
@@ -330,7 +330,7 @@ export function PracticeFlowEditor({
       }
       if (status === 409 && active) {
         try {
-          const latest = await exchange(path, signal, undefined, expectedOwner);
+          const latest = await exchange(path, signal, undefined, expectedOwner, diagnostic?.training ? diagnostic.token : undefined);
           if (lifetimeSignal.aborted) return;
           setSubmitted(latest);
           if (active.kind === 'assess' && latest.state.answer_revision >= active.body.answer_revision
