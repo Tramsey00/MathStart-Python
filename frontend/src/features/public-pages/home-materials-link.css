@@ -152,3 +152,15 @@ button.materials-button:focus-visible .materials-lens::after {opacity:.85}
 @media (forced-colors:active) {
     button.materials-button.materials-button {border:1px solid ButtonText;color:ButtonText}
 }
+
+/* Match the home materials action independently of form and button inheritance. */
+.home-materials.compact-materials,
+button.materials-button > .compact-materials,
+.home-materials.compact-materials > .materials-label {
+    font-family: 'Golos Text', sans-serif;
+    font-size: 16px;
+    font-style: normal;
+    font-weight: 550;
+    letter-spacing: var(--tracking-normal);
+    line-height: 1.5;
+}
