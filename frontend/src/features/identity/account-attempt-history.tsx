@@ -1,12 +1,12 @@
 import {AccountDisclosure} from './account-disclosure';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useState, type ReactNode} from 'react';
 import {Link} from 'react-router';
 import {createAttemptClient, type Attempt} from '../../shared/api/attempt-client';
 import type {AttemptContracts} from '../../shared/api/generated/attempt-contracts';
 import {RequestScope} from '../../shared/api/request-scope';
 import {renderPracticeMath} from '../lesson-practice/practice-flow-editor';
 
-type HistoryItem = AttemptContracts['list_attempt_history']['response']['data'][number];
+export type HistoryItem = AttemptContracts['list_attempt_history']['response']['data'][number];
 const api = createAttemptClient();
 const dayLabel = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long',timeZone:'Europe/Moscow'});
 const clock = new Intl.DateTimeFormat('ru-RU', {timeStyle:'short',timeZone:'Europe/Moscow'});
@@ -96,13 +96,31 @@ function solutionText(value: unknown): string {
   }).join('\n').trimEnd();
 }
 
-function AttemptHistoryRow({item}: {item: HistoryItem}) {
+export function AttemptHistoryRow({item, topic, showDate=false}: {item: HistoryItem; topic?: ReactNode; showDate?: boolean}) {
   const when = item.submitted_at ?? item.created_at;
   const label = outcomeLabel(item);
   const reason=item.eligibility?.reason;
   const correct=item.result?.outcome==='CORRECT';
   const tone=correct ? reason==='REVEAL_EXPOSURE'?'reveal':reason==='HINT_EXPOSURE'?'hint':
     item.eligibility?.independent?'solo':'repeat':item.result?.outcome==='WRONG'?'wrong':'other';
+  return <HistoryRow tone={tone} label={label} when={when} showDate={showDate}
+    statement={item.statement} topic={topic} note={
+      !correct && (item.hint_recorded || item.solution_revealed) &&
+      <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}>
+      {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
+      {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
+      {item.solution_revealed && item.eligibility?.reason !== 'REVEAL_EXPOSURE' && <p>Решение было показано.</p>}
+      {item.eligibility?.reason === 'REVEAL_EXPOSURE' && <p>Этот ответ не прибавил прогресс по навыку.</p>}
+      {item.exercise_version.status === 'ARCHIVED' && <p>Архивная версия задания.</p>}
+      <AttemptDetails id={item.id}/>
+  </HistoryRow>;
+}
+
+export function HistoryRow({tone,label,when,showDate,statement,topic,note,children}: {
+  tone:'solo'|'repeat'|'wrong'|'other'|'hint'|'reveal';
+  label:string; when?:string; showDate?:boolean; statement?:string|null|undefined;
+  topic?:ReactNode; note?:ReactNode; children?:ReactNode;
+}) {
   const icon={
     solo:'M5 12l5 5L20 6',repeat:'M3 12l5 5L19 6M13 17l7-7',
     wrong:'m6 6 12 12M6 18 18 6',other:'M12 5v7l5 3',
@@ -114,21 +132,16 @@ function AttemptHistoryRow({item}: {item: HistoryItem}) {
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon}/></svg>
       <strong>{label}</strong>
-      <time dateTime={when}>{clock.format(new Date(when))}</time>
+      {when && <time dateTime={when}>
+        {showDate && dayLabel.format(new Date(when))+' · '}{clock.format(new Date(when))}
+      </time>}
     </div>
-    {!correct && (item.hint_recorded || item.solution_revealed) &&
-      <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}
-    <div className="account-attempt-statement">{renderPracticeMath(item.statement, true)}</div>
-    <AccountDisclosure className="attempt-disclosure" label="Подробности попытки">
-      <div className="attempt-detail">
-      {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
-      {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
-      {item.solution_revealed && item.eligibility?.reason !== 'REVEAL_EXPOSURE' && <p>Решение было показано.</p>}
-      {item.eligibility?.reason === 'REVEAL_EXPOSURE' && <p>Этот ответ не прибавил прогресс по навыку.</p>}
-      {item.exercise_version.status === 'ARCHIVED' && <p>Архивная версия задания.</p>}
-      <AttemptDetails id={item.id}/>
-      </div>
-    </AccountDisclosure>
+    {note}
+    {topic && <small>{topic}</small>}
+    {statement && <div className="account-attempt-statement">{renderPracticeMath(statement, true)}</div>}
+    {children && <AccountDisclosure className="attempt-disclosure" label="Подробности попытки">
+      <div className="attempt-detail">{children}</div>
+    </AccountDisclosure>}
   </li>;
 }
 

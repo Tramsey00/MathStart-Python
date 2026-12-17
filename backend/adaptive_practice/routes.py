@@ -6,6 +6,7 @@ import sqlalchemy as sa
 from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
+from backend.assessment.history import diagnostic_history
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.uow import UnitOfWork
 from .bank import Bank, verdict
@@ -58,11 +59,12 @@ def advance(db, owner, bank, run, action):
     items.append(dict(chosen, result=None, reason=reason, candidates=[t['vid'] for t in pool]))
 
 
-def present(db, bank, run):
+def present(db, owner, bank, run):
     if not run:
         return None
     items = run['items']
     final = run['end'] in ('LIMIT_REACHED', 'NO_CANDIDATE', 'FINISHED_EARLY')
+    history, statements = diagnostic_history(db, owner, items) if final and not run['target'] else ({}, {})
     current = items[-1] if not run['end'] else None
     unassigned = run.get('unassigned', 0)
     errors = None if run['target'] else sum(diagnostic_errors(items, run['policy']).values()) + unassigned
@@ -74,6 +76,7 @@ def present(db, bank, run):
                 grade=recommend(items, run['policy']) if final and not run['target'] else None,
                 exercise=exercise, unassigned=unassigned, score=training.summary(run),
                 items=[dict(grade=i['grade'], title=i['title'], result=i['result'],
+                            history=history.get(i.get('attempt')), statement=statements.get(i['vid']),
                             url=bank.topics.get(i['topic'], {}).get('url')) for i in items])
 
 
@@ -136,8 +139,8 @@ def transition(db, owner, catalogue, command):
             offer['resume'] = (run['policy'] == training.EDITION and offer['skill'] == run['target']
                                and offer['grade'] == run['origin']['grade'])
         offers.append(offer)
-    return dict(token=token, run=present(db, bank, run), offers=offers,
-                diagnostic=present(db, bank, diagnostic) if diagnostic is not run else None)
+    return dict(token=token, run=present(db, owner, bank, run), offers=offers,
+                diagnostic=present(db, owner, bank, diagnostic) if diagnostic is not run else None)
 
 
 def install(app, service):

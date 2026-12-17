@@ -4,6 +4,7 @@ import {useSession} from '../identity/session';
 import {PracticeWorkspace} from './practice-workspace';
 import {useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-api';
 
+import {AttemptHistoryRow,HistoryRow} from '../identity/account-attempt-history';
 import {CompactMaterialsAction} from '../public-pages/home-materials-link';
 import {useProgressSummary} from '../identity/progress-summary';
 
@@ -22,25 +23,28 @@ function Report({run}:{run:Run}) {
       : <p>{allSkipped ? 'Все задания пропущены. Определить уровень знаний пока нельзя.' :
         run.end==='NO_CANDIDATE' ? ends.NO_CANDIDATE+'.' : 'Данных для рекомендации пока недостаточно.'} Выберите класс сами.</p>}
     <p>Ошибок в диагностике — {run.error_count}. {run.unassigned>0 && `Из них за оставшиеся задания — ${run.unassigned}.`}</p>
+    <div className="account-history">
     {grades.map(g=>{
       const items=run.items.filter(i=>i.grade===g);
       if (!items.length) return null;
       return <section key={g} className="attempt-day">
-        <h4><a href={`/materials?grade=${g}-klass`}>{g} класс</a></h4>
-        <div className="account-attempt-list">
-          {Array.from(new Set(items.map(i=>i.title)),title=>{
-            const group=items.filter(i=>i.title===title);
-            const url=group[0]?.url;
-            return <div key={title} className="account-attempt-row">
-              {url ? <a href={url}>{title}</a> : <span>{title}</span>}
-              <div>{group.map((i,n)=><span key={n} data-outcome={i.result}>
-                {i.result==='skip' && counted ? 'Пропущено · ошибка' : i.result ? labels[i.result] : 'Без ответа'}
-              </span>)}</div>
-            </div>;
+        <h3><a href={`/materials?grade=${g}-klass`}>{g} класс</a></h3>
+        <ol className="account-attempt-list">
+          {items.map((item,index)=>{
+            const topic=items.findIndex(i=>i.title===item.title && i.url===item.url)===index
+              ? item.url ? <a href={item.url}>{item.title}</a> : item.title
+              : null;
+            if (item.history) return <AttemptHistoryRow key={item.history.id} item={item.history} topic={topic} showDate/>;
+            const label=item.result==='skip' && counted ? 'Пропущено · ошибка'
+              : item.result ? labels[item.result] : 'Без ответа';
+            const tone=item.result==='wrong' || (item.result==='skip' && counted) ? 'wrong'
+              : item.result==='correct' ? 'solo' : item.result==='help' ? 'hint' : 'other';
+            return <HistoryRow key={index} label={label} tone={tone} topic={topic} statement={item.statement}/>;
           })}
-        </div>
+        </ol>
       </section>;
     })}
+    </div>
   </section>;
 }
 
@@ -81,28 +85,6 @@ export function Adaptive({owner}:{owner:string}) {
           if (run.name) void send('abandon');
           else {setFinishing(true); setConfirmToken(data?.token ?? null)}
         }}>Завершить досрочно</button>
-        {!run.name && <Dialog.Root open={!!confirmToken && confirmToken===data?.token}
-          onOpenChange={open=>{if (!open) setConfirmToken(null)}}>
-          <Dialog.Portal>
-            <Dialog.Backdrop className="adaptive-shade"/>
-            <Dialog.Popup className="adaptive-confirm" aria-modal="true" initialFocus={cancelButton} finalFocus={nextButton}>
-              <Dialog.Title>{finishing?'Завершить диагностику?':'Пропустить задание?'}</Dialog.Title>
-              <Dialog.Description>{finishing
-                ? 'Оставшиеся задания будут засчитаны как неправильные ответы.'
-                : run.policy!=='general-v1'
-                ? 'Если вы пропустите задание, оно будет засчитано как неправильный ответ в диагностике.'
-                : 'Вы начали эту диагностику по прежним правилам. Пропуск не засчитается как ошибка.'}</Dialog.Description>
-              <div>
-                <Dialog.Close ref={cancelButton} className="identity-button">{finishing?'Продолжить диагностику':'Продолжить решение'}</Dialog.Close>
-                <button type="button" className="identity-secondary" disabled={busy || checking} onClick={()=>{
-                  if (!confirmToken || confirmToken!==data?.token || !run.exercise || checking) return;
-                  setConfirmToken(null);
-                  void send(finishing?'finish':'confirm_skip',run.exercise.exercise_version.id);
-                }}>{finishing?'Завершить':'Пропустить'}</button>
-              </div>
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>}
       </div></> : <>
       {run?.name && run.end && <div><p>{run.score ? `Результат тренировки · ${percent(run.score)}. ${run.score.passed?'Навык освоен · 100 из 100.':'Для зачёта нужно 50%. Владение навыком сохранено.'}` : ends[run.end]}</p>
         <a className="identity-button" href="/account/?section=progress">К карте навыков</a>
@@ -112,5 +94,27 @@ export function Adaptive({owner}:{owner:string}) {
       {report && <Report run={report}/>}
       <button className="identity-button" disabled={!data || busy} onClick={()=>void send('test')}>{report?'Пройти ещё раз':'Начать диагностику'}</button>
     </>}
+    <Dialog.Root open={!!active && !run?.name && !!confirmToken && confirmToken===data?.token}
+      onOpenChange={open=>{if (!open) setConfirmToken(null)}}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="adaptive-shade"/>
+        <Dialog.Popup className="adaptive-confirm" aria-modal="true" initialFocus={cancelButton} finalFocus={nextButton}>
+          <Dialog.Title>{finishing?'Завершить диагностику?':'Пропустить задание?'}</Dialog.Title>
+          <Dialog.Description>{finishing
+            ? 'Оставшиеся задания будут засчитаны как неправильные ответы.'
+            : run?.policy!=='general-v1'
+            ? 'Если вы пропустите задание, оно будет засчитано как неправильный ответ в диагностике.'
+            : 'Вы начали эту диагностику по прежним правилам. Пропуск не засчитается как ошибка.'}</Dialog.Description>
+          <div>
+            <Dialog.Close ref={cancelButton} className="identity-button">{finishing?'Продолжить диагностику':'Продолжить решение'}</Dialog.Close>
+            <button type="button" className="identity-secondary" disabled={busy || checking} onClick={()=>{
+              if (!confirmToken || confirmToken!==data?.token || !run?.exercise || checking) return;
+              setConfirmToken(null);
+              void send(finishing?'finish':'confirm_skip',run.exercise.exercise_version.id);
+            }}>{finishing?'Завершить':'Пропустить'}</button>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   </section>;
 }

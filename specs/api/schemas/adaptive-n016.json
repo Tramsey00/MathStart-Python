@@ -109,6 +109,23 @@
             "unavailable",
             "revealed"
           ]
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttemptHistoryItem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statement": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
         }
       },
       "required": [

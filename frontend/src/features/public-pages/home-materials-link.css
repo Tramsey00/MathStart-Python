@@ -1,6 +1,6 @@
 /* Keep the existing link geometry and focus ring. Only the glass moves. */
 .orbit-home .orbit-materials-action.home-materials,
-.grade-next .compact-materials {
+.home-materials.compact-materials {
     --cta-fill: transparent;
     --cta-hover: transparent;
     --cta-press: transparent;
@@ -16,12 +16,26 @@
 }
 
 [data-theme=dark] .orbit-home .orbit-materials-action.home-materials,
-[data-theme=dark] .grade-next .compact-materials {
+[data-theme=dark] .home-materials.compact-materials {
     --glass: radial-gradient(ellipse at 12% -40%, #195889eb, #253f98db 55%, #302d83dc);
     --reflection: .78;
     --beam: rgb(111 199 255 / 26%);
     --outline: rgb(139 192 255 / 48%);
     --shade: rgb(2 10 40 / 48%);
+}
+
+.home-materials.compact-materials {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 9px 18px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--cta-ink);
+    font-size: .9rem;
+    font-weight: 550;
 }
 
 .home-materials > * { pointer-events: none }

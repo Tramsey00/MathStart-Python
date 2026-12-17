@@ -46,6 +46,41 @@ def history_item(row):
     }
 
 
+def history_query(owner):
+    return (sa.select(
+        attempt.c.id, attempt.c.version_id, attempt.c.state, attempt.c.created_at,
+        attempt.c.submitted_at, attempt.c.completed_at, version.c.exercise_id, version.c.version,
+        version.c.status.label('version_status'), version.c.statement,
+        analysis_record.c.result, analysis_record.c.eligibility, analysis_record.c.positive_credit_awarded,
+        analysis_record.c.progress_event, exposure.c.revealed_at,
+        action.c.response[('data', 'exposure', 'max_help_level')].as_integer().label('submitted_help'),
+    ).select_from(attempt)
+      .join(version, version.c.id == attempt.c.version_id)
+      .join(exposure, sa.and_(exposure.c.user_id == attempt.c.user_id,
+                              exposure.c.version_id == attempt.c.version_id))
+      .outerjoin(action, action.c.id == attempt.c.operation_id)
+      .outerjoin(analysis_record, sa.and_(analysis_record.c.operation_id == attempt.c.operation_id,
+                                          analysis_record.c.attempt_id == attempt.c.id,
+                                          analysis_record.c.snapshot_digest == attempt.c.snapshot_digest))
+      .where(attempt.c.user_id == owner))
+
+
+def diagnostic_history(db, owner, items):
+    from_items = {UUID(i['attempt']): UUID(i['vid']) for i in items if i.get('attempt')}
+    rows = {}
+    if from_items:
+        query = history_query(owner).where(attempt.c.id.in_(from_items), attempt.c.state == 'COMPLETED')
+        for row in db.execute(query):
+            if from_items[row.id] == row.version_id:
+                rows[str(row.id)] = history_item(row)
+    missing = [UUID(i['vid']) for i in items if i.get('attempt') not in rows]
+    statements = {}
+    if missing:
+        statements = {str(vid): text for vid, text in db.execute(
+            sa.select(version.c.id, version.c.statement).where(version.c.id.in_(missing)))}
+    return rows, statements
+
+
 def list_attempt_history(attempts, identity, params):
     query = wire.singleton_query(params, {'cursor', 'page_size'})
     size = wire.page_size(query.get('page_size', '20'))
@@ -54,22 +89,7 @@ def list_attempt_history(attempts, identity, params):
         session.connection(execution_options={'isolation_level': 'REPEATABLE READ'})
         owner = attempts.current(session, identity)
         scope = {'owner': owner, 'page_size': size}
-        statement = (sa.select(
-            attempt.c.id, attempt.c.version_id, attempt.c.state, attempt.c.created_at,
-            attempt.c.submitted_at, attempt.c.completed_at, version.c.exercise_id, version.c.version,
-            version.c.status.label('version_status'), version.c.statement,
-            analysis_record.c.result, analysis_record.c.eligibility, analysis_record.c.positive_credit_awarded,
-            analysis_record.c.progress_event, exposure.c.revealed_at,
-            action.c.response[('data', 'exposure', 'max_help_level')].as_integer().label('submitted_help'),
-        ).select_from(attempt)
-          .join(version, version.c.id == attempt.c.version_id)
-          .join(exposure, sa.and_(exposure.c.user_id == attempt.c.user_id,
-                                  exposure.c.version_id == attempt.c.version_id))
-          .outerjoin(action, action.c.id == attempt.c.operation_id)
-          .outerjoin(analysis_record, sa.and_(analysis_record.c.operation_id == attempt.c.operation_id,
-                                              analysis_record.c.attempt_id == attempt.c.id,
-                                              analysis_record.c.snapshot_digest == attempt.c.snapshot_digest))
-          .where(attempt.c.user_id == owner))
+        statement = history_query(owner)
         if 'cursor' in query:
             value = attempts.signer.loads(query['cursor'], CURSOR_SALT)
             try:

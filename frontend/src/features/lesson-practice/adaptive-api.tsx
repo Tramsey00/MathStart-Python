@@ -4,7 +4,9 @@ import {isPublicExercise, isRetryPractice, type PublicExercise} from '../../shar
 import {Dialog} from '@base-ui/react/dialog';
 import './adaptive.css';
 
-type Item = {grade:number; title:string; url:string|null; result:keyof typeof labels|null};
+import type {HistoryItem} from '../identity/account-attempt-history';
+
+type Item = {history?:HistoryItem|null; statement?:string|null; grade:number; title:string; url:string|null; result:keyof typeof labels|null};
 type Score = {numerator:number; denominator:number; passed:boolean};
 export const percent=(s:Score)=>Math.round(100*s.numerator/s.denominator)+'%';
 const validScore=(s:Score|null)=>s===null || (s && Number.isInteger(s.numerator) && Number.isInteger(s.denominator)
@@ -30,6 +32,9 @@ function validRun(r:Run|null) {
         Number.isInteger(r.error_count) && r.error_count>=0 && r.error_count<=10)
     && Array.isArray(r.items) && r.items.length <= (r.name ? 3 : 10)
     && r.items.every(i=>grades.includes(i.grade) && typeof i.title==='string'
+      && (i.statement==null || typeof i.statement==='string')
+      && (i.history==null || (typeof i.history.id==='string' && typeof i.history.statement==='string'
+        && Number.isFinite(Date.parse(i.history.submitted_at ?? i.history.created_at)) && !!i.history.exercise_version))
       && (i.url===null || link(i.url)) && (i.result===null || Object.hasOwn(labels,i.result))));
 }
 
