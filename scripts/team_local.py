@@ -30,6 +30,8 @@ LEGACY_PRIVATE = ROOT / 'var/local/lesson-preview/private-env.json'
 POSTGRES = 'postgres@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67'
 SERVING = None
 SCHEMA_PROFILES = ('FRESH', 'TARGET_0003', 'TARGET_0004', 'TARGET_0005', 'TARGET_0006', 'TARGET_0007', 'TARGET_0008', 'TARGET_0009')
+# Whole CLI budget for all pages and assets, independent of each HTTP guard.
+PUBLICATION_TIMEOUT = 1800
 
 
 @contextmanager
@@ -342,7 +344,7 @@ def finish_cold_publication(values, state):
         'index_bytes': len(expected), 'result': 'EXACT_INDEX_ONLY_NOT_PUBLICATION_ACK'})
     cli('backend.content.publish', ['renew', *owner], 'renew-after-warmup', values)
     print('Own committed/activated journal verified; read cache warmed. Resuming ordinary fenced HTTP acknowledgement.', flush=True)
-    return cli('backend.content.publish', ['resume', *owner, *roots()], 'resume-content', values, 900)
+    return cli('backend.content.publish', ['resume', *owner, *roots()], 'resume-content', values, PUBLICATION_TIMEOUT)
 
 
 def publication_gateway_port(plan, values, runtime_values):
@@ -390,7 +392,7 @@ def publish(values, state, reviewed):
             try:
                 result = cli('backend.content.publish', ['publish', '--plan', str(plan_path),
                     '--key', state['release'], '--owner', state['publisher'], *roots()],
-                    'publish-content', publisher_values, 900)
+                    'publish-content', publisher_values, PUBLICATION_TIMEOUT)
             except RuntimeError:
                 result = finish_cold_publication(publisher_values, state)
             print(result)
