@@ -130,7 +130,7 @@ class PracticeFlow:
             analysis = None
             if diagnostic.get('manual_reveal') and not revealed:
                 analysis = session.scalar(sa.select(runs.c.review).where(
-                    *scope(runs, owner, version_id), runs.c.attempt_id == exact.id, runs.c.status == 'confirmed'))
+                    *scope(runs, owner, version_id), runs.c.attempt_id == exact.id, runs.c.status.in_(('confirmed', 'model_feedback'))))
             help_content = {'revealed': material} if material is not None else {}
             if not help_content and diagnostic.get('hint'):
                 help_content = {'hint': diagnostic['hint']}

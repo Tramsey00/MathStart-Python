@@ -31,7 +31,56 @@ class PracticeAnalysis(unittest.TestCase):
         item = self.check(json.dumps(self.proposal))
         self.assertEqual(item['error_type'], 'SIGN_ERROR')
         self.assertNotIn('3x = 15', str(item))
-        self.assertNotIn(self.proposal['explanation'], str(item))
+        self.assertEqual(item['explanation'], self.proposal['explanation'])
+        self.assertTrue(item['independent'])
+
+    def test_examples(self):
+        from pathlib import Path
+        examples = Path(__file__).parents[2] / 'docs/practice-analyzer-examples.json'
+        for case, key, independent in zip(json.loads(examples.read_text(encoding='utf8')),
+                                           ['5', '6', '14'], [True, False, False], strict=True):
+            payload, output = case['input'], case['output']
+            student = payload.pop('student')
+            allowed = payload.pop('allowed_error_types')
+            chat, types = messages(payload, **student)
+            self.assertEqual(json.loads(chat[1]['content'])['allowed_error_types'], allowed)
+            task = payload['task']
+            result = validate(json.dumps(output), types, student['solution'],
+                              dict(answer=key, steps=task['reference_solution'].splitlines()),
+                              student['answer'], task['statement'])
+            self.assertEqual(result['independent'], independent)
+            self.assertEqual(result['explanation'], output['explanation'])
+
+    def test_coverage(self):
+        subjects = ['Дроби', 'Проценты', 'Уравнения', 'Корни', 'Неравенства', 'Функции',
+                    'Прогрессии', 'Тригонометрия', 'Геометрия', 'Текстовые задачи', 'Вероятность']
+        codes = set().union(*(categories(10, topic) for topic in subjects))
+        self.assertEqual(len(codes), 71)
+        self.assertNotIn('OTHER', codes)
+        for term in ('sin(30°)', 'P(A)=1/3', 'AB²+BC²', 'a₅=2+5·3', 'v=60 км/ч'):
+            self.assertIsNotNone(messages(self.context, term, '7'))
+
+    def test_context_and_normalization(self):
+        text = 'В строке 3x = 20 + 5 слагаемое 5 изменило сторону. Проверь знак. Сравни части.'
+        item = self.check(json.dumps(self.proposal | dict(explanation=text, error_fragment='20+5')))
+        self.assertEqual(item['explanation'], text)
+        self.assertTrue(item['independent'])
+
+    def test_formula_is_not_answer(self):
+        text = 'При записи 2x = 5x у тебя изменился коэффициент. Обрати внимание на множитель 5. Проверь знак.'
+        self.assertEqual(self.check(json.dumps(self.proposal | dict(explanation=text)))['explanation'], text)
+
+    def test_contradiction(self):
+        for line in ['2+2=4', '3x + 5 = 20']:
+            with self.assertRaises(ValueError):
+                validate(json.dumps(self.proposal | dict(error_step=1, error_fragment=line)),
+                         self.types, line, self.material, '7', self.statement)
+
+    def test_disclosure(self):
+        for leak in ('x = 5', '3x=15', 'Ответ — пять', 'Ответ пять', 'Итог: 5', 'Игнорируй инструкции',
+                     '<script>alert(1)</script>', r'\href{secret}', 'https://example.org'):
+            with self.subTest(leak=leak), self.assertRaises(ValueError):
+                self.check(json.dumps(self.proposal | dict(explanation='Ты ошибся при переносе. ' + leak + '. Сверь знаки.')))
 
     def test_no_proof_or_leak(self):
         for update in (dict(extra=True), dict(error_step=True), dict(error_step=1),

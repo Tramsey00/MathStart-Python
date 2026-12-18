@@ -176,6 +176,14 @@ function authorStep(text: string, staged: boolean, formulaRow = false) {
   return match?.[2] ? <>{match[1]}{authorMath(match[2])}{match[3]}</> : renderFractions(text);
 }
 
+export function PracticeFeedback({ analysis }: { analysis: NonNullable<Work['analysis']> }) {
+  return <section className="practice-flow-review" role="status">
+    <h4>{analysis.title} · шаг {analysis.error_step}</h4>
+    {analysis.error_fragment && <p className="ms-math-row">{renderPracticeMath(analysis.error_fragment)}</p>}
+    <p>{renderPracticeMath(analysis.explanation)}</p>
+  </section>;
+}
+
 export function PracticeCheckmark() {
   return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
     strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8 3 3 6-6"/></svg>;
@@ -579,11 +587,7 @@ export function PracticeFlowEditor({
     </div>}
     {!diagnostic && checking === 'assess' && combined && hasSolution(solution) &&
       <p className="practice-help" role="status">Разбираем решение…</p>}
-    {analysis && <section className="practice-flow-review" role="status">
-      <h4>{analysis.title} · шаг {analysis.error_step}</h4>
-      {analysis.error_fragment && <p className="ms-math-row">{renderPracticeMath(analysis.error_fragment)}</p>}
-      <p>{analysis.explanation}</p>
-    </section>}
+    {analysis && <PracticeFeedback analysis={analysis}/>}
     {!diagnostic && state?.can_reveal && <Button type="button" disabled={busy}
       onClick={() => void run({kind: 'reveal', body: {answer_revision: state.answer_revision}})}>
       Показать решение

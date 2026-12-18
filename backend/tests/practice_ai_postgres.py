@@ -45,6 +45,7 @@ def exercise_loop(engine):
                                                           exercise.c.code == row['code']))
 
     calls = []
+    explanation = 'В сумме 2 + 2 ты получил лишнюю единицу. Сравни обе части. Проверь сложение вычитанием.'
 
     async def fake(settings, chat):
         calls.append(chat)
@@ -54,7 +55,10 @@ def exercise_loop(engine):
             return dict(usage=dict(prompt_tokens=20, completion_tokens=40),
                         choices=[dict(finish_reason='stop', message=dict(content='{'))])
         candidate = dict(status='error_found', error_type='ARITHMETIC_ERROR', error_step=1,
-                         error_fragment='2+2=5', explanation='Сумма неверна. Сравни обе части. Проверь сложение.')
+                         error_fragment='2+2=5', explanation=explanation)
+        if len(calls) == 4:
+            candidate.update(error_type='COPY', error_fragment='2+3',
+                             explanation='Вместо второго слагаемого 2 ты написал 3. Из-за этого изменилась сумма. Сверь исходные числа.')
         return dict(usage=dict(prompt_tokens=20, completion_tokens=40),
                     choices=[dict(finish_reason='stop', message=dict(content=json.dumps(candidate)))])
 
@@ -89,6 +93,7 @@ def exercise_loop(engine):
         assert len(calls) == 1
         state = flow.get(owner, vid, submitted=True)['state']
         assert state['analysis']['error_type'] == 'ARITHMETIC_ERROR' and 'answer_help' not in state
+        assert state['analysis']['explanation'] == explanation
         assert 'analysis' not in send(5, '2+2=6', '6')
         assert send(6, '2+2=4', '4')['answer_result'] == 'CORRECT'
         assert flow.get(owner, vid, completion=True)['completed_after_reveal'] is False
@@ -127,5 +132,13 @@ def exercise_loop(engine):
         send(1)
         send(2, '2+2=5')
         assert len(calls) == 3
+        with patch.object(Settings, 'load', return_value=Settings(enabled=True, api_key='fake',
+                                                                  budget_rub=10, requests_per_minute=5)):
+            feedback = send(3, '2+3')['analysis']
+            assert feedback['error_type'] == 'COPY'
+            assert flow.get(owner, vid, submitted=True)['state']['analysis'] == feedback
+            assert 'analysis' not in send(4, '2+4', '6')
+            assert send(5, answer='4')['answer_result'] == 'CORRECT'
+            assert len(calls) == 4
         with engine.connect() as db:
-            assert sorted(db.scalars(sa.select(runs.c.status))) == ['confirmed', 'invalid', 'timeout']
+            assert sorted(db.scalars(sa.select(runs.c.status))) == ['confirmed', 'invalid', 'model_feedback', 'timeout']

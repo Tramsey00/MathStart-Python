@@ -90,7 +90,10 @@ def analyze(engine, owner, vid, aid):
         if choice['finish_reason'] != 'stop':
             raise ValueError
         review = validate(choice['message']['content'], types, solution, material, data['answer'], info['task']['statement'])
-        fields.update(status='confirmed' if review else 'unrecognized', review=review)
+        status = 'unrecognized'
+        if review:
+            status = 'confirmed' if review.pop('independent') else 'model_feedback'
+        fields.update(status=status, review=review)
     except (TimeoutError, httpx.TimeoutException):
         fields['status'] = 'timeout'
     except httpx.HTTPError:

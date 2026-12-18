@@ -1,4 +1,4 @@
-"""Untrusted model proposals require independent, continuous mathematical evidence."""
+"""Validate localized model feedback separately from independent evidence."""
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -10,32 +10,42 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v1', schema='practice-v1', taxonomy='errors-v1')
+VERSIONS = dict(prompt='teacher-v2', schema='practice-v1', taxonomy='errors-v1', selection='topics-v2')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
-TEXT = {
-    'SIGN_ERROR': 'В этой строке действие выполнено с неверным знаком. Числа с противоположными знаками задают разные направления на числовой прямой. Проверь знак каждого числа и то, какое действие с ним выполняется.',
-    'FRACTION_SUM': 'Ты сложил числители и знаменатели по отдельности. Знаменатель показывает размер доли, а числитель — количество таких долей. Складывать количество можно лишь для долей одного размера. Проверь, одинаковые ли доли ты считаешь.',
-    'RECIPROCAL': 'В этой строке вместо деления дробей получилось их произведение. Деление показывает, сколько раз делитель помещается в делимом. При замене деления умножением нужно обратить именно делитель. Проверь результат умножением на исходный делитель.',
-    'ORDER': 'В этой строке сложение выполнено раньше умножения. Без скобок умножение имеет более высокий приоритет. Проверь, какие числа относятся к произведению и какое слагаемое находится за его пределами.',
-    'ARITHMETIC_ERROR': 'В записанном равенстве значения слева и справа различаются. Знак равенства означает, что обе записи дают одно число. Перепроверь действие обратной операцией.',
-    'EQUATION_BALANCE': 'В этой строке равновесие между частями уравнения нарушено. Если изменить только одну часть или прибавить к частям разные числа, прежний корень уже не подойдёт. Проверь, какое число прибавлено с каждой стороны с учётом знака.',
-    'LIKE_TERMS': 'При объединении слагаемых изменилось значение выражения. Складывать коэффициенты можно только при одинаковой буквенной части. Сравни буквы и их степени у объединённых слагаемых.',
-    'DISTRIBUTIVE_PROPERTY': 'В строке с раскрытием скобок множитель учтён неверно. Он относится к каждому слагаемому внутри скобок. Проверь каждый получившийся член вместе с его знаком.',
-    'ANSWER_MISMATCH': 'Итог последней строки отличается от записи в поле ответа. При переносе результата значение должно сохраниться. Сверь знаки и цифры в обеих записях.',
+
+
+# Additional school vocabulary for the existing versioned groups.
+TOPICS = {
+    'COMMON_DENOM': 'обыкновенн|рациональн|делител|кратн|нод|нок',
+    'PERCENT_BASE': 'скидк|наценк|концентрац|смес|дол[яию]',
+    'DISTRIBUTIVE_PROPERTY': 'тождеств|многочлен|одночлен|множител|одз|подстанов',
+    'POWER_PRODUCT': 'дискриминант|виет|√|²|³',
+    'INEQUALITY_SIGN': 'промежут|совокупност',
+    'AXES': 'парабол|гипербол|ординат|абсцисс|наклон|линейная зависимость',
+    'INDEX': 'член ряда|рекуррент|арифметическ.+ряд',
+    'TRIG_RATIO': 'радиан|четверт|единичн.+окруж|периодич|ctg|tan',
+    'AREA': 'круг|радиус|диаметр|пифагор|подоби|призм|пирамид|цилиндр|куб|конус|шар|сфер|параллел|трапец|ромб|катет|гипотенуз|хорд|касательн|полигон|отрез|планиметр|стереометр|объем',
+    'MODEL': 'расстояни|производительн|поезд|пешеход|автомобил|стоимост|покуп|литр|час|минут|метр|масс|килограмм|бассейн',
+    'OUTCOMES': 'случайн|событи|частот|перестанов|сочетани|размещени|вариант|способ|монет|брос|данных',
 }
 
 
 def categories(grade, context):
     active = True
+    group = None
     result = {}
     for line in (ROOT / 'errors_v1.tsv').read_text(encoding='utf8').splitlines()[1:]:
         if line.startswith('#'):
             start, pattern = line[1:].split(' ', 1)
-            active = grade >= int(start) and re.search(pattern, context.lower())
-        elif active:
-            code, title, description, criterion = line.split('\t')
-            if code != 'OTHER':
-                result[code] = (title, description + '. ' + criterion)
+            group = (int(start), pattern)
+            continue
+        code, title, description, criterion = line.split('\t')
+        if group:
+            minimum, pattern = group
+            active = grade >= minimum and re.search(pattern + '|' + TOPICS[code], context.lower())
+            group = None
+        if active and code != 'OTHER':
+            result[code] = (title, description + '. ' + criterion)
     return result
 
 
@@ -46,21 +56,25 @@ def plain(line):
 
 
 def messages(context, solution, answer):
-    # Reject free prose, contacts, control characters and arbitrary TeX commands.
+    # Keep mathematical notation, reject identifiers, contacts and arbitrary commands.
     clean = '\n'.join(plain(line) for line in solution.split('\n'))
-    if (not re.fullmatch(r'[0-9xyz+\-*/()=.,:; ^{}\n√≤≥π%]+', clean)
-            or re.search(r'[xyz]{2}|(?:\d[ ().\-]*){7}', clean)
-            or not re.fullmatch(r'[0-9+\-−*/(),.; ∞∪U√·\[\]]+', answer)
-            or re.search(r'(?:\d[ ().\-]*){7}', answer)):
+    symbols = re.sub(r'\\(?:sqrt|pi|sin|cos|tan|alpha|beta|gamma|angle|times|leq|geq|circ|div)\b', ' ', clean)
+    words = re.findall(r'[a-zA-Zа-яА-ЯёЁ]+', symbols)
+    if (not re.fullmatch(r'[0-9A-Za-zа-яА-ЯёЁα-ωΔ∠△°²³₀-₉+\-*/()=.,:; ^_{}\[\]|<>!\n√≤≥≠≈∞∪%]+', symbols)
+            or any(not re.fullmatch(r'[A-Za-z]|[A-Z]{2,4}|sin|cos|tan|tg|ctg|sqrt|log|ln|см|мм|м|км|кг|ч|мин|с|руб|х', w)
+                   for w in words)
+            or not re.fullmatch(r'[0-9+\-−*/(),.; ∞∪U√·\[\]]+', answer.replace('sqrt', '√'))
+            or re.search(r'(?:\d[ ().\-]*){7}', clean + '\n' + answer)):
         return None
-    types = categories(context['grade'], ' '.join((context['topic'], context['skill'], context['task']['statement'])))
+    types = categories(context['grade'], ' '.join((context['topic'], context['skill'],
+                                                  context['task']['statement'], clean)))
     payload = dict(context, student=dict(solution=solution, answer=answer),
                    allowed_error_types={k: v[1] for k, v in types.items()})
-    return [{'role': 'system', 'content': (ROOT / 'prompt_v1.txt').read_text(encoding='utf8')},
+    return [{'role': 'system', 'content': (ROOT / 'prompt_v2.txt').read_text(encoding='utf8')},
             {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}], types
 
 
-def evidence(lines, key, answer, statement):
+def evidence(lines, key, answer, statement, *, claimed=None):
     if not 1 <= len(lines) <= 40:
         return None
     rows = [plain(line) for line in lines]
@@ -94,8 +108,13 @@ def evidence(lines, key, answer, statement):
                     return None
                 rule = observed_rule(a, b, Form.SCALAR)
                 return i+1, RULE_TAXONOMY[rule][0].value if rule else 'ARITHMETIC_ERROR'
+            if claimed == i+1:
+                return i+1, 'VALID_EQUALITY'
         return None
-    root = Fraction(key.replace(',', '.'))
+    try:
+        root = Fraction(key.replace(',', '.').replace('−', '-'))
+    except (ValueError, ZeroDivisionError):
+        return None
     parsed = parse_batch([ParseInput(row, 'algebra_linear_v1') for row in rows]).results
     if len(parsed) != len(rows) or not re.sub(r'\s+', '', rows[0]) in re.sub(r'\s+', '', plain(statement)):
         return None
@@ -117,9 +136,15 @@ def evidence(lines, key, answer, statement):
                     and old.left.constant - eq.left.constant == eq.right.constant - old.right.constant):
                 return i+1, 'SIGN_ERROR'
             return None
+        if claimed == i+1 and i < len(rows)-1:
+            return i+1, 'VALID_EQUALITY'
         previous = current
-    if re.fullmatch(r'x\s*=\s*-?\d+(?:[.,/]\d+)?', rows[-1]) and Fraction(answer.replace('−', '-')) != root:
+    if (re.fullmatch(r'x\s*=\s*-?\d+(?:[.,/]\d+)?', rows[-1])
+            and re.fullmatch(r'[+−-]?\d+(?:/\d+)?', answer)
+            and Fraction(answer.replace('−', '-')) != root):
         return len(rows), 'ANSWER_MISMATCH'
+    if claimed == len(rows):
+        return claimed, 'VALID_EQUALITY'
 
 
 def unique(pairs):
@@ -128,8 +153,61 @@ def unique(pairs):
     return dict(pairs)
 
 
+def compact(value):
+    """For comparison only. Never change the text saved or rendered."""
+    value = plain(value).replace('х', 'x').replace('²', '^2').replace('³', '^3')
+    value = re.sub(r'(?<=\d),(?=\d)', '.', value)
+    return re.sub(r'\s+', '', value)
+
+
+def located(fragment, line):
+    part, source = compact(fragment), compact(line)
+    if not part or len(part) > 180:
+        return False
+    if part == source:
+        return True
+    # Allow a subexpression, never a digit inside another number or a single token.
+    return (bool(re.search(r'[+\-*/=<>≤≥^:]', part)) and
+            bool(re.search(r'(?<![\w.])' + re.escape(part) + r'(?![\w.])', source)))
+
+
+def safe_explanation(text, material, solution):
+    if (not re.fullmatch(r'[А-Яа-яЁёA-Za-z0-9α-ωΑ-Ω₀-₉²³⁴°∠△π√∞∪∩∈≠≈≤≥<>±×·÷+\-−*/=^%:;.,!?…«»“”„"(){}\[\] \n—–\\]+', text)
+            or not re.search(r'[А-Яа-яЁё]{3}', text)
+            or re.search(r'<\s*[/!a-z][^<>]*>|(?:https?|javascript|data|vbscript)\s*:|www\.|'
+                         r'\\(?!frac\{)|\bon\w+\s*=|промпт|инструкци|игнориру|эталон|'
+                         r'системн\w* сообщен|reference_solution|перейди по|выполни команд', text, re.I)):
+        return False
+    # Block answer announcements (including spelled-out values), not mentions of operands.
+    if re.search(r'(?:ответ|итог|результат|решение|корень)\s*(?:[:=—–-]|равен|будет|получится|это\b|\d)'
+                 r'|(?:получается|получится|получим|должно быть|впиши|запиши в ответ)\s*[:=—–-]?\s*[\d−+-]',
+                 text, re.I):
+        return False
+    normalized = compact(text).casefold()
+    # Flatten TeX fractions only for comparison with the private answer.
+    normalized = re.sub(r'\((-?\d+/\d+)\)', r'\1', normalized)
+    if re.search(r'(?:верный|правильный|искомый)\s+(?:ответ|результат)\s+\S+|'
+                 r'(?:ответ|итог|корень)\s+(?:это|будет|составляет|получается)\b|'
+                 r'(?:ответ|итог|корень)\s+(?:ноль|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять)\b',
+                 text, re.I):
+        return False
+    key = compact(material['answer']).casefold()
+    if any(len(step) >= 4 and step in normalized
+           for step in (compact(s).casefold().rstrip('.;') for s in material['steps'])):
+        return False
+    if key and re.search(r'(?:=|равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
+                         + r'(?![\da-zα-ω+*/^-])', normalized):
+        return False
+    # A new evaluated equality can give away a corrected intermediate step.
+    for match in re.finditer(r'([A-Za-z0-9α-ω²³+\-*/^().]+=[+-]?\d+(?:[./]\d+)?)(?![\da-zA-Zα-ω+\-*/^])',
+                             compact(text)):
+        if match[1] not in compact(solution):
+            return False
+    return True
+
+
 def validate(raw, types, solution, material, answer, statement):
-    if type(raw) is not str or len(raw) > 4096:
+    if type(raw) is not str or len(raw) > 8192:
         raise ValueError
     obj = json.loads(raw, object_pairs_hook=unique)
     if type(obj) is not dict or set(obj) != FIELDS:
@@ -139,28 +217,36 @@ def validate(raw, types, solution, material, answer, statement):
         return None
     code, step, fragment, explanation = (obj[k] for k in ('error_type', 'error_step', 'error_fragment', 'explanation'))
     lines = solution.split('\n')
-    if (type(code) is not str or code not in types or code not in TEXT
-            or status != ('answer_mismatch' if code == 'ANSWER_MISMATCH' else 'error_found')
-            or type(fragment) is not str or not 1 <= len(fragment.strip()) <= 180
-            or type(explanation) is not str or not 30 <= len(explanation) <= 1200
-            or not re.fullmatch(r'[А-Яа-яЁё ,.!?«»—–-]+', explanation)
-            or not 3 <= len(re.findall(r'[.!?](?: |$)', explanation)) <= 6
-            or any(s.casefold() in explanation.casefold() for s in [material['answer'], *material['steps']])):
-        raise ValueError
     if step is None and len(lines) == 1:
         step = 1
-    if status == 'error_found' and any(fragment == s.strip() for s in material['steps']):
+    mismatch = code == 'ANSWER_MISMATCH'
+    if (type(code) is not str or code not in types or code == 'OTHER'
+            or status != ('answer_mismatch' if mismatch else 'error_found')
+            or type(step) is not int or not 1 <= step <= len(lines)
+            or type(fragment) is not str or not 1 <= len(fragment) <= 180
+            or '\n' in fragment or '\r' in fragment or re.search(r'<[^>]+>', fragment)
+            or not located(fragment, lines[step-1])
+            or type(explanation) is not str or not 30 <= len(explanation) <= 1200
+            or not safe_explanation(explanation, material, solution)):
         raise ValueError
-    if (type(step) is not int or not 1 <= step <= len(lines) or fragment != lines[step-1].strip()
-            or evidence(lines, material['answer'], answer, statement) != (step, code)):
+    if mismatch:
+        final_value = compact(lines[step-1]).split('=')[-1]
+        if final_value == compact(answer):
+            raise ValueError
+        if any(line.strip() for line in lines[step:]) or compact(fragment) != compact(lines[step-1]):
+            raise ValueError
+    elif any(compact(fragment) == compact(s) for s in material['steps']):
         raise ValueError
-    explanation = TEXT[code]
-    if code == 'SIGN_ERROR' and 'x' in fragment and step > 1 and all(
-            'x' in line for line in lines[step-2:step]) and re.search(r'[+-]', plain(fragment).split('=')[-1]):
-        explanation = ('При переносе слагаемого в этой строке получился неверный знак. '
-                       'Перенос — это сокращённая запись одного и того же действия с обеими частями уравнения. '
-                       'Чтобы слагаемое исчезло, к нему прибавляют противоположное число. '
-                       'Проверь, применил ли ты это же действие к другой части.')
-    # Never render generated prose or echo a correct final line.
+    proof = evidence(lines, material['answer'], answer, statement, claimed=step)
+    if proof:
+        position, rule = proof
+        if rule == 'VALID_EQUALITY' and code in ('SIGN_ERROR', 'ARITHMETIC_ERROR', 'ORDER', 'FRACTION_SUM',
+                                                 'RECIPROCAL', 'EQUATION_BALANCE', 'LIKE_TERMS',
+                                                 'DISTRIBUTIVE_PROPERTY'):
+            raise ValueError
+        if rule != 'VALID_EQUALITY' and (position < step or (position == step and rule != code
+                and (rule != 'ARITHMETIC_ERROR' or mismatch))):
+            raise ValueError
     return dict(status=status, error_type=code, title=types[code][0], error_step=step,
-                error_fragment=None if status == 'answer_mismatch' else fragment, explanation=explanation)
+                error_fragment=None if mismatch else fragment, explanation=explanation,
+                independent=proof == (step, code))
