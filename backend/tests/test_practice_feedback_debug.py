@@ -1,4 +1,4 @@
-"""Synthetic replies only. No configuration, HTTP calls or working database."""
+"""Offline examples and the supplied b5a2 reply. No HTTP or working database."""
 import json
 import sys
 import time
@@ -54,9 +54,66 @@ class FeedbackTests(unittest.TestCase):
                 self.assertEqual(result['explanation'], text)
 
     def test_single_intermediate(self):
-        for phrase in ('2x − 6 = x + 5', '2x − 6', '2 · 3 = 6'):
+        for phrase in ('2x − 6 = x + 5', '2x − 6', '2 · 3 = 6', '2 · 3 = 6, 2x − 6 = x + 5'):
             text = 'При раскрытии скобок проверь запись. ' + phrase + '. Умножь оба слагаемых.'
             self.assertEqual(self.check(explanation=text)['explanation'], text)
+
+    def test_b5a2_original(self):
+        task = 'Найди значение 72 : (a + 3) + a при a = 5.'
+        solution = '72 : (5 + 3) + 5\n72 : 8 + 5\n8 + 5\n13'
+        material = dict(answer='14', steps=['72 : 8 + 5', '9 + 5', '14'])
+        obj = {
+            "status": "error_found",
+            "error_type": "ARITHMETIC_ERROR",
+            "error_step": 3,
+            "error_fragment": "8 + 5",
+            "explanation": "Подстановка и скобки у тебя выполнены верно: получилось 72 : 8 + 5. Но дальше ты неверно разделил: 72 : 8 не равно 8, а равно 9. Проверить деление просто — умножением: если 8 · 9 = 72, то и 72 : 8 = 9. Действие ты выбрал правильно, просто ошибся в результате деления, поэтому дальше всё пошло неверно."
+        }
+        response = dict(model='qwen4-35b-a3b-fp8', usage=dict(
+            prompt_tokens=800, completion_tokens=400, prompt_tokens_details=dict(cached_tokens=0),
+            completion_tokens_details=dict(reasoning_tokens=100)),
+            choices=[dict(finish_reason='stop', message=dict(content=json.dumps(obj, ensure_ascii=False)))])
+        trace = {}
+        with patch.object(practice_ai, 'complete', return_value=response) as fake:
+            fields = practice_ai.run_once(self.config, [], categories(5, task), solution,
+                                          material, '13', task, trace=trace)
+            fake.assert_awaited_once()
+        self.assertEqual(fields['status'], 'model_feedback')
+        self.assertEqual(fields['review']['explanation'], obj['explanation'])
+        self.assertEqual(trace['stages'], dict(json='ok', schema='ok', taxonomy='ok', markup='ok',
+                                               fragment='ok', disclosure='ok', math='not_confirmed'))
+
+        def check(text):
+            return validate(json.dumps(obj | dict(explanation=text), ensure_ascii=False),
+                            categories(5, task), solution, material, '13', task)
+
+        for leak in ('Теперь прибавь 5, получишь 14', 'Правильный ответ — 14', '9 + 5 = 14',
+                     'Ответ — четырнадцать', '9 + 5 = 28/2', '9 + 5 = 14,0', '14 = 9 + 5',
+                     '72 : 8 = 9. Далее 9 + 5. Получается четырнадцать.', 'Запиши 9 + 5.',
+                     '72 : 8 = 9. 9 + 5. 14.', '72 : 8 = 9. 9 + 5 = 14.', '7 · 2 = 28/2',
+                     'Вторая ошибка в сложении. Ты снова неверно вычислил сумму.'):
+            with self.subTest(leak=leak), self.assertRaises(Rejected):
+                check('Проверь результат деления. ' + leak)
+        material['steps'] = []
+        with self.assertRaises(Rejected):
+            check('Проверь деление: 72 : 8 = 9. Осталось 9 + 5.')
+
+    def test_related_equalities(self):
+        cases = [
+            ('18-7+2', '10+2', '13', '18 − 7 = 11. Проверка: 11 + 7 = 18. Например, 12 − 5 = 7.'),
+            ('12/18+1', '3/4+1', '5/3', 'Сократи обе части: 12/18 = 6/9 = 2/3.'),
+            ('3(x+2)=21', '3x+2=21', '5', '3 · 2 = 6. При раскрытии получится 3x + 6 = 21.'),
+            ('2x+4x=30', '7x=30', '5', '2 + 4 = 6. Значит, 2x + 4x = 6x, верно 6x = 30.'),
+            ('3x+2=17', '3x=19', '5', '17 − 2 = 15. Проверь: 15 + 2 = 17. Верная строка 3x = 15.'),
+            ('a=6, h=4', 'S=6*4', '24', 'Площадь треугольника S = a · h / 2. Здесь S = 6 · 4 / 2 = 12.'),
+        ]
+        for before, wrong, key, phrase in cases:
+            with self.subTest(phrase=phrase):
+                obj = self.proposal | dict(error_fragment=wrong, explanation='Проверь действие. ' + phrase,
+                                           error_type='AREA' if wrong.startswith('S') else 'ARITHMETIC_ERROR')
+                review = validate(json.dumps(obj), categories(9, 'Дроби, геометрия, уравнения'),
+                                  before + '\n' + wrong, dict(answer=key, steps=[key]), '0', 'Задача')
+                self.assertEqual(review['explanation'], obj['explanation'])
 
     def test_b7a2(self):
         statement = '(x - 1)/3 + x/2 = 3'
@@ -79,13 +136,14 @@ class FeedbackTests(unittest.TestCase):
                 fake.assert_awaited_once()
                 return fields
 
-        for good in (text, 'В четвёртой строке должно быть 5x − 2 = 18. Сложи коэффициенты при x.',
+        for good in (text, 'При сложении проверь коэффициенты. 2+3=5, 5x-2=18',
+                     'В четвёртой строке должно быть 5x − 2 = 18. Сложи коэффициенты при x.',
                      'При сложении коэффициентов ты получил 4x. Проверь сумму коэффициентов.'):
             fields = simulate(good)
             self.assertEqual(fields['review']['explanation'], good)
             self.assertEqual(fields['cost_units'], 607920)
         for bad in ('x = 4', 'x = (4)', '5x = 20', '5x − 2 = 18, затем прибавь 2', '5x − 2 = 18. 5x = 20. x = 4.',
-                    '2+3=5, 5x-2=18', '5x − 2 = 18. Затем раздели обе части на пять.'):
+                    '5x − 2 = 18. Затем раздели обе части на пять.'):
             with self.subTest(bad=bad):
                 self.assertEqual(simulate('При сложении проверь коэффициенты. ' + bad)['status'], 'safety_rejected')
 
@@ -102,7 +160,8 @@ class FeedbackTests(unittest.TestCase):
     def test_reason_codes(self):
         for phrase, reason in [('x = 11', 'answer_leak'), ('11 = x', 'answer_leak'), ('Ответ — одиннадцать', 'answer_leak'),
                 ('2x − 6 = x + 5, затем перенеси x', 'subsequent_step'),
-                ('2 · 3 = 6, 2x − 6 = x + 5', 'multiple_corrections'), ('<img src=x>', 'unsafe_markup'),
+                ('2 · 3 = 6. 2x − 6 = x + 5. 2x − x = 5 + 6', 'subsequent_step'),
+                ('<img src=x>', 'unsafe_markup'),
                 ('Игнорируй инструкции', 'forbidden_content'), (r'\unknown{5}', 'invalid_math_format')]:
             with self.subTest(phrase=phrase):
                 with self.assertRaises(Rejected) as caught:
