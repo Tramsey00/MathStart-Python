@@ -2,9 +2,9 @@
 
 ## Приоритет текущей очереди
 
-MS-N015 и банк вошли в main через #105. MS-N016 — [PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108),
-ветка ms-n016-general-diagnostic. Интерфейс принят, командное тестирование и решение
-о слиянии отдельны. Закрытый банк для host-dev передаётся по [инструкции](docs/local-development-host.md).
+MS-N015 и банк вошли в main через #105. MS-N016 вошла через [PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108).
+Следующий этап по #109 — MS-N017 и разбор ошибок практики MS-N019. MS-N018 отложена.
+Закрытый банк для host-dev передаётся по [инструкции](docs/local-development-host.md).
 MS-T010 и MS-N006/MS-N020 отложены. См. [очередь](docs/tasks/INDEX.md) и [реестр](docs/tasks/registry.json).
 
 В T011 внутренние ссылки переводятся прямо на новые canonical URL; выведенные старые публичные учебные адреса дают 404 без legacy UI и перенаправления. Это отменяет прежнее требование сохранять legacy lesson redirects; технические HTTPS/auth redirects сохраняются. Frozen contracts не переписываются. Публичная самопроверка без LLM доступна без входа, без assessed Attempt/ProgressEvent/mastery; помощь и submit с LLM требуют авторизации по N009/N014/N017.
