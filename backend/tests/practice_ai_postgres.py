@@ -99,6 +99,8 @@ def exercise_loop(engine):
         state = flow.get(owner, vid, submitted=True)['state']
         assert state['analysis']['error_type'] == 'ARITHMETIC_ERROR' and 'answer_help' not in state
         assert state['analysis']['explanation'] == explanation
+        with engine.connect() as db:
+            prior = db.execute(sa.select(runs).where(runs.c.version_id == vid)).one()
         assert 'analysis' not in send(5, '2+2=6', '6')
         assert send(6, '2+2=4', '4')['answer_result'] == 'CORRECT'
         assert flow.get(owner, vid, completion=True)['completed_after_reveal'] is False
@@ -151,6 +153,7 @@ def exercise_loop(engine):
             assert 'analysis' not in send(3, '2+2=6')
             assert len(calls) == 5
         with engine.connect() as db:
+            assert db.execute(sa.select(runs).where(runs.c.attempt_id == prior.attempt_id)).one() == prior
             row = db.execute(sa.select(runs).where(runs.c.version_id == vid)).one()
             assert row.versions['finish_reason'] == 'length' and row.versions['final_tokens'] == 0
             assert row.cost_units == 1083240 and row.reasoning_tokens == 1024

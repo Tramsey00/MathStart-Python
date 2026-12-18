@@ -11,7 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 128 * 1024
-TTL = 1800
+TTL = 3600
 ORIGIN = 'http://127.0.0.1:8131'
 STAGES = ('json', 'schema', 'taxonomy', 'markup', 'fragment', 'disclosure', 'math')
 

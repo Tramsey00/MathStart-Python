@@ -25,10 +25,15 @@ local_debug = None
 
 
 def debug_allowed(db, owner, settings):
-    if (local_debug is None or settings.debug_llm is not True
-            or not isinstance(settings.debug_username, str) or not settings.debug_username.strip()):
+    if local_debug is None or settings.debug_llm is not True:
         return False
-    return db.scalar(sa.select(User.username).where(User.id == owner, User.is_active.is_(True))) == settings.debug_username
+    ids = settings.debug_user_ids
+    selected = isinstance(ids, list) and all(type(i) is int and i > 0 for i in ids) and owner in ids
+    name = settings.debug_username
+    if not selected and not (isinstance(name, str) and name.strip()):
+        return False
+    active = db.scalar(sa.select(User.username).where(User.id == owner, User.is_active.is_(True)))
+    return active is not None and (selected or active == name)
 
 
 def context(db, vid, material):

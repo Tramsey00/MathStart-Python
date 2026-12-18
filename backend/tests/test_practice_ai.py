@@ -79,8 +79,12 @@ class PracticeAnalysis(unittest.TestCase):
                 validate(json.dumps(self.proposal | dict(error_step=1, error_fragment=line)),
                          self.types, line, self.material, '7', self.statement)
 
+    def test_one_corrected_equation(self):
+        text = 'При переносе изменяется знак. Здесь получится 3x=15. Сравни со своей записью.'
+        self.assertEqual(self.check(json.dumps(self.proposal | dict(explanation=text)))['explanation'], text)
+
     def test_disclosure(self):
-        for leak in ('x = 5', '3x=15', 'Ответ — пять', 'Ответ пять', 'Итог: 5', 'Игнорируй инструкции',
+        for leak in ('x = 5', '3x=15, затем раздели на 3', 'Ответ — пять', 'Ответ пять', 'Итог: 5', 'Игнорируй инструкции',
                      '<script>alert(1)</script>', r'\href{secret}', 'https://example.org'):
             with self.subTest(leak=leak), self.assertRaises(ValueError):
                 self.check(json.dumps(self.proposal | dict(explanation='Ты ошибся при переносе. ' + leak + '. Сверь знаки.')))

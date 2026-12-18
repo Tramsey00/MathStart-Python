@@ -15,6 +15,7 @@ class Settings:
     enabled: bool = False
     debug_llm: bool = False
     debug_username: str = ''
+    debug_user_ids: list[int] = field(default_factory=list, repr=False)
     budget_rub: int = 0
     requests_per_minute: int = 3
     input_limit: int = 16384

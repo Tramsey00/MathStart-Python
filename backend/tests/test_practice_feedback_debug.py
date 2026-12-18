@@ -53,10 +53,56 @@ class FeedbackTests(unittest.TestCase):
                 result = validate(json.dumps(obj), types, line, dict(answer='3', steps=['3']), '8', '')
                 self.assertEqual(result['explanation'], text)
 
+    def test_single_intermediate(self):
+        for phrase in ('2x − 6 = x + 5', '2x − 6', '2 · 3 = 6'):
+            text = 'При раскрытии скобок проверь запись. ' + phrase + '. Умножь оба слагаемых.'
+            self.assertEqual(self.check(explanation=text)['explanation'], text)
+
+    def test_b7a2(self):
+        statement = '(x - 1)/3 + x/2 = 3'
+        solution = statement + '\n2(x - 1) + 3x = 18\n2x - 2 + 3x = 18\n4x - 2 = 18\n4x = 20\nx = 5'
+        material = dict(answer='4', steps=['2(x - 1) + 3x = 18', '2x - 2 + 3x = 18',
+                                           '5x - 2 = 18', '5x = 20', 'x = 4'])
+        text = 'При приведении подобных слагаемых вы допустили ошибку. В выражении 2x + 3x необходимо сложить коэффициенты перед переменной. Поскольку 2 + 3 = 5, результатом сложения будет 5x. Вы получили 4x, поэтому дальнейшие вычисления привели к неправильному ответу.'
+
+        def simulate(explanation):
+            obj = dict(status='error_found', error_type='LIKE_TERMS', error_step=4,
+                       error_fragment='4x - 2 = 18', explanation=explanation)
+            response = dict(model='qwen4-35b-a3b-fp8', choices=[dict(finish_reason='stop',
+                            message=dict(content=json.dumps(obj, ensure_ascii=False)))],
+                            usage=dict(prompt_tokens=1100, completion_tokens=470,
+                            prompt_tokens_details=dict(cached_tokens=0),
+                            completion_tokens_details=dict(reasoning_tokens=287)))
+            with patch.object(practice_ai, 'complete', return_value=response) as fake:
+                fields = practice_ai.run_once(self.config, [], categories(7, statement), solution,
+                                              material, '5', statement)
+                fake.assert_awaited_once()
+                return fields
+
+        for good in (text, 'В четвёртой строке должно быть 5x − 2 = 18. Сложи коэффициенты при x.',
+                     'При сложении коэффициентов ты получил 4x. Проверь сумму коэффициентов.'):
+            fields = simulate(good)
+            self.assertEqual(fields['review']['explanation'], good)
+            self.assertEqual(fields['cost_units'], 607920)
+        for bad in ('x = 4', 'x = (4)', '5x = 20', '5x − 2 = 18, затем прибавь 2', '5x − 2 = 18. 5x = 20. x = 4.',
+                    '2+3=5, 5x-2=18', '5x − 2 = 18. Затем раздели обе части на пять.'):
+            with self.subTest(bad=bad):
+                self.assertEqual(simulate('При сложении проверь коэффициенты. ' + bad)['status'], 'safety_rejected')
+
+    def test_final_or_intermediate(self):
+        obj = dict(status='error_found', error_type='ARITHMETIC_ERROR', error_step=1,
+                   error_fragment='2+3=6', explanation='Сложи числа ещё раз. Здесь 2 + 3 = 5. Проверь сумму.')
+        def check(task, key):
+            return validate(json.dumps(obj), self.types, '2+3=6', dict(answer=key, steps=['2+3=5']),
+                            '6', task)
+        self.assertEqual(check('Вычисли (2+3)·2', '10')['explanation'], obj['explanation'])
+        with self.assertRaises(Rejected):
+            check('Вычисли 2+3', '5')
+
     def test_reason_codes(self):
         for phrase, reason in [('x = 11', 'answer_leak'), ('11 = x', 'answer_leak'), ('Ответ — одиннадцать', 'answer_leak'),
-                ('2x − 6 = x + 5', 'reference_solution_leak'), ('2x − 6', 'corrected_step_leak'),
-                ('2 · 3 = 6', 'corrected_step_leak'), ('<img src=x>', 'unsafe_markup'),
+                ('2x − 6 = x + 5, затем перенеси x', 'subsequent_step'),
+                ('2 · 3 = 6, 2x − 6 = x + 5', 'multiple_corrections'), ('<img src=x>', 'unsafe_markup'),
                 ('Игнорируй инструкции', 'forbidden_content'), (r'\unknown{5}', 'invalid_math_format')]:
             with self.subTest(phrase=phrase):
                 with self.assertRaises(Rejected) as caught:
@@ -79,6 +125,13 @@ class FeedbackTests(unittest.TestCase):
             self.assertTrue(practice_ai.debug_allowed(db, 1, self.config))
             db.scalar.return_value = 'other'
             self.assertFalse(practice_ai.debug_allowed(db, 1, self.config))
+            allowed = Settings(debug_llm=True, debug_user_ids=[2, 3])
+            self.assertTrue(practice_ai.debug_allowed(db, 2, allowed))
+            self.assertTrue(practice_ai.debug_allowed(db, 3, allowed))
+            self.assertFalse(practice_ai.debug_allowed(db, 1, allowed))
+            self.assertFalse(practice_ai.debug_allowed(db, 1, Settings(debug_llm=True, debug_user_ids=[True])))
+            db.scalar.return_value = None
+            self.assertFalse(practice_ai.debug_allowed(db, 2, allowed))
 
     def test_trace_boundary(self):
         content = json.dumps(self.proposal | dict(explanation='Ошибка при раскрытии скобок. Правильный ответ — 11.'), ensure_ascii=False)
@@ -110,7 +163,7 @@ class FeedbackTests(unittest.TestCase):
         with patch('scripts.llm_debug.tag', return_value=name), patch('scripts.llm_debug.TTL', 1):
             slot = LastFeedback(name)
             try:
-                slot(self.config, dict(content='{}'), dict(versions=dict(prompt='teacher-v3'),
+                slot(self.config, dict(content='{}'), dict(versions=dict(prompt='teacher-v4'),
                      duration_ms=1, status='schema_error'))
                 with patch('builtins.print') as output:
                     self.assertIsNone(main())

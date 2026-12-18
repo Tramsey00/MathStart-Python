@@ -10,7 +10,7 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v3', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v2')
+VERSIONS = dict(prompt='teacher-v4', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v3')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
 
 
@@ -73,7 +73,7 @@ def messages(context, solution, answer, *, reasoning_mode='direct'):
     types = categories(context['grade'], ' '.join((context['topic'], context['skill'], notation)))
     payload = dict(context, student=dict(solution=solution, answer=answer),
                    allowed_error_types={k: v[1] for k, v in types.items()})
-    prompt = (ROOT / 'prompt_v3.txt').read_text(encoding='utf8')
+    prompt = (ROOT / 'prompt_v4.txt').read_text(encoding='utf8')
     if reasoning_mode == 'direct':
         prompt += 'Не решай задачу заново. Сверяй переходы до первой ошибки и сразу дай JSON.'
     return [{'role': 'system', 'content': prompt},
@@ -212,57 +212,94 @@ def check_markup(text):
         safety('invalid_math_format')
 
 
-def check_disclosure(text, material, solution, statement):
+FORMULA = re.compile(r'[a-zα-ω0-9√()^+*/=−-]+(?:\.\d+[a-zα-ω0-9√()^+*/=−-]*)*')
+NUMBER = re.compile(r'[+-]?\d+(?:[./]\d+)?')
+
+
+def local_correction(left, right, before, wrong):
+    """Recognize a replacement line or one calculation using local operands."""
+    if '=' in wrong:
+        lhs, rhs = wrong.split('=', 1)
+        if left == lhs or right == rhs:
+            return True
+    # A comparison of coefficients such as 2x = 5x doesn't isolate a variable.
+    if re.fullmatch(r'\d+([a-z])', left) and re.fullmatch(r'\d+' + left[-1], right):
+        return True
+    if left in before or left in wrong:
+        return True
+    operands = re.findall(r'\d+', left)
+    nearby = re.findall(r'\d+', before + ' ' + wrong)
+    return (len(operands) >= 2 and all(n in nearby for n in operands)
+            and bool(re.search(r'[+*/-]', left)))
+
+
+def check_disclosure(text, material, solution, statement, step, mismatch):
     normalized = compact(text).casefold()
     key = compact(material['answer']).casefold()
-    sources = [compact(line).casefold() for line in [statement, *solution.splitlines()]]
-    # Match the entire value at a result boundary, never a digit in another operand.
-    result = re.compile(r'(?:=|равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
-                        + r'(?![\da-zα-ω+*/^-]|\.\d)')
-    if key and re.search(r'(?<![\d+*/^-])(?<!\d\.)' + re.escape(key) + r'=[a-z](?![a-z\d+*/^-])', normalized):
-        safety('answer_leak')
-    if key and result.search(normalized):
-        # A quoted equation from the task can legitimately end in this number.
-        quoted = math_text(text)
-        for source in [statement, *solution.splitlines()]:
-            formula = math_text(source)
-            if '=' in formula and not re.fullmatch(r'[a-zA-Z]\s*=\s*' + re.escape(key), formula):
-                quoted = quoted.replace(formula, '')
-        if result.search(compact(quoted).casefold()):
-            safety('answer_leak')
+    task = compact(statement).casefold()
+    lines = [compact(line).casefold() for line in solution.splitlines()]
+    before = lines[step-2] if step > 1 else task
+    wrong = lines[step-1]
+    sources = [task, *lines]
     if re.search(r'\b(?:ответ|итог|результат|решение|корень)\s*(?:[:=—–-]\s*|(?:равен|будет|получится|это|составляет)\s+)?'
                  r'(?:[«(]*[+\-−]?\d+|ноль|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|одиннадцати|пяти|шести|семи|восьми|девяти)\b'
                  r'|(?:впиши|запиши в ответ)\s*[:=—–-]?\s*[\d−+-]', text, re.I):
         safety('answer_leak')
+    if key and re.search(r'(?:равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
+                         + r'(?![\da-zα-ω+*/^-]|\.\d)', normalized):
+        safety('answer_leak')
+    if re.search(r'(?:затем|далее|после этого|теперь|следующ\w+ шаг\w*)[,: ]+'
+                 r'(?:получи|раздел|умнож|выч|прибав|перен|подстав|слож|сократ|реши|найд)', text, re.I):
+        safety('subsequent_step')
+
+    corrections = set()
+    for formula in FORMULA.findall(normalized):
+        if '=' not in formula:
+            continue
+        if formula.count('=') != 1:
+            safety('multiple_corrections')
+        left, right = formula.split('=')
+        # A solved variable always discloses a final value, even in a quotation.
+        if (left == key and re.fullmatch('[a-z]', right)) or (right == key and re.fullmatch('[a-z]', left)):
+            safety('answer_leak')
+        if mismatch and key in (left, right):
+            safety('answer_leak')
+        if any(re.search(r'(?<![\da-z])' + re.escape(formula) + r'(?![\da-z])', src) for src in sources):
+            continue
+        if re.fullmatch('[a-z]', left) and not re.search('[a-z]', right):
+            safety('answer_leak')
+        if right.strip('()') == key or left.strip('()') == key:
+            # Numeric work can coincide with a root while the equation is still unsolved.
+            coefficient = (right == key and '=' in task and re.search(r'[xyz]', task) and NUMBER.fullmatch(right)
+                           and re.fullmatch(r'[\d+*/()-]+', left) and left not in task)
+            if not coefficient:
+                safety('answer_leak')
+        if mismatch or not left or not right or not local_correction(left, right, before, wrong):
+            safety('subsequent_step')
+        corrections.add(formula)
+
     for raw in material['steps']:
-        step = compact(raw).casefold().rstrip('.;')
-        if not step or any(step in src for src in sources):
+        reference = compact(raw).casefold().rstrip('.;')
+        if not reference or any(reference in src for src in sources):
             continue
-        if not re.search(r'(?<![\da-z])' + re.escape(step) + r'(?![\da-z])', normalized):
-            continue
-        if '=' in step or len(step) >= 24:
+        if len(reference) >= 24 and reference in normalized and not FORMULA.fullmatch(reference):
             safety('reference_solution_leak')
-    # Newly supplied evaluated operations or a correction of the erroneous line.
-    for match in re.finditer(r'([a-z0-9α-ω²³+\-*/^().√]+=[+-]?\d+(?:[./]\d+)?)(?![\da-zα-ω+\-*/^])',
-                             normalized):
-        if not any(match[1] in src for src in sources):
-            safety('corrected_step_leak')
-    # A rewritten side of a reference equation can solve the step even without '='.
-    for raw in material['steps']:
-        for side in compact(raw).casefold().split('='):
-            if (re.fullmatch(r'[\da-z()^*/]+[+\-][\da-z()^*/]+', side)
-                    and not any(side in src for src in sources)
-                    and re.search(r'(?<![\da-z])' + re.escape(side) + r'(?![\da-z])', normalized)):
-                safety('corrected_step_leak')
-    # Quoting the learner's own expression is not an instruction to replace it.
-    remaining = math_text(text)
-    for line in solution.splitlines():
-        if '=' in line:
-            remaining = remaining.replace(math_text(line), '…')
-    if re.search(r'(?:должно (?:быть|получиться)|правильно|получим|получается|получится|нужно записать|'
-                 r'верная (?:строка|запись)|вместо [^.!?\n]{1,60} надо)\s*[:=—–-]?\s*[«(]*[+\-−]?(?:\d|[a-z]\s*[=+\-−])',
-                 remaining, re.I):
-        safety('corrected_step_leak')
+        for side in reference.split('='):
+            if (not re.fullmatch(r'[\da-z()^*/]+[+\-][\da-z()^*/]+', side)
+                    or any(side in src for src in [*sources, *corrections])
+                    or not re.search(r'(?<![\da-z])' + re.escape(side) + r'(?![\da-z])', normalized)):
+                continue
+            if mismatch or not ('=' in reference and local_correction(*reference.split('=', 1), before, wrong)):
+                safety('subsequent_step')
+            corrections.add(reference)
+    if len(corrections) > 1:
+        safety('multiple_corrections')
+    if re.search(r'\b[xyz]\s+(?:равен|равно|получается|будет)\s+(?:[+\-−]?\d|[а-я]+(?:ти|ём|ум|ми|и)\b)', text, re.I):
+        safety('answer_leak')
+    if key and re.search(r'(?:должно (?:быть|получиться)|правильно|нужно записать|верная (?:строка|запись))'
+                         r'\s*[:=—–-]?\s*[«(]*' + re.escape(key) + r'(?![\da-zα-ω+*/^-]|\.\d)',
+                         math_text(text), re.I):
+        safety('answer_leak')
 
 
 def validate(raw, types, solution, material, answer, statement, *, stages=None):
@@ -314,7 +351,7 @@ def validate(raw, types, solution, material, answer, statement, *, stages=None):
         if any(line.strip() for line in lines[step:]) or compact(fragment) != compact(lines[step-1]):
             raise Rejected('fragment_mismatch', 'not_final_line')
     checks['fragment'] = 'ok'
-    check_disclosure(explanation, material, solution, statement)
+    check_disclosure(explanation, material, solution, statement, step, mismatch)
     if not mismatch and compact(fragment).split('=')[-1] == compact(material['answer']) and '=' in fragment:
         if re.fullmatch(r'[a-zA-Z]=.+', compact(fragment)):
             safety('fragment_reference_match')
