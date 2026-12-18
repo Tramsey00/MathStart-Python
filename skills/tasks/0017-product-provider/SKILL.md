@@ -9,6 +9,15 @@ description: Выполнить MS-N017 — Selectel Token Factory, AIRun и о�
 
 Provider adapter вызывается только из авторизованного owner-bound учебного сценария. Guest submission не создаёт AIRun, не ставит LLM-job и не расходует provider budget. Блюр на frontend не заменяет серверные guards; публичная самопроверка не вызывает LLM.
 
+## Кандидат #109 · [PR #110](https://github.com/Tramsey00/MathStart-Python/pull/110)
+
+От d507651f. [Реализация и ограничения](../../../docs/practice-analyzer.md).
+Только интеграция и разбор практики. Девять offline-тестов, синтетическая
+практика PostgreSQL 16 с fake, fresh и upgrade 0011 → 0012, проверка типов
+редактора прошли. Исправлены расчёт минутного окна и optional describedBy.
+Проверенные SHA/tree и команды в PR. Бюджет 0 ₽. Отдельное ревью, человеческая
+приёмка, оценка качества по контрольной выборке и live остаются открыты.
+
 ## Проблема, цель и текущее состояние
 
 [Issue #109](https://github.com/Tramsey00/MathStart-Python/issues/109) · основание — main после #108.

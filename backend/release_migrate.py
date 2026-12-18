@@ -31,6 +31,8 @@ TARGET_SOURCES = {
     'TARGET_0007': 'v01_0007',
     'TARGET_0008': 'v01_0008',
     'TARGET_0009': 'v01_0009',
+    'TARGET_0010': 'v01_0010',
+    'TARGET_0011': 'v01_0011',
 }
 PROFILES = ('FRESH', 'A', 'B', 'C', *TARGET_SOURCES)
 

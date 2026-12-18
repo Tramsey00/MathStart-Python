@@ -66,7 +66,7 @@ package-lock.json. Django/DRF и oracle не нужны. Assets/шрифты/cur
 
 `python scripts/team_setup.py` выполняет шаги 1–3 после clone, включая установку банка.
 Дважды откройте указанный JSON в редакторе и после сверки введите полный SHA256 из вывода.
-У схемы должны быть FRESH, пустая БД mathstart_dev, local_schema и v01_0011,
+У схемы должны быть FRESH, пустая БД mathstart_dev, local_schema и v01_0012,
 у Content — локальный origin 8131 и previous=null. Полная публикация может занять
 десятки минут без вывода в терминал. Внешний лимит на каждый из этапов publish и resume
 составляет 30 минут. Не прерывайте процесс во время проверки страниц.
@@ -198,7 +198,7 @@ Init/schema/content — первая установка: существующи�
 
 ## 4. Ежедневный старт и остановка
 
-На v01_0011 пропустите миграции ниже. Для v01_0009 замените TARGET_0008 на
+На v01_0012 пропустите миграции ниже. С v01_0011 используйте TARGET_0011 и имена файлов с 0011, с v01_0010 — TARGET_0010 и 0010. [Разбор практики и приватная конфигурация](practice-analyzer.md). Для v01_0009 замените TARGET_0008 на
 TARGET_0009 и 0008 на 0009 в именах файлов примера.
 
 Для установленной N012 (`v01_0008`) используйте план `TARGET_0008`.
@@ -216,7 +216,7 @@ npm.cmd --prefix frontend run dev:host:stop
 & .\.venv\Scripts\python.exe scripts/team_local.py schema-apply --profile TARGET_0008 --reviewed-plan-sha256 <SCHEMA_SHA256>
 ```
 
-Команда проверяет схему `v01_0011` и выдаёт `local_runtime` права для
+Команда проверяет схему `v01_0012` и выдаёт `local_runtime` права для
 финализации Assessment и записи Progress. Если сохранены маркер и квитанция
 `APPLIED` в `logs/schema-target-0008-apply.log`, используйте тот же digest.
 

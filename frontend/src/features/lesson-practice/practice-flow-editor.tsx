@@ -32,6 +32,8 @@ type Work = {
   answer_result: 'PENDING' | 'CORRECT' | 'WRONG' | 'UNSUPPORTED' | 'INDETERMINATE' | null;
   solution_result: Review | null;
   wrong_count?: number;
+  can_reveal?: boolean;
+  analysis?: {title: string; error_step: number; error_fragment: string | null; explanation: string};
   revealed?: boolean;
   revealed_without_work?: boolean;
   completed_after_reveal?: boolean;
@@ -41,6 +43,7 @@ type Work = {
 };
 type SubmittedWork = {state: Work; next_answer_revision: number; next_solution_revision: number};
 type Check =
+  | {kind: 'reveal'; body: {answer_revision: number}}
   | {kind: 'assess'; body: {answer_revision: number; answer: string; solution?: SolutionDocument}; snapshot?: SolutionDocument}
   | {kind: 'diagnose'; body: {answer_revision: number; solution_revision: number;
       attempt_id: string; solution: SolutionDocument}};
@@ -401,6 +404,8 @@ export function PracticeFlowEditor({
   const revealedReviewMessage = reviewPlaceholder
     ? (state?.revealed_without_work ? null : 'Ход решения получен. Разбор пока недоступен.')
     : revealedReview?.message;
+  const analysis = !diagnostic && checking === null && verdict === 'WRONG' && !solutionEdited
+    && state && solutionKey(solution) === solutionKey(state.solution) ? state.analysis : undefined;
   const canDiagnose = verdict === 'WRONG' && Boolean(state?.diagnosis_target);
   const resumeAnswer = staged && state?.answer_result === 'PENDING';
   const combined = staged && showEditor && !answerAccepted;
@@ -553,7 +558,7 @@ export function PracticeFlowEditor({
     {!archived && !completion && showEditor && <div className="practice-flow-solution">
       <EditorBoundary><Suspense fallback={<p role="status">Загружаем редактор решения…</p>}>
         <SolutionEditor ref={editor} document={solution} readOnly={busy || answerAccepted} genericPower={staged}
-          describedBy={staged && diagnosisMessage ? solutionHintId : undefined}
+          {...(staged && diagnosisMessage ? {describedBy: solutionHintId} : {})}
           onChange={value => {
             setSolution(value);
             setSolutionEdited(true);
@@ -572,6 +577,18 @@ export function PracticeFlowEditor({
         </Button>}
       </div>}
     </div>}
+    {!diagnostic && checking === 'assess' && combined && hasSolution(solution) &&
+      <p className="practice-help" role="status">Разбираем решение…</p>}
+    {analysis && <section className="practice-flow-review" role="status">
+      <h4>{analysis.title} · шаг {analysis.error_step}</h4>
+      {analysis.error_fragment && <p className="ms-math-row">{renderPracticeMath(analysis.error_fragment)}</p>}
+      <p>{analysis.explanation}</p>
+    </section>}
+    {!diagnostic && state?.can_reveal && <Button type="button" disabled={busy}
+      onClick={() => void run({kind: 'reveal', body: {answer_revision: state.answer_revision}})}>
+      Показать решение
+    </Button>}
+    {problem?.kind === 'reveal' && <p role="status">Не удалось открыть решение.</p>}
     {revealedReviewMessage
       ? <section className="practice-flow-review" aria-labelledby={id + '-review-title'}>
         <h4 id={id + '-review-title'}>Разбор вашего решения</h4>

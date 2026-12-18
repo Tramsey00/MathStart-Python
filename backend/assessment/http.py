@@ -71,6 +71,7 @@ def install_practice_flow(app, identity_service, flow):
         ('GET', 'submitted/completion/', 'get_practice_pilot_completion', 'completion', None),
         ('POST', 'submitted/answer/', 'submit_practice_answer_snapshot', 'answer', 'PracticeAnswerSnapshotRequest'),
         ('POST', 'submitted/solution/', 'submit_practice_solution_snapshot', 'solution', 'PracticeReviewSnapshotRequest'),
+        ('POST', 'submitted/reveal/', 'reveal_practice_solution', 'reveal', 'PracticeRevealRequest'),
         ('POST', 'submitted/assess/', 'assess_practice_pilot_answer', 'assess', 'PracticePilotCheckRequest'),
         ('POST', 'submitted/diagnose/', 'diagnose_practice_pilot_solution', 'diagnose', 'PracticeDiagnoseRequest'),
     )
@@ -96,6 +97,8 @@ def install_practice_flow(app, identity_service, flow):
             else:
                 identity_service.security.require_csrf(request)
                 body = await wire.parse_request(request, schema)
+                if 'X-Training-Step' in request.headers:
+                    raise wire.invalid()
                 guard = None
                 if operation == 'assess' and 'X-Diagnostic-Step' in request.headers:
                     from functools import partial

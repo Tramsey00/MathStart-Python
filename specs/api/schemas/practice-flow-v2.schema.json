@@ -292,6 +292,19 @@
             },
             "completed_after_reveal": {"type": "boolean"},
             "revealed_without_work": {"type": "boolean"},
+            "can_reveal": {"type": "boolean"},
+            "analysis": {
+              "type": "object", "additionalProperties": false,
+              "required": ["status", "error_type", "title", "error_step", "error_fragment", "explanation"],
+              "properties": {
+                "status": {"enum": ["error_found", "answer_mismatch"]},
+                "error_type": {"type": "string", "pattern": "^[A-Z_]+$"},
+                "title": {"type": "string", "maxLength": 120},
+                "error_step": {"type": "integer", "minimum": 1},
+                "error_fragment": {"type": ["string", "null"], "maxLength": 180},
+                "explanation": {"type": "string", "maxLength": 1200}
+              }
+            },
             "wrong_count": {
               "type": "integer",
               "minimum": 0
@@ -392,6 +405,10 @@
         "answer_revision",
         "answer"
       ]
+    },
+    "PracticeRevealRequest": {
+      "type": "object", "additionalProperties": false, "required": ["answer_revision"],
+      "properties": {"answer_revision": {"$ref": "#/$defs/PracticeAnswerSnapshotRequest/properties/answer_revision"}}
     },
     "PracticePilotCheckRequest": {
       "type": "object",

@@ -16,6 +16,11 @@ def lock_owner(db, owner):
     db.execute(sa.select(User.id).where(User.id == owner).with_for_update()).one()
 
 
+def active_diagnostic_task(db, owner, version_id):
+    run = db.scalar(sa.select(runs.c.snapshot).where(runs.c.owner == owner, runs.c.active))
+    return bool(run and not run['target'] and run['items'] and run['items'][-1]['vid'] == str(version_id))
+
+
 def current_step(db, owner, version_id, token):
     # Held until the Assessment submission commits or rolls back.
     lock_owner(db, owner)

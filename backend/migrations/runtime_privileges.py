@@ -7,6 +7,7 @@ TABLE_PRIVILEGES = {
                      'progress_self_report_receipt'), 'SELECT, INSERT'),
     'progress_user_skill_state': 'SELECT, INSERT, UPDATE',
     **dict.fromkeys(('assessment_exposure', 'assessment_attempt'), 'SELECT, INSERT, UPDATE'),
+    'assessment_ai_run': 'SELECT, INSERT, UPDATE',
     'adaptive_run': 'SELECT, INSERT, UPDATE',
     'assessment_practice_work': 'SELECT, INSERT, UPDATE',
     'assessment_practice_answer': 'SELECT, INSERT',
