@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.knowledge.models import skill
+from backend.models.baseline import User
 from backend.llm.selectel import Settings, TARIFF, complete, usage
 from backend.solution_analyzer.practice import VERSIONS, Rejected, messages, validate
 from .ai_run import runs
@@ -17,6 +18,17 @@ from .attempt_models import analysis_record, attempt, exposure
 from .models import content_page, exercise, exercise_skill, metadata, version
 from .practice import pilot_author_solution, pilot_wrong_count
 from .practice_review import document_text
+
+
+# Installed only by the local Windows lesson server, never by the application factory.
+local_debug = None
+
+
+def debug_allowed(db, owner, settings):
+    if (local_debug is None or settings.debug_llm is not True
+            or not isinstance(settings.debug_username, str) or not settings.debug_username.strip()):
+        return False
+    return db.scalar(sa.select(User.username).where(User.id == owner, User.is_active.is_(True))) == settings.debug_username
 
 
 def context(db, vid, material):
@@ -81,14 +93,20 @@ def analyze(engine, owner, vid, aid):
         # Conservative UTF-8 byte upper estimate plus chat template allowance.
         if len(json.dumps(chat, ensure_ascii=False).encode()) + 512 > settings.input_limit:
             return
+        trace = {} if debug_allowed(db, owner, settings) else None
         if not reserve(db, settings, owner, vid, aid):
             return
-    fields = run_once(settings, chat, types, solution, material, data['answer'], info['task']['statement'])
+    fields = run_once(settings, chat, types, solution, material, data['answer'], info['task']['statement'], trace=trace)
     with engine.begin() as db:
         db.execute(runs.update().where(runs.c.attempt_id == aid).values(**fields))
+    if trace is not None:
+        try:
+            local_debug(settings, trace, fields)
+        except Exception:
+            pass  # A local viewer failure cannot change the committed result.
 
 
-def run_once(settings, chat, types, solution, material, answer, statement):
+def run_once(settings, chat, types, solution, material, answer, statement, *, trace=None):
     diagnostics = metadata_for_run(settings)
     fields = dict(versions=diagnostics)
     start = monotonic()
@@ -116,6 +134,8 @@ def run_once(settings, chat, types, solution, material, answer, statement):
         ) else 'other'
         message = choice.get('message') or {}
         content = message.get('content')
+        if trace is not None:
+            trace['content'] = content
         if finish in ('length', 'max_tokens'):
             raise Rejected('generation_limit')
         if message.get('refusal') or finish == 'content_filter':
@@ -126,13 +146,15 @@ def run_once(settings, chat, types, solution, material, answer, statement):
             raise Rejected('empty_content')
         if finish != 'stop' or diagnostics.get('usage_error'):
             raise Rejected('invalid_usage' if diagnostics.get('usage_error') else 'api_error')
-        review = validate(content, types, solution, material, answer, statement)
+        stages = trace.setdefault('stages', {}) if trace is not None else None
+        review = validate(content, types, solution, material, answer, statement, stages=stages)
         status = 'unrecognized'
         if review:
             status = 'confirmed' if review.pop('independent') else 'model_feedback'
         fields.update(status=status, review=review)
     except Rejected as error:
-        fields['status'] = error.reason
+        fields['status'] = error.status
+        diagnostics['rejection_reason'] = error.reason
     except (TimeoutError, httpx.TimeoutException):
         fields['status'] = 'timeout'
     except httpx.HTTPStatusError as error:
@@ -147,4 +169,6 @@ def run_once(settings, chat, types, solution, material, answer, statement):
         fields['status'] = 'api_error'
     except Exception:
         fields['status'] = 'internal_error'
+    if fields['status'] not in ('confirmed', 'model_feedback'):
+        diagnostics.setdefault('rejection_reason', fields['status'])
     return fields

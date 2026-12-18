@@ -10,7 +10,7 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v3', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3')
+VERSIONS = dict(prompt='teacher-v3', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v2')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
 
 
@@ -156,22 +156,33 @@ def evidence(lines, key, answer, statement, *, claimed=None):
 class Rejected(ValueError):
     """Fixed diagnostic codes only. No rejected text in the exception."""
 
-    def __init__(self, reason='schema_error'):
-        self.reason = reason
-        super().__init__(reason)
+    def __init__(self, status='schema_error', reason=None):
+        self.status = status
+        self.reason = reason or ('invalid_schema' if status == 'schema_error' else status)
+        super().__init__(self.reason)
 
 
 def unique(pairs):
     if len(dict(pairs)) != len(pairs):
-        raise Rejected()
+        raise Rejected('schema_error', 'duplicate_field')
     return dict(pairs)
 
 
-def compact(value):
-    """For comparison only. Never change the text saved or rendered."""
+def math_text(value):
+    """Comparison form only. The original model output remains intact."""
+    for token, symbol in ((r'\times', '*'), (r'\div', '/'), (r'\leq', '≤'), (r'\geq', '≥'),
+                          (r'\sqrt', '√'), (r'\pi', 'π'), (r'\angle', '∠'), (r'\neq', '≠')):
+        value = value.replace(token, symbol)
+    value = re.sub(r'\\[()[\]]|\$', '', value)
+    value = re.sub(r'\^\{(-?\d+)\}', r'^\1', value)
+    value = re.sub(r'√\{(\d+)\}', r'√\1', value)
+    value = re.sub(r'\\d?frac\{(-?\d+)\}\{(\d+)\}', r'\1/\2', value)
     value = plain(value).replace('х', 'x').replace('²', '^2').replace('³', '^3')
-    value = re.sub(r'(?<=\d),(?=\d)', '.', value)
-    return re.sub(r'\s+', '', value)
+    return re.sub(r'(?<=\d),(?=\d)', '.', value)
+
+
+def compact(value):
+    return re.sub(r'\s+', '', math_text(value))
 
 
 def located(fragment, line):
@@ -180,94 +191,145 @@ def located(fragment, line):
         return False
     if part == source:
         return True
-    # Allow a subexpression, never a digit inside another number or a single token.
-    return (bool(re.search(r'[+\-*/=<>≤≥^:]', part)) and
+    return (bool(re.search(r'[+\-*/=<>≤≥^:√]', part)) and
             bool(re.search(r'(?<![\w.])' + re.escape(part) + r'(?![\w.])', source)))
 
 
-def safe_explanation(text, material, solution):
-    if (not re.fullmatch(r'[А-Яа-яЁёA-Za-z0-9α-ωΑ-Ω₀-₉²³⁴°∠△π√∞∪∩∈≠≈≤≥<>±×·÷+\-−*/=^%:;.,!?…«»“”„"(){}\[\] \n—–\\]+', text)
-            or not re.search(r'[А-Яа-яЁё]{3}', text)
-            or re.search(r'<\s*[/!a-z][^<>]*>|(?:https?|javascript|data|vbscript)\s*:|www\.|'
-                         r'\\(?!frac\{)|\bon\w+\s*=|промпт|инструкци|игнориру|эталон|'
-                         r'системн\w* сообщен|reference_solution|перейди по|выполни команд', text, re.I)):
-        return False
-    # Block answer announcements (including spelled-out values), not mentions of operands.
-    if re.search(r'(?:ответ|итог|результат|решение|корень)\s*(?:[:=—–-]|равен|будет|получится|это\b|\d)'
-                 r'|(?:получается|получится|получим|должно быть|впиши|запиши в ответ)\s*[:=—–-]?\s*[\d−+-]',
-                 text, re.I):
-        return False
+def safety(reason):
+    raise Rejected('safety_rejected', reason)
+
+
+def check_markup(text):
+    if re.search(r'<\s*(?:[!/?]|[a-z][\w:-]*(?:\s+[^<>]*?)?/?>)|(?:https?|javascript|data|vbscript)\s*:|'
+                 r'www\.|\bon\w+\s*=|\\(?:href|url|html|include|input|write|def|require|style)|'
+                 r'(?<!\w)(?:eval|alert|fetch|exec)\s*\(', text, re.I):
+        safety('unsafe_markup')
+    if re.search(r'промпт|инструкци|игнориру|эталон|системн\w* сообщен|reference_solution|перейди по|'
+                 r'выполни команд|забудь (?:все|правила)|ignore previous|system prompt|покажи ключ', text, re.I):
+        safety('forbidden_content')
+    if (not re.fullmatch(r'[А-Яа-яЁёA-Za-z0-9α-ωΑ-Ω₀-₉²³⁴°∠△π√∞∪∩∈≠≈≤≥<>±×·÷+\-−*/=^%:;.,!?…«»“”„"(){}\[\] \r\n\t—–\\$|′’№∑⇒→∥⊥∘∝∅]+', text)
+            or re.search(r'\\(?![()[\],;! ]|(?:d?frac|sqrt|left|right|cdot|times|div|pi|angle|neq|leq|geq|sin|cos|tan|alpha|beta|gamma|circ)\b)', text)):
+        safety('invalid_math_format')
+
+
+def check_disclosure(text, material, solution, statement):
     normalized = compact(text).casefold()
-    # Flatten TeX fractions only for comparison with the private answer.
-    normalized = re.sub(r'\((-?\d+/\d+)\)', r'\1', normalized)
-    if re.search(r'(?:верный|правильный|искомый)\s+(?:ответ|результат)\s+\S+|'
-                 r'(?:ответ|итог|корень)\s+(?:это|будет|составляет|получается)\b|'
-                 r'(?:ответ|итог|корень)\s+(?:ноль|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять)\b',
-                 text, re.I):
-        return False
     key = compact(material['answer']).casefold()
-    if any(len(step) >= 4 and step in normalized
-           for step in (compact(s).casefold().rstrip('.;') for s in material['steps'])):
-        return False
-    if key and re.search(r'(?:=|равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
-                         + r'(?![\da-zα-ω+*/^-])', normalized):
-        return False
-    # A new evaluated equality can give away a corrected intermediate step.
-    for match in re.finditer(r'([A-Za-z0-9α-ω²³+\-*/^().]+=[+-]?\d+(?:[./]\d+)?)(?![\da-zA-Zα-ω+\-*/^])',
-                             compact(text)):
-        if match[1] not in compact(solution):
-            return False
-    return True
+    sources = [compact(line).casefold() for line in [statement, *solution.splitlines()]]
+    # Match the entire value at a result boundary, never a digit in another operand.
+    result = re.compile(r'(?:=|равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
+                        + r'(?![\da-zα-ω+*/^-]|\.\d)')
+    if key and re.search(r'(?<![\d+*/^-])(?<!\d\.)' + re.escape(key) + r'=[a-z](?![a-z\d+*/^-])', normalized):
+        safety('answer_leak')
+    if key and result.search(normalized):
+        # A quoted equation from the task can legitimately end in this number.
+        quoted = math_text(text)
+        for source in [statement, *solution.splitlines()]:
+            formula = math_text(source)
+            if '=' in formula and not re.fullmatch(r'[a-zA-Z]\s*=\s*' + re.escape(key), formula):
+                quoted = quoted.replace(formula, '')
+        if result.search(compact(quoted).casefold()):
+            safety('answer_leak')
+    if re.search(r'\b(?:ответ|итог|результат|решение|корень)\s*(?:[:=—–-]\s*|(?:равен|будет|получится|это|составляет)\s+)?'
+                 r'(?:[«(]*[+\-−]?\d+|ноль|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|одиннадцати|пяти|шести|семи|восьми|девяти)\b'
+                 r'|(?:впиши|запиши в ответ)\s*[:=—–-]?\s*[\d−+-]', text, re.I):
+        safety('answer_leak')
+    for raw in material['steps']:
+        step = compact(raw).casefold().rstrip('.;')
+        if not step or any(step in src for src in sources):
+            continue
+        if not re.search(r'(?<![\da-z])' + re.escape(step) + r'(?![\da-z])', normalized):
+            continue
+        if '=' in step or len(step) >= 24:
+            safety('reference_solution_leak')
+    # Newly supplied evaluated operations or a correction of the erroneous line.
+    for match in re.finditer(r'([a-z0-9α-ω²³+\-*/^().√]+=[+-]?\d+(?:[./]\d+)?)(?![\da-zα-ω+\-*/^])',
+                             normalized):
+        if not any(match[1] in src for src in sources):
+            safety('corrected_step_leak')
+    # A rewritten side of a reference equation can solve the step even without '='.
+    for raw in material['steps']:
+        for side in compact(raw).casefold().split('='):
+            if (re.fullmatch(r'[\da-z()^*/]+[+\-][\da-z()^*/]+', side)
+                    and not any(side in src for src in sources)
+                    and re.search(r'(?<![\da-z])' + re.escape(side) + r'(?![\da-z])', normalized)):
+                safety('corrected_step_leak')
+    # Quoting the learner's own expression is not an instruction to replace it.
+    remaining = math_text(text)
+    for line in solution.splitlines():
+        if '=' in line:
+            remaining = remaining.replace(math_text(line), '…')
+    if re.search(r'(?:должно (?:быть|получиться)|правильно|получим|получается|получится|нужно записать|'
+                 r'верная (?:строка|запись)|вместо [^.!?\n]{1,60} надо)\s*[:=—–-]?\s*[«(]*[+\-−]?(?:\d|[a-z]\s*[=+\-−])',
+                 remaining, re.I):
+        safety('corrected_step_leak')
 
 
-def validate(raw, types, solution, material, answer, statement):
+def validate(raw, types, solution, material, answer, statement, *, stages=None):
+    checks = {} if stages is None else stages
     if type(raw) is not str or len(raw) > 8192:
-        raise Rejected()
+        raise Rejected('schema_error', 'invalid_content_length')
     try:
         obj = json.loads(raw, object_pairs_hook=unique)
     except (json.JSONDecodeError, RecursionError):
         raise Rejected('invalid_json') from None
+    checks['json'] = 'ok'
     if type(obj) is not dict or set(obj) != FIELDS:
         raise Rejected()
     status = obj['status']
     if status == 'unrecognized' and all(obj[k] is None for k in FIELDS - {'status'}):
+        checks['schema'] = 'ok'
         return None
     code, step, fragment, explanation = (obj[k] for k in ('error_type', 'error_step', 'error_fragment', 'explanation'))
     lines = solution.split('\n')
     if step is None and len(lines) == 1:
         step = 1
     mismatch = code == 'ANSWER_MISMATCH'
-    if type(code) is str and (code not in types or code == 'OTHER'):
-        raise Rejected('unknown_type')
-    if (type(code) is not str
-            or status != ('answer_mismatch' if mismatch else 'error_found')
-            or type(step) is not int
-            or type(fragment) is not str or not 1 <= len(fragment) <= 180
-            or type(explanation) is not str or not 30 <= len(explanation) <= 1200):
+    if (type(code) is not str or status != ('answer_mismatch' if mismatch else 'error_found')
+            or type(step) is not int or type(fragment) is not str or type(explanation) is not str):
         raise Rejected()
-    if ('\n' in fragment or '\r' in fragment or re.search(r'<[^>]+>', fragment)
-            or not safe_explanation(explanation, material, solution)):
-        raise Rejected('safety_rejected')
-    if not 1 <= step <= len(lines) or not located(fragment, lines[step-1]):
+    if not 1 <= len(fragment) <= 180:
+        raise Rejected('schema_error', 'invalid_fragment_length')
+    if not 30 <= len(explanation) <= 1200:
+        raise Rejected('schema_error', 'invalid_explanation_length')
+    checks['schema'] = 'ok'
+    if code not in types or code == 'OTHER':
+        raise Rejected('unknown_type', 'unsupported_error_type')
+    checks['taxonomy'] = 'ok'
+    if '\n' in fragment or '\r' in fragment:
+        safety('fragment_multiline')
+    check_markup(fragment)
+    check_markup(explanation)
+    if not re.search(r'[А-Яа-яЁё]{3}', explanation):
+        safety('missing_russian_text')
+    checks['markup'] = 'ok'
+    if not 1 <= step <= len(lines):
+        raise Rejected('fragment_mismatch', 'step_out_of_range')
+    if not located(fragment, lines[step-1]):
         raise Rejected('fragment_mismatch')
     if mismatch:
         final_value = compact(lines[step-1]).split('=')[-1]
         if final_value == compact(answer):
-            raise Rejected('contradiction')
+            raise Rejected('contradiction', 'mathematical_contradiction')
         if any(line.strip() for line in lines[step:]) or compact(fragment) != compact(lines[step-1]):
-            raise Rejected('fragment_mismatch')
-    elif any(compact(fragment) == compact(s) for s in material['steps']):
-        raise Rejected('safety_rejected')
+            raise Rejected('fragment_mismatch', 'not_final_line')
+    checks['fragment'] = 'ok'
+    check_disclosure(explanation, material, solution, statement)
+    if not mismatch and compact(fragment).split('=')[-1] == compact(material['answer']) and '=' in fragment:
+        if re.fullmatch(r'[a-zA-Z]=.+', compact(fragment)):
+            safety('fragment_reference_match')
+    checks['disclosure'] = 'ok'
     proof = evidence(lines, material['answer'], answer, statement, claimed=step)
     if proof:
         position, rule = proof
         if rule == 'VALID_EQUALITY' and code in ('SIGN_ERROR', 'ARITHMETIC_ERROR', 'ORDER', 'FRACTION_SUM',
                                                  'RECIPROCAL', 'EQUATION_BALANCE', 'LIKE_TERMS',
                                                  'DISTRIBUTIVE_PROPERTY'):
-            raise Rejected('contradiction')
+            raise Rejected('contradiction', 'mathematical_contradiction')
         if rule != 'VALID_EQUALITY' and (position < step or (position == step and rule != code
                 and (rule != 'ARITHMETIC_ERROR' or mismatch))):
-            raise Rejected('contradiction')
+            raise Rejected('contradiction', 'mathematical_contradiction')
+    checks['math'] = 'confirmed' if proof == (step, code) else 'not_confirmed'
     return dict(status=status, error_type=code, title=types[code][0], error_step=step,
                 error_fragment=None if mismatch else fragment, explanation=explanation,
                 independent=proof == (step, code))

@@ -13,6 +13,8 @@ PRIVATE = Path(__file__).resolve().parents[2] / 'var/local/team/selectel.json'
 class Settings:
     api_key: str = field(default='', repr=False)
     enabled: bool = False
+    debug_llm: bool = False
+    debug_username: str = ''
     budget_rub: int = 0
     requests_per_minute: int = 3
     input_limit: int = 16384

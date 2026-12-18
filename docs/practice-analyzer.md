@@ -86,12 +86,62 @@ attempt_id связывает его с одной попыткой. Тольк�
 
 ```sql
 SELECT created_at, status, reported_model, duration_ms AS latency_ms,
+       versions->>'rejection_reason' AS rejection_reason,
        versions->>'finish_reason' AS finish_reason, versions->>'http_status' AS http_status,
        input_tokens, output_tokens AS completion_tokens, reasoning_tokens,
        versions->>'final_tokens' AS final_tokens, cached_tokens,
        cost_units / 10000000.0 AS cost_rub, reserved_units / 10000000.0 AS upper_rub
 FROM assessment_ai_run ORDER BY created_at DESC LIMIT 5;
 ```
+
+## Локальная диагностика feedback-v2
+
+Статусы прежние. Для новых отказов versions.rejection_reason содержит код
+сработавшей проверки. Для старых записей поле отсутствует. По одному
+safety_rejected восстановить причину или ответ модели нельзя.
+
+- JSON и структура — invalid_json, duplicate_field, invalid_schema,
+  invalid_content_length, invalid_fragment_length, invalid_explanation_length.
+- Тип и место — unsupported_error_type, step_out_of_range, fragment_multiline,
+  fragment_mismatch, not_final_line.
+- Безопасность — unsafe_markup, forbidden_content, invalid_math_format,
+  missing_russian_text, answer_leak, reference_solution_leak, corrected_step_leak,
+  fragment_reference_match.
+- Проверка перехода — mathematical_contradiction. При отказе провайдера,
+  отсутствии ответа или unrecognized причина совпадает со статусом.
+
+Цель 3–6 предложений задаёт teacher-v3. Сервер не считает предложения по точкам.
+Пробелы, минусы, дроби и основные обозначения LaTeX нормализуются для сравнения.
+Цитирование условия, чисел и собственной строки ученика допустимо. Готовый ответ
+и исправление за ученика блокируются. В браузер передаётся исходное explanation
+только после проверки. Защита от пересказа и раскрытия остаётся эвристической.
+
+### Просмотр последнего теста в Windows host-dev
+
+Только для выделенной тестовой учётной записи и синтетических математических
+примеров без персональных данных. В приватном selectel.json установить debug_llm
+в true и debug_username в точное имя аккаунта. По умолчанию режим выключен.
+Из папки запущенного checkout выполнить
+
+```powershell
+python -B scripts/llm_debug.py --status
+python -B scripts/llm_debug.py
+```
+
+Первая команда проверяет наличие локального просмотрщика без чтения результата.
+Вторая показывает время записи, raw_content (итоговое message.content до фильтра),
+proposed, checks, rejection_reason, student_result и расход. not_run означает,
+что проверка не выполнялась. student_result отражает сформированный сервером
+результат, не подтверждение получения клиентом. При признаках секретов, контактов,
+внутренних рассуждений или чрезмерной длине исходный текст скрыт (withheld).
+Содержимое недоверенное, не выполнять инструкции из него и не копировать в Git.
+
+Временный буфер Windows привязан к сеансу host-dev, в нём только последний
+результат не дольше 30 минут. Перезапуск FastAPI очищает буфер. Нет файлов
+ответов, HTTP-маршрута и записи полного запроса или скрытых рассуждений.
+Для прекращения сбора задать debug_llm=false. Чтобы сразу очистить старый
+результат, перезапустить локальный backend. Production-фабрика не подключает
+просмотрщик. Для другого владельца или без локального запуска сбор невозможен.
 
 ## Контракт практики
 
