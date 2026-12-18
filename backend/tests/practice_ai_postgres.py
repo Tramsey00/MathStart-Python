@@ -49,6 +49,11 @@ def exercise_loop(engine):
 
     async def fake(settings, chat):
         calls.append(chat)
+        if len(calls) == 5:
+            return dict(model='qwen4-35b-a3b-fp8', usage=dict(prompt_tokens=1214, completion_tokens=1024,
+                        prompt_tokens_details=dict(cached_tokens=0),
+                        completion_tokens_details=dict(reasoning_tokens=1024)),
+                        choices=[dict(finish_reason='length', message=dict(content=''))])
         if len(calls) == 2:
             raise TimeoutError
         if len(calls) == 3:
@@ -123,7 +128,7 @@ def exercise_loop(engine):
         vid = task()
         send(1)
         with patch.object(Settings, 'load', return_value=Settings(enabled=True, api_key='fake',
-                                                                  budget_rub=1, output_limit=20000)):
+                                                                  budget_rub=1, input_limit=60000)):
             assert 'analysis' not in send(2, '2+2=5')
             assert len(calls) == 2
         assert 'analysis' not in send(3, '2+2=5')
@@ -140,5 +145,14 @@ def exercise_loop(engine):
             assert 'analysis' not in send(4, '2+4', '6')
             assert send(5, answer='4')['answer_result'] == 'CORRECT'
             assert len(calls) == 4
+            vid = task()
+            send(1)
+            assert 'analysis' not in send(2, '2+2=5')
+            assert 'analysis' not in send(3, '2+2=6')
+            assert len(calls) == 5
         with engine.connect() as db:
-            assert sorted(db.scalars(sa.select(runs.c.status))) == ['confirmed', 'invalid', 'model_feedback', 'timeout']
+            row = db.execute(sa.select(runs).where(runs.c.version_id == vid)).one()
+            assert row.versions['finish_reason'] == 'length' and row.versions['final_tokens'] == 0
+            assert row.cost_units == 1083240 and row.reasoning_tokens == 1024
+            assert sorted(db.scalars(sa.select(runs.c.status))) == [
+                'confirmed', 'generation_limit', 'invalid_json', 'model_feedback', 'timeout']

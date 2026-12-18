@@ -18,15 +18,31 @@ backend при обработке новой записи. Никаких VITE-�
 Модель и лимиты меняются в этом JSON. Для защиты ключа разрешён только
 https://api.tf.selcloud.ru/v1. Перед сменой модели проверить совместимость
 и обновить версию тарифа в [адаптере](../backend/llm/selectel.py).
-[Модель](https://selectel.ru/blog/digest26-11/),
-[Chat Completions](https://docs.selectel.ru/token-factory/manage/interaction-modes/),
-[виды токенов](https://docs.selectel.ru/token-factory/about/payment/).
-Используются messages, model, max_tokens и stream=false. Обязательный structured
-output и специальные параметры reasoning не предполагаются. Нет SDK retries.
+## Генерация teacher-v3
+
+[Selectel о Qwen4](https://selectel.ru/blog/qwen4-35b-a3b/) описывает
+уровни off, low, high (по умолчанию), xhigh и рекомендует для thinking
+temperature=1.0, top_p=0.95. [Карточка Qwen](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+показывает reasoning_effort внутри chat_template_kwargs для собственного
+сервера и эквивалентность enable_thinking=false режиму off. В публичной
+[справке Selectel](https://docs.selectel.ru/token-factory/manage/interaction-modes/)
+не подтверждена передача этих полей именно на данный endpoint. Не отправляем
+их, thinking_budget, JSON mode или JSON Schema. Один POST /chat/completions,
+model=qwen4-35b-a3b, messages, stream=false, temperature=1.0, top_p=0.95.
+
+Локальный reasoning_mode=direct добавляет к системному промпту фразу
+«Не решай задачу заново. Сверяй переходы до первой ошибки и сразу дай JSON.»
+Режим standard опускает эту фразу. Это сравнение инструкций, без гарантии
+отключения reasoning. Для сравнения нужны новые пары ученика и версии.
+output_limit=1536 задаёт общий max_tokens, максимум 2048. При наблюдавшихся
+1024 токенах рассуждения останется 512 на JSON, если модель вовремя переключится.
+При прежнем темпе 1024 за 7,984 с полные 2048 могут выйти за 12 с.
+При 1214 входных без кеша в 0,10 ₽ укладывается до 921 токена генерации.
+Скорость 2–5 с и цена зависят от фактического расхода, это цели, не гарантии.
 
 ## Деньги и однократность
 
-До отдельного разрешения бюджет 0 ₽. budget_rub — целое число рублей за всё
+В образце бюджет 0 ₽. Платные тесты проводит только пользователь. budget_rub — целое число рублей за всё
 время для всей БД, включая резервы. requests_per_minute — общий скользящий
 лимит за 60 секунд. Под транзакционной блокировкой PostgreSQL резервируется
 верхняя оценка запроса. Для входа используется длина UTF-8 JSON плюс запас
@@ -45,6 +61,38 @@ attempt_id связывает его с одной попыткой. Тольк�
 Нет сырого ответа, эталона и копии запроса в AIRun. Версии и длительность
 хранятся рядом с расходом и валидированным разбором.
 
+## Диагностика AIRun без чтения работ
+
+В assessment_ai_run статус служит обезличенной причиной. reported_model из
+ответа может отличаться от настроенного алиаса. duration_ms измеряет ожидание
+провайдера до локальной проверки. output_tokens — весь completion. В versions
+сохранены параметры запроса, finish_reason, completion_tokens, final_tokens
+(разность completion и reasoning, null при неизвестной детализации),
+при наличии http_status и usage_error. Неизвестный finish_reason заменяется
+на other. Пустой текст сам по себе не доказывает исчерпание лимита.
+Исторический invalid сохраняется без реконструкции недостающих данных.
+
+| Статус | Значение |
+|---|---|
+| confirmed / model_feedback | Показано проверенное или модельное объяснение |
+| generation_limit / empty_content | Провайдер сообщил о лимите / нет итогового текста |
+| invalid_json / schema_error | JSON не разобран / неверные поля, типы или длина |
+| unknown_type / fragment_mismatch | Код вне набора / шаг или фрагмент не совпали |
+| safety_rejected / contradiction | Защита от раскрытия и инъекций / противоречие проверке |
+| unrecognized / refused | Модель воздержалась / явный отказ или фильтр провайдера |
+| timeout / network_error | Исчерпано время / ошибка транспорта |
+| auth_error / rate_limited / api_error | 401 или 403 / 429 / другая ошибка API |
+| invalid_usage / internal_error | Ненадёжная статистика / локальная ошибка |
+
+```sql
+SELECT created_at, status, reported_model, duration_ms AS latency_ms,
+       versions->>'finish_reason' AS finish_reason, versions->>'http_status' AS http_status,
+       input_tokens, output_tokens AS completion_tokens, reasoning_tokens,
+       versions->>'final_tokens' AS final_tokens, cached_tokens,
+       cost_units / 10000000.0 AS cost_rub, reserved_units / 10000000.0 AS upper_rub
+FROM assessment_ai_run ORDER BY created_at DESC LIMIT 5;
+```
+
 ## Контракт практики
 
 Для обычной ANSWER_AND_SOLUTION после повторного WRONG ответ submitted/assess/
@@ -55,11 +103,11 @@ attempt_id связывает его с одной попыткой. Тольк�
 Ввод решения разрешает сервер после завершённой ошибки. Диагностика, тренировки,
 публичная самопроверка и ANSWER_ONLY не используют адаптер.
 
-[Промпт teacher-v2](../backend/solution_analyzer/prompt_v2.txt) и
+[Промпт teacher-v3](../backend/solution_analyzer/prompt_v3.txt) и
 [классификатор](../backend/solution_analyzer/errors_v1.tsv) версионируются.
 В словаре 72 кода. Все 71 содержательных типа доступны для отбора.
 OTHER остаётся служебным, при неопределённости модель возвращает unrecognized.
-Строки # задают минимальный класс и выражение отбора. topics-v2 дополняет их
+Строки # задают минимальный класс и выражение отбора. topics-v3 дополняет их
 школьной лексикой. По теме, навыку, условию и математической записи отбираются
 общие и предметные коды с описаниями и критериями. Допускаются математические
 обозначения, единицы, функции, индексы и названия отрезков. Произвольная проза
@@ -84,16 +132,12 @@ AIRun.review содержит исходное explanation, привязанно
 не требуется. [Три синтетических примера запросов и ответов](practice-analyzer-examples.json)
 содержат полное содержимое пользовательского JSON и выход модели без HTTP-обёртки.
 
-## Первый разрешённый запрос
+## Следующая ручная проверка
 
-Только после разрешения на расходы и передачу данных проверить тариф и alias
-в кабинете. На изолированном стенде с синтетическим пользователем оставить
-requests_per_minute=1, выставить согласованный положительный общий budget_rub,
-enabled=true. На новой версии обычной практики с решением отправить неверный
-ответ без решения, убедиться в отсутствии AIRun. Затем отправить неверный
-ответ с математической записью. Сразу выключить enabled и вернуть бюджет 0.
-Сопоставить одну запись AIRun с кабинетом, включая кеш и reasoning, проверить
-отсутствие повторной отправки и самостоятельный зачёт. При расхождениях
-оставить отправку выключенной. Тест без живой модели выполняется через
-python -m unittest backend.tests.test_practice_ai и функцию exercise_loop
-из backend/tests/practice_ai_postgres.py на отдельной свежей маркированной БД.
+Первую пару пользователь и версия уже использовали. Для следующего ручного
+теста выберите другое задание с решением в обычной практике. Сначала дайте
+неверный ответ, затем неверный ответ с записью решения. Сравните единственную
+новую запись с кабинетом Selectel, без повторной отправки старой работы.
+Не сбрасывайте историю и лимиты. Offline-проверки используют
+python -m unittest backend.tests.test_practice_ai и exercise_loop из
+backend/tests/practice_ai_postgres.py на отдельной свежей маркированной БД.

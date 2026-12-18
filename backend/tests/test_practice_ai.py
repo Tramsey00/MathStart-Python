@@ -2,6 +2,9 @@
 import asyncio
 import json
 import unittest
+from unittest.mock import patch
+
+from backend.assessment.practice_ai import run_once
 
 import httpx
 
@@ -138,5 +141,62 @@ class PracticeAnalysis(unittest.TestCase):
             asyncio.run(complete(Settings(enabled=True, api_key='fake', budget_rub=1), [],
                                  transport=httpx.MockTransport(fake)))
         self.assertEqual(len(calls), 1)
-        self.assertEqual(json.loads(calls[0].content)['max_tokens'], 1024)
+        body = json.loads(calls[0].content)
+        self.assertEqual(body, dict(model='qwen4-35b-a3b', messages=[], max_tokens=1536,
+                                    temperature=1.0, top_p=0.95, stream=False))
         self.assertEqual(calls[0].url.path, '/v1/chat/completions')
+
+    def simulate(self, content, finish='stop', *, error=None, reasoning=10):
+        response = dict(model='qwen4-35b-a3b-fp8', usage=dict(
+            prompt_tokens=1214, completion_tokens=1024, total_tokens=2238,
+            prompt_tokens_details=dict(cached_tokens=0),
+            completion_tokens_details=dict(reasoning_tokens=reasoning)),
+            choices=[dict(finish_reason=finish, message=dict(content=content, reasoning_content='PRIVATE'))])
+        settings = Settings(enabled=True, api_key='FAKE_KEY', budget_rub=10)
+        with patch('backend.assessment.practice_ai.complete', return_value=response, side_effect=error) as fake:
+            fields = run_once(settings, [], self.types, self.solution, self.material, '7', self.statement)
+            fake.assert_awaited_once()
+        self.assertNotIn('PRIVATE', str(fields))
+        self.assertNotIn('FAKE_KEY', str(fields))
+        self.assertGreaterEqual(fields['duration_ms'], 0)
+        return fields
+
+    def test_reasoning_only(self):
+        for finish, status in [('length', 'generation_limit'), (None, 'empty_content'), ('stop', 'empty_content')]:
+            fields = self.simulate('', finish, reasoning=1024)
+            self.assertEqual(fields['status'], status)
+            self.assertEqual(fields['cost_units'], 1083240)
+            self.assertEqual(fields['versions']['finish_reason'], finish)
+            self.assertEqual(fields['versions']['final_tokens'], 0)
+            self.assertEqual(fields['versions']['completion_tokens'], 1024)
+            self.assertEqual(fields['reported_model'], 'qwen4-35b-a3b-fp8')
+
+    def test_rejection_statuses(self):
+        for update, expected in [({}, 'confirmed'), (dict(extra=True), 'schema_error'),
+                (dict(error_type='UNKNOWN'), 'unknown_type'), (dict(error_step=1), 'fragment_mismatch'),
+                (dict(explanation='Проверь знак. Правильный ответ — пять. Сверь запись.'), 'safety_rejected')]:
+            fields = self.simulate(json.dumps(self.proposal | update))
+            self.assertEqual(fields['status'], expected)
+            self.assertEqual(fields['versions']['final_tokens'], 1014)
+        self.assertEqual(self.simulate('{')['status'], 'invalid_json')
+        unknown = dict.fromkeys(self.proposal) | dict(status='unrecognized')
+        self.assertEqual(self.simulate(json.dumps(unknown))['status'], 'unrecognized')
+
+    def test_transport_statuses(self):
+        self.assertEqual(self.simulate(None, error=TimeoutError())['status'], 'timeout')
+        for code, expected in [(401, 'auth_error'), (403, 'auth_error'), (429, 'rate_limited'), (503, 'api_error')]:
+            exc = httpx.HTTPStatusError('PRIVATE', request=httpx.Request('POST', 'https://example.invalid'),
+                                       response=httpx.Response(code))
+            fields = self.simulate(None, error=exc)
+            self.assertEqual(fields['status'], expected)
+            self.assertEqual(fields['versions']['http_status'], code)
+
+    def test_generation_profiles(self):
+        config = dict(enabled=True, budget_rub=1, api_key='fake')
+        self.assertFalse(Settings(**config, output_limit=2049).ready())
+        self.assertFalse(Settings(**config, reasoning_mode='off').ready())
+        self.assertTrue(Settings(**config, reasoning_mode='standard', output_limit=2048).ready())
+        direct, _ = messages(self.context, self.solution, '7')
+        standard, _ = messages(self.context, self.solution, '7', reasoning_mode='standard')
+        self.assertEqual(direct[1], standard[1])
+        self.assertNotEqual(direct[0], standard[0])

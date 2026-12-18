@@ -16,12 +16,19 @@ class Settings:
     budget_rub: int = 0
     requests_per_minute: int = 3
     input_limit: int = 16384
-    output_limit: int = 1024
+    output_limit: int = 1536
+    reasoning_mode: str = 'direct'
+    temperature: float = 1.0
+    top_p: float = 0.95
     model: str = 'qwen4-35b-a3b'
     base_url: str = 'https://api.tf.selcloud.ru/v1'
 
     def ready(self):
         return (self.enabled is True and isinstance(self.api_key, str) and bool(self.api_key.strip())
+                and self.reasoning_mode in ('direct', 'standard')
+                and type(self.temperature) in (float, int) and 0 <= self.temperature <= 2
+                and type(self.top_p) in (float, int) and 0 < self.top_p <= 1
+                and type(self.output_limit) is int and 1 <= self.output_limit <= 2048
                 and self.base_url == 'https://api.tf.selcloud.ru/v1'
                 and isinstance(self.model, str) and 0 < len(self.model) <= 128
                 and all(type(n) is int and 0 < n <= 1_000_000 for n in (
@@ -59,6 +66,7 @@ async def complete(settings, messages, *, transport=None):
             async with client.stream('POST', settings.base_url + '/chat/completions',
                     headers={'Authorization': 'Bearer ' + settings.api_key},
                     json={'model': settings.model, 'messages': messages,
+                          'temperature': settings.temperature, 'top_p': settings.top_p,
                           'max_tokens': settings.output_limit, 'stream': False}) as response:
                 response.raise_for_status()
                 data = bytearray()

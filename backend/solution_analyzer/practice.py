@@ -10,7 +10,7 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v2', schema='practice-v1', taxonomy='errors-v1', selection='topics-v2')
+VERSIONS = dict(prompt='teacher-v3', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
 
 
@@ -55,7 +55,7 @@ def plain(line):
     return line.replace('−', '-').replace('·', '*').replace('×', '*').replace('\\cdot', '*').strip()
 
 
-def messages(context, solution, answer):
+def messages(context, solution, answer, *, reasoning_mode='direct'):
     # Keep mathematical notation, reject identifiers, contacts and arbitrary commands.
     clean = '\n'.join(plain(line) for line in solution.split('\n'))
     symbols = re.sub(r'\\(?:sqrt|pi|sin|cos|tan|alpha|beta|gamma|angle|times|leq|geq|circ|div)\b', ' ', clean)
@@ -66,12 +66,18 @@ def messages(context, solution, answer):
             or not re.fullmatch(r'[0-9+\-−*/(),.; ∞∪U√·\[\]]+', answer.replace('sqrt', '√'))
             or re.search(r'(?:\d[ ().\-]*){7}', clean + '\n' + answer)):
         return None
-    types = categories(context['grade'], ' '.join((context['topic'], context['skill'],
-                                                  context['task']['statement'], clean)))
+    # A numeric calculation in geometry does not itself imply an algebra problem.
+    notation = context['task']['statement'] + ' ' + clean
+    if not re.search(r'[xyzх]', notation):
+        notation = notation.replace('=', ' ')
+    types = categories(context['grade'], ' '.join((context['topic'], context['skill'], notation)))
     payload = dict(context, student=dict(solution=solution, answer=answer),
                    allowed_error_types={k: v[1] for k, v in types.items()})
-    return [{'role': 'system', 'content': (ROOT / 'prompt_v2.txt').read_text(encoding='utf8')},
-            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}], types
+    prompt = (ROOT / 'prompt_v3.txt').read_text(encoding='utf8')
+    if reasoning_mode == 'direct':
+        prompt += 'Не решай задачу заново. Сверяй переходы до первой ошибки и сразу дай JSON.'
+    return [{'role': 'system', 'content': prompt},
+            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}], types
 
 
 def evidence(lines, key, answer, statement, *, claimed=None):
@@ -147,9 +153,17 @@ def evidence(lines, key, answer, statement, *, claimed=None):
         return claimed, 'VALID_EQUALITY'
 
 
+class Rejected(ValueError):
+    """Fixed diagnostic codes only. No rejected text in the exception."""
+
+    def __init__(self, reason='schema_error'):
+        self.reason = reason
+        super().__init__(reason)
+
+
 def unique(pairs):
     if len(dict(pairs)) != len(pairs):
-        raise ValueError
+        raise Rejected()
     return dict(pairs)
 
 
@@ -208,10 +222,13 @@ def safe_explanation(text, material, solution):
 
 def validate(raw, types, solution, material, answer, statement):
     if type(raw) is not str or len(raw) > 8192:
-        raise ValueError
-    obj = json.loads(raw, object_pairs_hook=unique)
+        raise Rejected()
+    try:
+        obj = json.loads(raw, object_pairs_hook=unique)
+    except (json.JSONDecodeError, RecursionError):
+        raise Rejected('invalid_json') from None
     if type(obj) is not dict or set(obj) != FIELDS:
-        raise ValueError
+        raise Rejected()
     status = obj['status']
     if status == 'unrecognized' and all(obj[k] is None for k in FIELDS - {'status'}):
         return None
@@ -220,33 +237,37 @@ def validate(raw, types, solution, material, answer, statement):
     if step is None and len(lines) == 1:
         step = 1
     mismatch = code == 'ANSWER_MISMATCH'
-    if (type(code) is not str or code not in types or code == 'OTHER'
+    if type(code) is str and (code not in types or code == 'OTHER'):
+        raise Rejected('unknown_type')
+    if (type(code) is not str
             or status != ('answer_mismatch' if mismatch else 'error_found')
-            or type(step) is not int or not 1 <= step <= len(lines)
+            or type(step) is not int
             or type(fragment) is not str or not 1 <= len(fragment) <= 180
-            or '\n' in fragment or '\r' in fragment or re.search(r'<[^>]+>', fragment)
-            or not located(fragment, lines[step-1])
-            or type(explanation) is not str or not 30 <= len(explanation) <= 1200
+            or type(explanation) is not str or not 30 <= len(explanation) <= 1200):
+        raise Rejected()
+    if ('\n' in fragment or '\r' in fragment or re.search(r'<[^>]+>', fragment)
             or not safe_explanation(explanation, material, solution)):
-        raise ValueError
+        raise Rejected('safety_rejected')
+    if not 1 <= step <= len(lines) or not located(fragment, lines[step-1]):
+        raise Rejected('fragment_mismatch')
     if mismatch:
         final_value = compact(lines[step-1]).split('=')[-1]
         if final_value == compact(answer):
-            raise ValueError
+            raise Rejected('contradiction')
         if any(line.strip() for line in lines[step:]) or compact(fragment) != compact(lines[step-1]):
-            raise ValueError
+            raise Rejected('fragment_mismatch')
     elif any(compact(fragment) == compact(s) for s in material['steps']):
-        raise ValueError
+        raise Rejected('safety_rejected')
     proof = evidence(lines, material['answer'], answer, statement, claimed=step)
     if proof:
         position, rule = proof
         if rule == 'VALID_EQUALITY' and code in ('SIGN_ERROR', 'ARITHMETIC_ERROR', 'ORDER', 'FRACTION_SUM',
                                                  'RECIPROCAL', 'EQUATION_BALANCE', 'LIKE_TERMS',
                                                  'DISTRIBUTIVE_PROPERTY'):
-            raise ValueError
+            raise Rejected('contradiction')
         if rule != 'VALID_EQUALITY' and (position < step or (position == step and rule != code
                 and (rule != 'ARITHMETIC_ERROR' or mismatch))):
-            raise ValueError
+            raise Rejected('contradiction')
     return dict(status=status, error_type=code, title=types[code][0], error_step=step,
                 error_fragment=None if mismatch else fragment, explanation=explanation,
                 independent=proof == (step, code))
