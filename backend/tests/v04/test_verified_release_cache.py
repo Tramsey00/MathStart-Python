@@ -50,6 +50,17 @@ class VerifiedReleaseCacheTests(unittest.TestCase):
         with self.assertRaises(APIError):
             self.store.read_catalogue(self.descriptor)
 
+    def test_delivery_copies_only_the_selected_page_and_keeps_private_state(self):
+        release = self.store.load(self.descriptor)
+        path = release.pages[302]['seo']['canonical_path']
+        view = self.store.read_delivery(self.descriptor, path)
+        self.assertEqual(list(view.pages), [302])
+        self.assertEqual(view.page_path(path), release.pages[302])
+        view.pages[302].clear()
+        view.index.clear()
+        self.assertEqual(self.store.load(self.descriptor), release)
+        self.assertEqual(self.store.read_delivery(self.descriptor, '/missing').pages, {})
+
     def test_cached_objects_never_escape_as_shared_mutable_state(self):
         first = self.store.load(self.descriptor)
         first.pages[302]['title'] = 'Untrusted caller edit'

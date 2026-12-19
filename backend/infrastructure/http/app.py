@@ -301,7 +301,9 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
                     raise wire.unavailable()
                 release = release_store.load(Descriptor(record.id, record.release_id, record.manifest_digest, record.fence_generation))
             else:
-                release = active_release(uow, release_store, namespace)
+                if release_store is None:
+                    raise wire.unavailable()
+                release = release_store.read_delivery(active_descriptor(uow, namespace), path)
             if path == '/materials':
                 assisted = assisted_topic_slugs(uow.session, release.index['catalogue'])
         if path == '/_content/index.json':

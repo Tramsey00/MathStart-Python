@@ -81,6 +81,9 @@ class ReleaseStore:
     def read_page(self, descriptor, slug):
         return self.load(descriptor).page(slug)
 
+    def read_delivery(self, descriptor, path):
+        return self.load(descriptor)
+
     def read_catalogue(self, descriptor):
         return self.load(descriptor).index['catalogue']
 
