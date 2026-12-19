@@ -29,7 +29,9 @@ export async function safeRead(input: string, init: RequestInit, fetcher: typeof
   if ((init.method ?? 'GET') !== 'GET' || input.split('?')[0] === '/api/v1/auth/csrf/') {
     return fetcher(input, init);
   }
-  const deadline = AbortSignal.timeout(15_000);
+  // A cold publication integrity check took 23s. Keep shorter caller limits in force.
+  const readsPublication = /^\/api\/v1\/(progress|adaptive|topics|notes|practice)\//.test(input);
+  const deadline = AbortSignal.timeout(readsPublication ? 30_000 : 15_000);
   const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
   const options = {...init, signal};
   // Give an immediately disposed React effect a chance to cancel before dispatch.

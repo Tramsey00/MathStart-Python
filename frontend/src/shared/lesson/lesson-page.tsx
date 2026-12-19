@@ -5,6 +5,7 @@ import { materialSubjectLabel } from '../routing/material-subjects.mjs';
 import { LessonPageShell } from './lesson-shell';
 import { LessonContents, LessonHeading, LessonNavigation } from './lesson-components';
 import { LessonSource } from './source-renderer';
+import { LessonBookmark } from '../../features/notes/lesson-bookmark';
 import { useLessonBank, LessonPractice, practiceSection } from '../../features/lesson-practice/lesson-practice';
 import type { LessonDocument, LessonTopic } from './lesson-types';
 
@@ -26,7 +27,8 @@ export function LessonPage({ document: lesson, navigation, gradeLinks, section, 
   return <LessonPageShell brand={<Brand/>} contents={<LessonContents sections={sections} title={lesson.title} catalogueHref={section?.href ?? catalogueHref}/>}
     catalogueHref="/materials" materialsHref="/materials" accountHref="/account/" gradeLinks={gradeLinks}
     dark={dark} onTheme={() => setDark(value => !value)}>
-    <LessonHeading breadcrumbs={[{ label: lesson.grade.replace('-klass', ' класс'), href: `/materials?grade=${lesson.grade}` },
+    <LessonHeading action={path && <LessonBookmark slug={lesson.slug} path={path}/>}
+      breadcrumbs={[{ label: lesson.grade.replace('-klass', ' класс'), href: `/materials?grade=${lesson.grade}` },
       { label: materialSubjectLabel(lesson.subject), href: catalogueHref }, { label: section?.title ?? lesson.section }]} title={lesson.title} subtitle={lesson.subtitle}/>
     <noscript><p>Для изменения графика и управления содержанием включите JavaScript. Все объяснения и решения доступны ниже.</p></noscript>
     {lesson.sections.map(section => <section className="lesson-section" id={section.id} key={section.id} tabIndex={-1}>

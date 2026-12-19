@@ -1,0 +1,64 @@
+.account-notes .skill-filters { margin: 0 0 20px; }
+.account-notes .notes-list, .notes-empty {
+  background: var(--card);
+  border-radius: 16px;
+  padding-inline: clamp(16px, 2.4vw, 26px);
+  margin: 0;
+  list-style: none;
+}
+.notes-list li { padding-block: 22px 12px; overflow-wrap: anywhere; }
+.notes-list li:not([hidden]) ~ li { border-top: 1px solid var(--border); }
+.note-meta, .note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.note-meta { justify-content: space-between; font-size: .86rem; color: var(--muted-foreground); }
+.orbit-account .account-notes .notes-list h3 { margin: 8px 0 4px; font-size: 1.2rem; font-weight: 550; }
+.note-comment { margin: 10px 0 4px; white-space: pre-wrap; line-height: 1.6; }
+.note-actions button:not(.identity-button) {
+  font-size: .89rem;
+  font-weight: 500;
+  color: var(--primary);
+  padding: 0;
+  min-height: 44px;
+}
+.note-actions button:last-child:not(:only-child) { margin-left: auto; color: var(--muted-foreground); }
+.notes-list :is(a, button:not(.identity-button)):is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.account-notes :is(a,button,textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.orbit-account .account-notes .notes-list form { margin: 14px 0 6px; max-width: none; }
+.notes-list textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.notes-list small { display: block; text-align: right; color: var(--muted-foreground); margin: 6px 0; }
+.notes-list [role=alert], .notes-list [aria-invalid=true] + small { color: #a33d53; }
+[data-theme=dark] .notes-list :is([role=alert], [aria-invalid=true] + small) { color: #ff9bad; }
+.notes-empty { text-align: center; padding-block: 44px; }
+.notes-empty .identity-icon { width: 34px; height: 34px; color: var(--primary); margin-bottom: 14px; }
+.notes-empty p { max-width: 40ch; line-height: 1.6; color: var(--muted-foreground); margin: 0 auto 20px; }
+@media (max-width: 520px) {
+  .note-actions { gap: 0 16px; }
+  .note-actions button:last-child:not(:only-child) { margin-left: 0; }
+  .note-actions button:not(.identity-button) { font-size: .84rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note-actions button:active { transform: translateY(1px); }
+  .note-actions button { transition: transform 120ms ease-out, background-color 160ms ease-out; }
+}

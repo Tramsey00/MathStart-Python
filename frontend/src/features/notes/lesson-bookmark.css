@@ -1,0 +1,55 @@
+.lesson-title {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 2vw, 16px);
+  margin-bottom: 24px;
+}
+.lesson-heading .lesson-title h1 { min-width: 0; margin-bottom: 0; }
+.lesson-bookmark-wrap { position: relative; flex: none; }
+.lesson-title:has([role=alert]) { flex-wrap: wrap; }
+.lesson-title:has([role=alert]) h1 { flex: 1; }
+.lesson-title .lesson-bookmark-wrap:has([role=alert]) { display: contents; }
+.lesson-title :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.lesson-title .lesson-bookmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--lesson-accent-text);
+}
+.lesson-bookmark .identity-icon { width: 26px; height: 26px; fill: currentColor; fill-opacity: 0; }
+.lesson-bookmark[aria-pressed=true] .identity-icon { fill-opacity: 1; }
+.lesson-bookmark[aria-busy], .lesson-bookmark:disabled { opacity: .6; }
+.lesson-title .lesson-bookmark:is(:hover, :focus-visible) { background: var(--lesson-accent-soft); }
+.lesson-title .lesson-bookmark:active { background: var(--lesson-accent-hover); }
+.lesson-bookmark-wrap [role=alert] {
+  flex-basis: 100%;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--lesson-muted);
+}
+.lesson-bookmark-wrap [role=status] {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  width: max-content;
+  max-width: min(250px, 72vw);
+  background: var(--lesson-ink);
+  color: var(--lesson-paper);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lesson-bookmark-wrap [role=alert] button { color: var(--lesson-accent-text); text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-bookmark .identity-icon { transition: fill-opacity 200ms ease-out; }
+}
+@media (min-width: 1200px) {
+  .lesson-title .lesson-bookmark { margin-top: 4px; }
+}

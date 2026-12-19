@@ -14,7 +14,7 @@ const ProgressSummaryContext = createContext<{
 
 export function ProgressSummaryProvider({children}: {children: ReactNode}) {
   const {user, status} = useSession();
-  const {key:locationKey,pathname,search} = useLocation();
+  const {pathname,search} = useLocation();
   const trend = /^\/account\/?$/.test(pathname) && new URLSearchParams(search).get('section') === 'progress';
   const owner = user && status === 'ready' ? String(user.id) : null;
   const grade = user?.selected_grade_id == null ? null : String(user.selected_grade_id);
@@ -44,7 +44,7 @@ export function ProgressSummaryProvider({children}: {children: ReactNode}) {
     let active = true;
     queueMicrotask(() => { if (active) void refresh(); });
     return () => { active = false; scope.dispose(); };
-  }, [refresh, scope, locationKey, user]);
+  }, [refresh, scope]);
 
   return <ProgressSummaryContext.Provider value={{summary, failed, refresh}}>
     {children}

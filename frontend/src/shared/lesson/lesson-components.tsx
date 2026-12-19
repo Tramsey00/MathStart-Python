@@ -7,15 +7,16 @@ function ContentsIcon() {
 
 export type LessonBreadcrumb = { label: string; href?: string };
 
-export function LessonHeading({ breadcrumbs, title, subtitle }: {
-  breadcrumbs: readonly LessonBreadcrumb[]; title: ReactNode; subtitle?: ReactNode;
+export function LessonHeading({ breadcrumbs, title, subtitle, action }: {
+  breadcrumbs: readonly LessonBreadcrumb[]; title: ReactNode; subtitle?: ReactNode; action?: ReactNode;
 }) {
   return <header className="lesson-heading">
     <nav className="lesson-breadcrumbs" aria-label="Расположение темы"><ol>{breadcrumbs.map((item, index) => <li key={index}>
       {index > 0 && <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>}
       {item.href ? <a href={item.href}>{item.label}</a> : <span>{item.label}</span>}
     </li>)}</ol></nav>
-    <h1>{title}</h1>{subtitle && <p>{subtitle}</p>}
+    {action ? <div className="lesson-title"><h1>{title}</h1>{action}</div> : <h1>{title}</h1>}
+    {subtitle && <p>{subtitle}</p>}
   </header>;
 }
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {afterEach, expect, it, vi} from 'vitest';
+import {safeRead} from '../src/shared/api/safe-read';
 import {createApiClient} from '../src/shared/api/client';
 
 afterEach(()=>{vi.useRealTimers()});
@@ -44,4 +45,14 @@ it('recovers a GET from a network interruption without changing request options'
   expect((await request).ok).toBe(true);
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(fetcher.mock.calls[1]).toEqual(fetcher.mock.calls[0]);
+});
+
+it('allows time for cold publication validation only on publication reads',async()=>{
+  const timeout=vi.spyOn(AbortSignal,'timeout');
+  try {
+    for(const path of ['progress/account/summary','adaptive','topics/slug/exercises','notes','practice/id/submitted','users/me']){
+      await safeRead('/api/v1/'+path+'/',{},async()=>new Response(null));
+      expect(timeout).toHaveBeenLastCalledWith(path==='users/me'?15000:30000);
+    }
+  } finally { timeout.mockRestore(); }
 });
