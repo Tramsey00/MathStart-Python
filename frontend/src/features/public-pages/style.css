@@ -385,6 +385,30 @@ h2 {
   line-height:1.6
 }
 
+.materials-heading p.materials-assistant-note {
+  margin: 0;
+  max-width: 52ch;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--primary) 36%, transparent);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.materials-assistant-note strong {
+  display: block;
+  color: var(--primary);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+@media (max-width: 980px) {
+  .materials .materials-heading:has(.materials-assistant-note) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}
+
 .section-grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));

@@ -3,6 +3,7 @@ import bankTopics from './bank-topics.json';
 import { parseJson } from '../../shared/api/json-boundary';
 import { isPublicExercise, isRetryPractice, type PublicExercise } from '../../shared/exercise/dispatcher';
 import { Button } from '../../shared/ui/components';
+import { CompactMaterialsAction } from '../public-pages/home-materials-link';
 import { IdentityIcon } from '../identity/identity-icon';
 import { safeReturn, useSession } from '../identity/session';
 import { exerciseForm } from './exercise-contract';
@@ -67,15 +68,15 @@ export function LessonPractice({ slug, path, sectionId, result, reload }: {
       <p role="status">Не удалось проверить вход.</p>
       <Button onClick={() => void refresh()}>Попробовать снова</Button>
     </div>}
-    {status === 'ready' && !user && <div className="practice-gate worked-example">
-      <div className="practice-gate-preview" aria-hidden="true" inert>
-        <span/><span/><span/><span/>
-      </div>
+    {status === 'ready' && !user && <div className="practice-gate">
+      <span className="practice-gate-icon" aria-hidden="true"><IdentityIcon name="lock"/></span>
       <div className="practice-gate-copy">
-        <IdentityIcon name="lock"/>
-        <p>Задания с помощником доступны только авторизованным пользователям</p>
-        <a className="practice-primary" href={loginHref(path, selected, sectionId)}>Войти</a>
+        <strong>Практика с помощником</strong>
+        <p>Войдите, чтобы получать разбор ошибок и сохранять прогресс.</p>
       </div>
+      <a className="practice-gate-login" href={loginHref(path, selected, sectionId)}>
+        <CompactMaterialsAction>Войти</CompactMaterialsAction>
+      </a>
     </div>}
     {status === 'ready' && user && <ExerciseList key={slug + ':' + user.id} owner={String(user.id)} slug={slug}
       result={result} reload={reload} sectionId={sectionId} selected={selected} choose={choose} onSessionChange={() => void refresh()} path={path}/>}
