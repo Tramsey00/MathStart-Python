@@ -1,0 +1,13 @@
+# Optional API-only Token Factory access. Restrict outbound traffic at the host.
+services:
+  api:
+    networks: [internal, token_factory]
+    volumes:
+      - type: bind
+        source: ${MATHSTART_SELECTEL_FILE:?Absolute path to private Selectel JSON required}
+        target: /app/var/local/team/selectel.json
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  token_factory: {}

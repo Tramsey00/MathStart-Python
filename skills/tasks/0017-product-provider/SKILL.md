@@ -5,6 +5,14 @@ description: Выполнить MS-N017 — Selectel Token Factory, AIRun и о�
 
 # MS-N017 — Selectel Token Factory, AIRun и отказоустойчивая проверка
 
+## Передача · READY_FOR_REVIEW_PRE_MERGE
+
+Интерфейс принят. MS-N017 и MS-N019 в PR #110 ожидают ревью и решения о слиянии. Передача на Selectel подготовлена. MS-N018 отложена.
+База ea6a63c9, принятый UI 10d27a47. [Инструкция](../../../deploy/SELECTEL.md).
+Сверены 263 темы и 150 заданий с host-dev. В отдельной PostgreSQL 16 после fresh,
+загрузки каталога и навыков publish --fresh добавил 150 версий, повторно 0.
+Compose config с TLS и провайдером прошёл. Полный запуск и платные запросы не выполнялись.
+
 ## Доступ — 16.11.2026
 
 Provider adapter вызывается только из авторизованного owner-bound учебного сценария. Guest submission не создаёт AIRun, не ставит LLM-job и не расходует provider budget. Блюр на frontend не заменяет серверные guards; публичная самопроверка не вызывает LLM.

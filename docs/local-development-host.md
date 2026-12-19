@@ -57,7 +57,7 @@ package-lock.json. Django/DRF и oracle не нужны. Assets/шрифты/cur
 ## Первая установка с банком
 
 Выполните блок из [README](../README.md) в новом полном клоне с запущенным Docker Desktop.
-До merge используйте ms-n016-general-diagnostic. Получите ZIP у оператора по закрытому каналу
+До merge используйте ms-n017-practice-plan. Получите ZIP у оператора по закрытому каналу
 только при наличии доступа к материалам. В корне ZIP один файл
 `var/private/practice-5-10/full-skills.json`. SHA256 файла
 `fc03e8605c4bf36a58e4f58f848fd048be6b30b3c99dad793a7d236f821819d4`
@@ -81,7 +81,7 @@ package-lock.json. Django/DRF и oracle не нужны. Assets/шрифты/cur
 В PowerShell из родительского каталога (выберите своё новое имя папки):
 
 ```powershell
-git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n016-general-diagnostic --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
+git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n017-practice-plan --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
 Set-Location MathStart-Python
 git config core.longpaths true
 git config core.autocrlf false

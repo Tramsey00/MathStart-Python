@@ -5,6 +5,14 @@ description: Выполнить MS-N019 — Разбор первой ошибк
 
 # MS-N019 — Разбор первой ошибки в практике и оценка качества Analyzer
 
+## Передача · READY_FOR_REVIEW_PRE_MERGE
+
+Интерфейс принят. MS-N017 и MS-N019 в PR #110 ожидают ревью и решения о слиянии. Передача на Selectel подготовлена. MS-N018 отложена.
+База ea6a63c9, принятый UI 10d27a47. [Инструкция](../../../deploy/SELECTEL.md).
+Сверены 263 темы и 150 заданий с host-dev. В отдельной PostgreSQL 16 после fresh,
+загрузки каталога и навыков publish --fresh добавил 150 версий, повторно 0.
+Compose config с TLS и провайдером прошёл. Полный запуск и платные запросы не выполнялись.
+
 ## Кандидат #109 · [PR #110](https://github.com/Tramsey00/MathStart-Python/pull/110)
 
 Кандидат от d7e436b9, teacher-v5 и feedback-v5. [Контракт и ограничения](../../../docs/practice-analyzer.md).

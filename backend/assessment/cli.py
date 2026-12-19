@@ -21,6 +21,9 @@ def main(argv=None):
     for action in ('preview', 'import', 'publish'):
         command = actions.add_parser(action)
         command.add_argument('--package', type=Path, required=True)
+        if action == 'publish':
+            command.add_argument('--fresh', action='store_true',
+                                 help='Install grades-5-10-v1 without retiring an older edition')
         if action != 'preview':
             command.add_argument('--reviewed-sha256', required=True)
     command = actions.add_parser('archive')
@@ -32,6 +35,11 @@ def main(argv=None):
         receipt = {'action': args.action}
         if args.action != 'archive':
             rows, coverage, package_sha, archive_versions, scope = read_package(args.package, include_scope=True)
+            if getattr(args, 'fresh', False):
+                if scope != 'grades-5-10-v1':
+                    raise BankError('--fresh requires grades-5-10-v1')
+                # The edition guard still rejects conflicting published versions.
+                archive_versions = []
             receipt.update(coverage=coverage, package_sha256=package_sha, archive=archive_versions)
             if scope:
                 if args.action == 'import':

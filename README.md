@@ -1,5 +1,7 @@
 # MathStart
 
+**[Передача и запуск на Selectel](deploy/SELECTEL.md)** · PR #110, MS-N017 и MS-N019. Закрытый банк передаётся отдельно.
+
 **[Найти и изменить урок](curriculum/INDEX.md)** · [Карта папок](docs/repository-map.md) · [Задачи команды](docs/tasks/INDEX.md)
 
 Образовательный сайт: FastAPI/Pydantic, SQLAlchemy/Alembic, PostgreSQL и
@@ -12,7 +14,7 @@ React/TypeScript с immutable Content/SSG. Исходники 263 тем 5–10 
 проверка ответов и прогресс. Для дополнительного разбора ошибок в практике см.
 [настройку провайдера и бюджета](docs/practice-analyzer.md). По умолчанию отправка выключена.
 
-[PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108) добавляет диагностику и тренировки MS-N016 поверх
+[PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108) добавил диагностику и тренировки MS-N016 поверх
 [банка из 150 заданий на 66 темах](specs/exercises/grades-5-10.md) и MS-N015.
 Кабинет показывает историю, карту навыков, практику и динамику выбранного и всех классов.
 График использует [правила текущего банка](specs/progress/bank-mastery-v2.md).
@@ -25,10 +27,10 @@ React/TypeScript с immutable Content/SSG. Исходники 263 тем 5–10 
 Основной командный dev на Windows — **host-dev**. Нужны Git, Python 3.12,
 Node 24/npm 11, PowerShell, Docker Desktop и включённые длинные пути Windows.
 Vite/FastAPI работают на Windows, PostgreSQL — в Docker. Используйте одну обычную
-папку проекта. До слияния #108 используйте ветку PR, после слияния — main:
+папку проекта. До слияния #110 используйте ветку PR, после слияния — main:
 
 ```powershell
-git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n016-general-diagnostic --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
+git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n017-practice-plan --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python
 Set-Location MathStart-Python
 git config core.longpaths true
 git config core.autocrlf false
