@@ -1,4 +1,5 @@
-"""Version-bound exact answer checks and a local solution-review simulator."""
+"""Version-bound answer checks, explicit reveal and optional post-commit analysis."""
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -6,18 +7,21 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.uow import UnitOfWork
+from backend.llm.selectel import PROVIDER_TIMEOUT
 from backend.math_validation.bank_answers import normalize
 from backend.users.rate_limits import admit_assessment_action
 from backend.users.service import receipt_digest, receipt_key
 from .attempt_models import action, analysis_record, attempt, event, exposure
 from .attempts import conflict, snapshot_digest
 from .models import version
-from .practice import (PILOT_EXACT_OPERATION, PILOT_RETRY_EXACT_OPERATION, pilot_author_solution,
+from .practice import (MANUAL_OPERATION, PILOT_EXACT_OPERATION, PILOT_RETRY_EXACT_OPERATION, pilot_author_solution,
                        pilot_prepared_hint, pilot_wrong_count, record_pilot_reveal)
 from .practice_flow_models import answer_check, solution_check, work
 from .practice_review import (ReviewInput, diagnose_solution, evaluate_retry_review,
                               has_solution, simulate_review, substantive_document)
 from .reads import public_rows
+from .ai_run import runs
+from .practice_ai import analyze
 from .templates import PRACTICE_FLOW, PRACTICE_FLOWS, retry_practice
 
 
@@ -125,6 +129,10 @@ class PracticeFlow:
                     .join(attempt, attempt.c.id == analysis_record.c.attempt_id)
                     .where(analysis_record.c.attempt_id.in_(attached), saved_review.as_string().is_not(None))
                     .order_by(attempt.c.completed_at.desc()).limit(1))
+            analysis = None
+            if diagnostic.get('manual_reveal') and not revealed:
+                analysis = session.scalar(sa.select(runs.c.review).where(
+                    *scope(runs, owner, version_id), runs.c.attempt_id == exact.id, runs.c.status.in_(('confirmed', 'model_feedback'))))
             help_content = {'revealed': material} if material is not None else {}
             if not help_content and diagnostic.get('hint'):
                 help_content = {'hint': diagnostic['hint']}
@@ -137,6 +145,8 @@ class PracticeFlow:
                 'answer_result': outcome,
                 'solution_result': review,
                 'wrong_count': wrong_count,
+                **({'can_reveal': True} if diagnostic.get('manual_reveal') and not revealed else {}),
+                **({'analysis': analysis} if analysis else {}),
                 'revealed': revealed,
                 'revealed_without_work': bool(without_work),
                 'completed_after_reveal': outcome == 'CORRECT' and exact.eligibility['reason'] == 'REVEAL_EXPOSURE',
@@ -154,6 +164,23 @@ class PracticeFlow:
             and solution and solution.answer_revision == exact.answer_revision else None,
             **({'diagnosis_target': str(exact.id), 'answer_help': diagnostic} if diagnostic is not None else {}),
         }
+
+    def analysis(self, identity, version_id, *, attempt_id=None, answer_revision=None):
+        """Only read the caller's saved review or current reservation, never invoke the provider."""
+        with UnitOfWork(self.attempts.engine) as uow:
+            session = uow.session
+            owner = self.attempts.current(session, identity)
+            if attempt_id is not None:
+                review = session.scalar(sa.select(runs.c.review).where(
+                    *scope(runs, owner, version_id), runs.c.attempt_id == attempt_id,
+                    runs.c.status.in_(('confirmed', 'model_feedback'))))
+                return {'analysis': {k: review.get(k) for k in ('title', 'explanation')} if review else None}
+            active = sa.select(runs.c.attempt_id).join(answer_check,
+                answer_check.c.attempt_id == runs.c.attempt_id).where(
+                *scope(runs, owner, version_id), *scope(answer_check, owner, version_id),
+                answer_check.c.answer_revision == answer_revision, runs.c.status == 'reserved',
+                runs.c.created_at > sa.func.now() - timedelta(seconds=PROVIDER_TIMEOUT))
+            return {'pending': session.scalar(active) is not None}
 
     def get(self, identity, version_id, *, checked=None, submitted=False, completion=False):
         with UnitOfWork(self.attempts.engine) as uow:
@@ -196,6 +223,8 @@ class PracticeFlow:
     def mutate(self, identity, version_id, operation, body, request_id, *, submitted=False, step_guard=None):
         accepted = None
         fresh_assessment = False
+        manual = False
+        diagnostic_active = False
         with UnitOfWork(self.attempts.engine) as uow:
             session = uow.session
             owner = self.attempts.current(session, identity)
@@ -208,7 +237,7 @@ class PracticeFlow:
                     normalize(v.public_schema['answer_form'], body['answer'])
                 except ValueError:
                     raise wire.invalid() from None
-            if staged and (not submitted or operation not in ('assess', 'diagnose')):
+            if staged and (not submitted or operation not in ('assess', 'diagnose', 'reveal')):
                 raise wire.missing()
             document = body.get('solution') if operation == 'assess' else None
             if document is not None and (not staged or not substantive_document(document)):
@@ -254,6 +283,16 @@ class PracticeFlow:
                     if not state['answer'].strip():
                         raise wire.invalid()
                     accepted = self.submit_answer(session, owner, v, state, identity)
+            elif operation == 'reveal':
+                latest = self.submitted_state(session, owner, v.id, staged=True)
+                if (not staged or latest['answer_revision'] != expected_answer
+                        or not (latest.get('can_reveal') or latest.get('revealed'))):
+                    raise conflict()
+                if not latest.get('revealed'):
+                    if pilot_author_solution(session, v.id) is None:
+                        raise wire.unavailable()
+                    row = self.attempts.owned(session, owner, self.attempt_for(session, owner, v.id, expected_answer))
+                    record_pilot_reveal(session, row, session.scalar(sa.select(sa.func.clock_timestamp())))
             elif operation == 'diagnose':
                 self.diagnose_snapshot(session, owner, v, current_solution, body)
             elif operation == 'solution':
@@ -281,15 +320,27 @@ class PracticeFlow:
                     }))
             finalized = self.attempts.owned(session, owner, accepted) if accepted else None
             if finalized is not None and finalized.state == 'SUBMITTED':
+                manual = (staged and step_guard is None and operation == 'assess' and fresh_assessment
+                          and v.public_schema['practice_kind'] == 'ANSWER_AND_SOLUTION')
+                if manual:
+                    from backend.adaptive_practice.storage import active_diagnostic_task
+                    diagnostic_active = active_diagnostic_task(session, owner, v.id)
                 self.record_answer_submission(session, finalized, v, {'answer_revision': expected_answer}, request_id,
-                                              pilot=operation == 'assess' and fresh_assessment)
+                                              pilot=operation == 'assess' and fresh_assessment,
+                                              manual=manual)
             uow.commit()
         if finalized is not None and finalized.state == 'SUBMITTED':
             resumed = self.finalization.resume(identity, {'id': str(finalized.id),
                 'operation_id': str(finalized.operation_id), 'snapshot_digest': finalized.snapshot_digest})
             if operation == 'assess' and resumed is False:
                 raise wire.unavailable()
-        return self.get(identity, version_id, checked=None if operation == 'save' else (operation, body),
+        if manual and document is not None and not diagnostic_active:
+            try:
+                analyze(self.attempts.engine, owner, version_id, accepted)
+            except Exception:
+                # The exact result is committed. Never log student input or provider errors.
+                pass
+        return self.get(identity, version_id, checked=None if operation in ('save', 'reveal') else (operation, body),
                         submitted=submitted)
 
     def submit_answer(self, session, owner, v, state, identity, document=None):
@@ -310,11 +361,13 @@ class PracticeFlow:
                         answer_revision=state['answer_revision'], attempt_id=pk))
         return pk
 
-    def record_answer_submission(self, session, row, version, body, request_id, *, pilot=False):
+    def record_answer_submission(self, session, row, version, body, request_id, *, pilot=False, manual=False):
         # Finalization binds its result to the operation of the frozen snapshot.
         operation = 'practice_answer'
         if pilot:
             operation = PILOT_RETRY_EXACT_OPERATION if retry_practice(version.public_schema, version.version) else PILOT_EXACT_OPERATION
+        if pilot and manual:
+            operation = MANUAL_OPERATION
         suffix = 'submitted/assess/' if pilot else 'answer/'
         route = f'/api/v1/practice/{row.version_id}/{suffix}'
         response = {'data': self.attempts.dto(session, row, version),

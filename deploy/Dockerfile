@@ -49,6 +49,7 @@ WORKDIR /workspace
 ENTRYPOINT ["python", "/workspace/scripts/container_dev.py"]
 
 FROM python-runtime AS api
+RUN mkdir -p /app/var/local/team
 COPY frontend/__init__.py frontend/rendering.py /app/frontend/
 USER mathstart
 EXPOSE 8000

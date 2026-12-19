@@ -116,6 +116,13 @@ export function LessonNavigation({ previous, next, href, catalogueHref }: {
   const nextLabel = previous && next?.boundary === 'section' ? 'Следующий раздел' : 'Следующая тема';
   return <nav className="lesson-navigation" aria-label="Переход между темами"><div className="lesson-page-controls">
     {previous && <a className="lesson-previous" href={href(previous)} rel="prev" aria-label={`${previousLabel}: ${previous.title}`}><span className="lesson-direction"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg>{previousLabel}</span></a>}
+    <a className="lesson-back" href={catalogueHref}>
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.5"/>
+        <rect x="2.5" y="11.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.5"/>
+      </svg>
+      Все темы раздела
+    </a>
     {next && <a className="lesson-next" href={href(next)} rel="next" aria-label={`${nextLabel}: ${next.title}`}><span className="lesson-direction">{nextLabel}<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></span></a>}
-    </div><a className="lesson-back" href={catalogueHref}>Все темы раздела</a></nav>;
+    </div></nav>;
 }

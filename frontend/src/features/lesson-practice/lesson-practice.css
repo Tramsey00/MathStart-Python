@@ -369,57 +369,54 @@
 
 .practice-gate {
   display: grid;
-  grid-template-areas: "gate";
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  overflow: hidden;
-}
-
-.practice-gate > * {
-  grid-area: gate;
-}
-
-.practice-gate-preview {
-  display: grid;
   gap: 1rem;
-  padding-block: 1rem;
-  filter: blur(5px);
-  pointer-events: none;
+  border: 1px solid var(--lesson-divider);
+  border-radius: 1rem;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--lesson-accent-text) 6%, transparent), transparent 70%), var(--lesson-plot);
+  color: var(--lesson-ink);
 }
 
-.practice-gate-preview span {
-  width: 65%;
-  height: 0.875rem;
-  border-radius: var(--radius);
-  background: var(--lesson-divider);
-}
-
-.practice-gate-preview span:nth-child(2) {
-  width: 45%;
-}
-
-.practice-gate-preview span:nth-child(3) {
-  width: 85%;
+.practice-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
   height: 2.75rem;
-}
-
-.practice-gate-preview span:last-child {
-  width: 8rem;
-  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--lesson-accent-text);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .practice-gate-copy {
-  z-index: 0;
-  justify-self: center;
   display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  max-width: 30rem;
-  padding: 0.875rem 1rem;
-  border-radius: var(--radius);
-  background: var(--lesson-plot);
-  text-align: center;
+  gap: .25rem;
 }
 
+.practice-gate-copy p {
+  color: var(--lesson-muted);
+  font-size: .9rem;
+}
+
+.practice-section a.practice-gate-login {
+  min-width: 6rem;
+  text-decoration: none;
+  border-radius: 14px;
+}
+
+.practice-gate-login:focus-visible {
+  outline: 2px solid var(--lesson-accent-text);
+  outline-offset: 4px;
+}
+
+@media (max-width: 38rem) {
+  .practice-gate {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: .75rem;
+  }
+}
 @media (max-width: 38rem) {
   .practice-step-fields {
     grid-template-columns: minmax(0, 1fr);

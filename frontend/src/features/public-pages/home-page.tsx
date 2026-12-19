@@ -35,7 +35,13 @@ export function HomePage() {
                 </div>
 
                 <OrbitArtwork paused={paused} onToggle={toggleMotion} />
-                <section className="orbit-story" aria-labelledby="home-story-title"><h2 id="home-story-title">Есть тема –<br />будет понимание.</h2><div><p>Вспомнить правило перед уроком. Разобрать пример после школы. Вернуться к тому, что пока не получилось.</p><p>Выберите нужную тему и спокойно разберитесь в ней. Материалы доступны без регистрации.</p></div></section>
+                <section className="orbit-story" aria-labelledby="home-story-title">
+                    <h2 id="home-story-title">Есть тема –<br />будет понимание.</h2>
+                    <div>
+                        <p>Выберите тему, вспомните правило и разберите пример. Материалы доступны без регистрации.</p>
+                        <p>Ответ не сходится? Войдите в аккаунт и покажите ход решения. <strong>ИИ‑помощник</strong> подскажет, где закралась ошибка и как себя проверить.</p>
+                    </div>
+                </section>
 
             </section>
         </main>

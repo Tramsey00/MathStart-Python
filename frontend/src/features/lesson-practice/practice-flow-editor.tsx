@@ -6,7 +6,7 @@ import { renderFractions } from './practice-fractions';
 import { BankFigure } from './bank-figure';
 import { isRetryPractice, type PracticeFigure, type PublicExercise } from '../../shared/exercise/dispatcher';
 import { LessonSource } from '../../shared/lesson/source-renderer';
-import { fractionNode, mathExpression, mathToken } from '../../shared/lesson/math-notation.mjs';
+import { fractionNode, mathExpression, mathToken, powerNode, rootNode } from '../../shared/lesson/math-notation.mjs';
 import { Button } from '../../shared/ui/components';
 import { useProgressSummary } from '../identity/progress-summary';
 import type { SolutionDocument, SolutionEditorHandle } from './solution-editor';
@@ -32,6 +32,8 @@ type Work = {
   answer_result: 'PENDING' | 'CORRECT' | 'WRONG' | 'UNSUPPORTED' | 'INDETERMINATE' | null;
   solution_result: Review | null;
   wrong_count?: number;
+  can_reveal?: boolean;
+  analysis?: {title?: string | null; error_step?: number | null; error_fragment?: string | null; explanation: string};
   revealed?: boolean;
   revealed_without_work?: boolean;
   completed_after_reveal?: boolean;
@@ -41,6 +43,7 @@ type Work = {
 };
 type SubmittedWork = {state: Work; next_answer_revision: number; next_solution_revision: number};
 type Check =
+  | {kind: 'reveal'; body: {answer_revision: number}}
   | {kind: 'assess'; body: {answer_revision: number; answer: string; solution?: SolutionDocument}; snapshot?: SolutionDocument}
   | {kind: 'diagnose'; body: {answer_revision: number; solution_revision: number;
       attempt_id: string; solution: SolutionDocument}};
@@ -55,7 +58,7 @@ class PracticeRequestError extends Error {
 
 async function exchange(path: string, signal: AbortSignal, operation?: {
   body: Check['body']; owner: string;
-}, expectedOwner?: string, diagnosticToken?: string): Promise<SubmittedWork> {
+}, expectedOwner?: string, diagnosticToken?: string, onSubmit?: () => void): Promise<SubmittedWork> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (expectedOwner !== undefined) headers['X-Practice-Owner'] = expectedOwner;
   if (diagnosticToken) headers[path.startsWith('/api/v1/adaptive/') ? 'X-Training-Step' : 'X-Diagnostic-Step'] = diagnosticToken;
@@ -68,6 +71,7 @@ async function exchange(path: string, signal: AbortSignal, operation?: {
     headers['X-CSRFToken'] = csrf.value.data.csrf_token;
     headers['Content-Type'] = 'application/json';
   }
+  onSubmit?.();
   const response = await fetch(path, {
     credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers, signal,
     ...(operation ? { method: 'POST', body: JSON.stringify(operation.body) } : {}),
@@ -173,6 +177,67 @@ function authorStep(text: string, staged: boolean, formulaRow = false) {
   return match?.[2] ? <>{match[1]}{authorMath(match[2])}{match[3]}</> : renderFractions(text);
 }
 
+export type PracticeAnalysis = NonNullable<Work['analysis']>;
+
+// Only an active reservation for this exact revision can turn the indicator on.
+export function watchAnalysis(path: string, owner: string, revision: number, signal: AbortSignal, show: () => void) {
+  let timer = window.setTimeout(poll, 300);
+  signal.addEventListener('abort', () => window.clearTimeout(timer), {once: true});
+  async function poll() {
+    if (signal.aborted) return;
+    try {
+      const response = await fetch(path + 'analysis/?answer_revision=' + revision, {
+        signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: {'X-Practice-Owner': owner, Accept: 'application/json'},
+      });
+      if (!response.ok) return;
+      const pending = (await response.json())?.data?.pending;
+      if (signal.aborted) return;
+      if (pending === true) show();
+      else if (pending === false) timer = window.setTimeout(poll, 650);
+    } catch { /* The assessment response remains authoritative. */ }
+  }
+}
+
+function explanationMath(text: string) {
+  const notation = text.replace(/\\[()[\]]/gu, '').replace(/\\(?:leq|le)\b/gu, '≤')
+    .replace(/\\(?:geq|ge)\b/gu, '≥').replace(/\\cdot\b/gu, '·').replace(/\\times\b/gu, '×');
+  // Keep the existing renderer for prose, fractions and equation runs.
+  const special = /(\\sqrt\{[\da-zA-Zх +−*()-]+\}|√(?:\d+|[a-zA-Zх])|(?:\d+|[a-zA-Zх])(?:[²³]|\^(?:\{[−-]?\d+\}|\d+)))/gu;
+  return notation.split(special).map((part, index) => {
+    if (index % 2 === 0) return renderPracticeMath(part);
+    const power = /^(\d+|[a-zA-Zх])(?:\^)?(.+)$/u.exec(part);
+    const radicand = power ? [] : practiceMathNodes(part.replace(/^\\sqrt\{|^√|\}$/gu, ''));
+    if (!power && !radicand.length) return part;
+    const node = power
+      ? powerNode(practiceMathNodes(power[1]!), practiceMathNodes(power[2]!.replace(/[{}]/gu, '')
+          .replace('²', '2').replace('³', '3')))
+      : rootNode(radicand);
+    return <LessonSource key={index} nodes={[mathExpression([node])]}/>;
+  });
+}
+
+export function PracticeFeedback({ analysis }: { analysis: PracticeAnalysis | null }) {
+  return <section className="practice-flow-analysis" role="status" aria-atomic="true">
+    {analysis ? <>
+      <h4>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4M10 9l2 2 2-2m-2 2v6"/>
+        </svg>
+        Разбор ошибки
+      </h4>
+      <div className="practice-analysis-content"><div>
+        {analysis.title && <p className="practice-flow-error-type">{analysis.title}</p>}
+        <div className="practice-flow-explanation">
+          {analysis.explanation.split(/\r?\n\s*\r?\n/u).map((part, index) =>
+            <p key={index}>{explanationMath(part)}</p>)}
+        </div>
+      </div></div>
+    </> : <span className="practice-analysis-pending">Анализируем твоё решение<span aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span>}
+  </section>;
+}
+
 export function PracticeCheckmark() {
   return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
     strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8 3 3 6-6"/></svg>;
@@ -196,6 +261,8 @@ export function PracticeFlowEditor({
   const [answerEdited, setAnswerEdited] = useState(false);
   const [solutionEdited, setSolutionEdited] = useState(false);
   const [checking, setChecking] = useState<Check['kind'] | 'load' | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [submittedRevision, setSubmittedRevision] = useState<number>();
   const [problem, setProblem] = useState<{kind: Check['kind'] | 'load'; text: string} | null>(null);
   const [celebration, setCelebration] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -211,12 +278,21 @@ export function PracticeFlowEditor({
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    setSubmittedRevision(undefined);
     return () => {
       controller.abort();
       running.current = false;
       started.current = false;
     };
   }, [path, owner]);
+
+  useEffect(() => {
+    setAnalyzing(false);
+    if (!open || submittedRevision === undefined) return;
+    const controller = new AbortController();
+    watchAnalysis(path, owner, submittedRevision, controller.signal, () => setAnalyzing(true));
+    return () => controller.abort();
+  }, [path, owner, open, submittedRevision]);
 
   const openForm = useEffectEvent(() => {
     if (!started.current) {
@@ -262,7 +338,10 @@ export function PracticeFlowEditor({
     setChecking(check?.kind ?? 'load');
     setProblem(null);
     const lifetimeSignal = lifetime.current.signal;
-    const signal = AbortSignal.any([lifetimeSignal, AbortSignal.timeout(25_000)]);
+    // Allow time for authentication, assessment and persistence around the 20s provider deadline.
+    const revision = !diagnostic && staged && check?.kind === 'assess' && check.body.solution
+      ? check.body.answer_revision : undefined;
+    const signal = AbortSignal.any([lifetimeSignal, AbortSignal.timeout(revision === undefined ? 25_000 : 35_000)]);
     let active = check;
     if (check) retries.current[check.kind] = check;
     let focusAnswer = false;
@@ -270,7 +349,8 @@ export function PracticeFlowEditor({
     const expectedOwner = staged ? owner : undefined;
     try {
       const next = await exchange(check ? path + check.kind + '/' : path, signal,
-        check && {body: check.body, owner}, expectedOwner, diagnostic?.training || check?.kind === 'assess' ? diagnostic?.token : undefined);
+        check && {body: check.body, owner}, expectedOwner, diagnostic?.training || check?.kind === 'assess' ? diagnostic?.token : undefined,
+        revision === undefined ? undefined : () => setSubmittedRevision(revision));
       if (lifetimeSignal.aborted) return;
       setSubmitted(next);
       if (check?.kind === 'assess') {
@@ -360,6 +440,8 @@ export function PracticeFlowEditor({
         : 'Не удалось проверить ответ. Попробуй ещё раз.'});
     } finally {
       if (!lifetimeSignal.aborted) {
+        setSubmittedRevision(undefined);
+        setAnalyzing(false);
         running.current = false;
         setChecking(null);
         diagnostic?.onBusy(false);
@@ -401,6 +483,8 @@ export function PracticeFlowEditor({
   const revealedReviewMessage = reviewPlaceholder
     ? (state?.revealed_without_work ? null : 'Ход решения получен. Разбор пока недоступен.')
     : revealedReview?.message;
+  const analysis = !diagnostic && checking === null && verdict === 'WRONG' && !solutionEdited
+    && state && solutionKey(solution) === solutionKey(state.solution) ? state.analysis : undefined;
   const canDiagnose = verdict === 'WRONG' && Boolean(state?.diagnosis_target);
   const resumeAnswer = staged && state?.answer_result === 'PENDING';
   const combined = staged && showEditor && !answerAccepted;
@@ -542,7 +626,8 @@ export function PracticeFlowEditor({
         <span>Предпросмотр</span> {renderFractions(answer)}
       </div>}
       <p id={answerFeedbackId} className={'practice-flow-feedback' + (retryFeedback ? ' practice-flow-retry-feedback' : '')} role="status">
-        {answerAccepted && problem?.kind !== 'assess' ? success
+        {analysis || analyzing ? <span className="practice-flow-wrong">Неверно</span>
+          : answerAccepted && problem?.kind !== 'assess' ? success
           : retryFeedback ? <>
             <span className="practice-flow-wrong">{feedback.WRONG}.</span>{' '}
             <span className="practice-flow-retry-hint">{retryHint}</span>
@@ -553,7 +638,7 @@ export function PracticeFlowEditor({
     {!archived && !completion && showEditor && <div className="practice-flow-solution">
       <EditorBoundary><Suspense fallback={<p role="status">Загружаем редактор решения…</p>}>
         <SolutionEditor ref={editor} document={solution} readOnly={busy || answerAccepted} genericPower={staged}
-          describedBy={staged && diagnosisMessage ? solutionHintId : undefined}
+          {...(staged && diagnosisMessage ? {describedBy: solutionHintId} : {})}
           onChange={value => {
             setSolution(value);
             setSolutionEdited(true);
@@ -572,6 +657,12 @@ export function PracticeFlowEditor({
         </Button>}
       </div>}
     </div>}
+    {(analysis || (open && analyzing)) && <PracticeFeedback analysis={analysis ?? null}/>}
+    {!diagnostic && state?.can_reveal && <Button type="button" disabled={busy}
+      onClick={() => void run({kind: 'reveal', body: {answer_revision: state.answer_revision}})}>
+      Показать решение
+    </Button>}
+    {problem?.kind === 'reveal' && <p role="status">Не удалось открыть решение.</p>}
     {revealedReviewMessage
       ? <section className="practice-flow-review" aria-labelledby={id + '-review-title'}>
         <h4 id={id + '-review-title'}>Разбор вашего решения</h4>

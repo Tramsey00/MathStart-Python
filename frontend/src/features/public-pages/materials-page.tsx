@@ -224,7 +224,16 @@ export function MaterialsPage() {
           <MathIllustration />
         </section>
       <section className="materials" aria-labelledby="materials-title">
-        <div className="materials-heading"><div><h2 id="materials-title">{query.trim() ? 'Найденные темы' : 'С чего начнём?'}</h2><p>{query.trim() ? `${results.length} ${plural(results.length)}` : 'Выберите раздел, затем нужную тему.'}</p></div></div>
+        <div className="materials-heading">
+          <div>
+            <h2 id="materials-title">{query.trim() ? 'Найденные темы' : 'С чего начнём?'}</h2>
+            <p>{query.trim() ? `${results.length} ${plural(results.length)}` : 'Выберите раздел, затем нужную тему.'}</p>
+          </div>
+          {!query.trim() && <p className="materials-assistant-note">
+            <strong>ИИ‑помощник в практике</strong>
+            Появилось поле «Решение»? Запишите свои шаги. Если ответ снова не сойдётся, помощник подскажет, что исправить.
+          </p>}
+        </div>
         {query.trim() ? <div className="search-results" aria-live="polite">{results.length ? results.map(topic => <a key={topic.slug} className="result-row" href={topicLink(topic)}><div><span className="result-grade">{catalogue.grades.find(item => item.slug === topic.grade)?.title} · {catalogue.subjects.find(item => item.grade === topic.grade && item.slug === topic.subject)?.title}</span><h3>{topic.title}</h3></div></a>) : <SearchEmpty onReset={clearSearch} />}</div>
           : <><div ref={sectionGrid} className="section-grid" data-assisted-topics={Array.from(practiceTopics).join(' ')}>{sections.map(section => {
             const children = topics.filter(topic => topic.section === section.slug);

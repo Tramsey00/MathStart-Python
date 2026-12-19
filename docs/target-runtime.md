@@ -31,7 +31,7 @@
 
 Onboarding сохраняет START_ZERO/SELF_REPORT/DIAGNOSTIC как выбор пользователя.
 Он не запускает новую диагностику, не меняет mastery и не создаёт assessed
-evidence. Существующие self-checks остаются legacy self-checks. Диагностику запускает ученик в кабинете после миграции v01_0011. Для runtime нужны права на adaptive_run по runtime_privileges.py. Четыре exercise modes, математические reference
+evidence. Существующие self-checks остаются legacy self-checks. Диагностику запускает ученик в кабинете после миграции v01_0011. Для [разбора практики](practice-analyzer.md) нужна миграция v01_0012. Для runtime нужны права на assessment_ai_run и adaptive_run по runtime_privileges.py. Четыре exercise modes, математические reference
 oracles, typed steps, exact Decimal/replay и ownership Progress сохранены как
 контракты; наличие их pure tests не означает реализации будущего runtime.
 

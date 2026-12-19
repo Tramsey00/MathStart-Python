@@ -14,7 +14,7 @@ legacy и target writers к одним таблицам.
 
 Bootstrap env PostgreSQL содержит `POSTGRES_USER`, `POSTGRES_PASSWORD` и
 `POSTGRES_DB`. Runtime env содержит конфигурацию из
-`backend/READ_RUNTIME.md`, используя host `db` в URL базы данных. Настройте
+[инструкции Selectel](SELECTEL.md), используя host `db` в URL базы данных. Настройте
 отдельную runtime role target; в рабочем
 stack не используйте application superuser. Schema env задаёт отдельный `MATHSTART_SCHEMA_SIGNING_KEY` длиной не менее
 32 случайных символа, а также `MATHSTART_DATABASE_URL` роли миграции,
@@ -50,8 +50,8 @@ static/media и private-запросы через этот authority; стати
 
 До установки schema запустите только PostgreSQL. Остановите API, edge, всех publishers
 и всех остальных клиентов базы на время обслуживания. Для принятия legacy отключите
-and draв sole legacy writer role and remove incoming role memberships;
-`NOLOGIN` alone does not drain existing sessions. Retaв pre-cutover schema,
+единственную роль записи legacy, завершите её сессии и отзовите членство в ней.
+Сохраните схему до переключения,
 снимок данных и role. CLI проверяет состояние role, все физические объекты baseline,
 историю миграций и входные HMAC данных/sequences. Роли не изменяются.
 

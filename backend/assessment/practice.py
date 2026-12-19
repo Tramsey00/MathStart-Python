@@ -12,6 +12,7 @@ from .practice_review import ReviewInput, evaluate_retry_review, substantive_doc
 from .templates import PRACTICE_FLOW, PRACTICE_POLICY, retry_practice
 
 
+MANUAL_OPERATION = 'practice_answer_v5'
 PILOT_EXACT_OPERATION = 'practice_answer_v3'
 PILOT_RETRY_EXACT_OPERATION = 'practice_answer_v4'
 
@@ -119,6 +120,10 @@ def finalize_pilot_feedback(session, row, v, current_exposure, completed_at):
         return None
     operation = session.scalar(sa.select(action.c.operation).where(action.c.id == row.operation_id))
     expected_operation = PILOT_RETRY_EXACT_OPERATION if retry else PILOT_EXACT_OPERATION
+    if retry and operation == MANUAL_OPERATION and v.public_schema['practice_kind'] == 'ANSWER_AND_SOLUTION':
+        if current_exposure.revealed_at is None and pilot_wrong_count(session, row.user_id, v.id):
+            return {'manual_reveal': True} if pilot_author_solution(session, v.id) else {}
+        return {}
     if operation != expected_operation:
         return None
     latest = session.scalar(sa.select(answer_check.c.attempt_id).where(

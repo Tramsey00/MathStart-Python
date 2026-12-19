@@ -1,0 +1,206 @@
+{
+  "tables": [
+    "assessment_ai_run"
+  ],
+  "schema_objects": [],
+  "columns": [
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "version_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "attempt_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "status",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 32,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "model",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 128,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "reported_model",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": 128,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "versions",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "reserved_units",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "cost_units",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "duration_ms",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "input_tokens",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "output_tokens",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "cached_tokens",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "reasoning_tokens",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "column_name": "review",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "assessment_ai_run",
+      "name": "assessment_ai_run_attempt_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (attempt_id) REFERENCES assessment_attempt(id)"
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "name": "assessment_ai_run_attempt_id_key",
+      "type": "u",
+      "definition": "UNIQUE (attempt_id)"
+    },
+    {
+      "table_name": "assessment_ai_run",
+      "name": "assessment_ai_run_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, version_id)"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "assessment_ai_run",
+      "indexname": "assessment_ai_run_attempt_id_key",
+      "indexdef": "CREATE UNIQUE INDEX assessment_ai_run_attempt_id_key ON public.assessment_ai_run USING btree (attempt_id)"
+    },
+    {
+      "tablename": "assessment_ai_run",
+      "indexname": "assessment_ai_run_pkey",
+      "indexdef": "CREATE UNIQUE INDEX assessment_ai_run_pkey ON public.assessment_ai_run USING btree (user_id, version_id)"
+    },
+    {
+      "tablename": "assessment_ai_run",
+      "indexname": "ix_assessment_ai_run_created_at",
+      "indexdef": "CREATE INDEX ix_assessment_ai_run_created_at ON public.assessment_ai_run USING btree (created_at)"
+    }
+  ],
+  "identity_columns": []
+}
