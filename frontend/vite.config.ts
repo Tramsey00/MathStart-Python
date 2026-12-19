@@ -7,6 +7,9 @@ import { developmentContentPlugin, developmentServerOptions } from './scripts/de
 
 export default defineConfig({
   plugins: [shellReferencePlugin(), productionBoundaryPlugin(), developmentContentPlugin(process.env), reactRouter()],
+  // The hero imports Three only after hydration. Discover it before the
+  // first request so Vite does not rebuild dependencies and reload the page.
+  optimizeDeps: { include: ['three', '@base-ui/react/dialog', 'ajv-formats/dist/formats.js'] },
   server: {
     host: "127.0.0.1",
     port: 5171,

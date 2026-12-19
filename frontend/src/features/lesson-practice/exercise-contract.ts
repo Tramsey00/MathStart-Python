@@ -1,6 +1,10 @@
 import type { Attempt } from '../../shared/api/attempt-client';
 import { dispatchExercise, type PublicExercise } from '../../shared/exercise/dispatcher';
 
+export function exerciseAnchor(id: string) {
+  return 'practice-exercise-' + id;
+}
+
 export type Draft = Attempt['draft'];
 export type StepType = Exclude<Draft['steps'][number]['step_type'], 'STRUCTURED_FIELDS'>;
 type StructuredForm = { mode: 'structured-solution'; fields: {name: string; label: string}[] };

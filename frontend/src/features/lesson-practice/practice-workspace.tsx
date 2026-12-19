@@ -1,4 +1,5 @@
 import {safeRead} from '../../shared/api/safe-read';
+import {exerciseAnchor} from './exercise-contract';
 import {LessonOffer} from './adaptive-api';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PilotStatus, PublicExercise } from '../../shared/exercise/dispatcher';
@@ -27,9 +28,6 @@ const practiceTaskTypesByCode = new Map<string, keyof typeof practiceTaskTypeLab
   ['g6_line_05', 'distance'],
 ]);
 
-export function exerciseAnchor(id: string) {
-  return 'practice-exercise-' + id;
-}
 
 function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void, active: boolean, training = false) {
   const [completed, setCompleted] = useState<PilotStatus | null>(exercise.pilot_status ?? null);

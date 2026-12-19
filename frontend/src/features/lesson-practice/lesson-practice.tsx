@@ -7,10 +7,10 @@ import { Button } from '../../shared/ui/components';
 import { CompactMaterialsAction } from '../public-pages/home-materials-link';
 import { IdentityIcon } from '../identity/identity-icon';
 import { safeReturn, useSession } from '../identity/session';
-import { exerciseForm } from './exercise-contract';
+import { exerciseAnchor, exerciseForm } from './exercise-contract';
 import { renderFractions } from './practice-fractions';
-import { PracticeFlowEditor } from './practice-flow-editor';
-import { exerciseAnchor, PracticeWorkspace } from './practice-workspace';
+const PracticeFlowEditor = lazy(() => import('./practice-flow-editor').then(m => ({default:m.PracticeFlowEditor})));
+const PracticeWorkspace = lazy(() => import('./practice-workspace').then(m => ({default:m.PracticeWorkspace})));
 
 const PracticeEditor = lazy(() => import('./practice-editor').then(m => ({default:m.PracticeEditor})));
 const equationsTopic = 'reshenie-linejnyh-uravnenij';
@@ -81,10 +81,12 @@ export function LessonPractice({ slug, path, sectionId, result, reload }: {
         <CompactMaterialsAction>Войти</CompactMaterialsAction>
       </a>
     </div>}
+    <Suspense fallback={<p role="status">Загружаем задания…</p>}>
     {status === 'ready' && user && <ExerciseList key={slug + ':' + user.id} owner={String(user.id)} slug={slug}
       result={result} reload={reload} sectionId={sectionId} selected={selected} choose={choose} onSessionChange={() => void refresh()} path={path}/>}
     {status === 'ready' && !user && <ExerciseList key={slug + ':guest'} owner={null} slug={slug}
       result={result} reload={reload} sectionId={sectionId} selected={selected} choose={choose} onSessionChange={() => void refresh()} path={path}/>}
+    </Suspense>
   </section>;
 }
 
