@@ -1,5 +1,7 @@
 """Validate against immutable contracts, without coercion or network resolution."""
 import json
+import re
+from hashlib import sha256
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
@@ -11,54 +13,69 @@ DELIVERY_SCHEMA = "specs/migration/r02-v1/delivery-v1.schema.json"
 
 
 @lru_cache(maxsize=1)
-def lesson_node_discriminator():
+def lesson_node_check():
+    """Specialize only the exact frozen recursive schema. A change to any
+    lesson definition returns the whole subtree to the regular validator.
+    """
     definitions = document(DELIVERY_SCHEMA)["$defs"]
-    branches = definitions["LessonNode"]["oneOf"]
-    by_kind = {}
-    for index, branch in enumerate(branches):
-        definition = definitions[branch["$ref"].removeprefix("#/$defs/")]
+    lessons = {k: v for k, v in definitions.items() if k.startswith("Lesson")}
+    digest = sha256(json.dumps(lessons, sort_keys=True).encode()).hexdigest()
+    if digest != "37885d1b1114a801534e53b63d7401337fd5c00855d140a91c99d8b1197d3bb0":
+        return None
+
+    # Disjoint required kind values prove exclusive membership in oneOf.
+    fields = {}
+    for branch in lessons["LessonNode"]["oneOf"]:
+        definition = lessons[branch["$ref"].removeprefix("#/$defs/")]
         kind = definition["properties"]["kind"]
         for label in kind.get("enum", [kind.get("const")]):
-            if "kind" not in definition["required"] or not isinstance(label, str) or label in by_kind:
-                return branches, None
-            by_kind[label] = index
-    return branches, by_kind
+            fields[label] = frozenset(definition["required"])
+    tags = frozenset(lessons["LessonTag"]["enum"])
+    names = lessons["LessonInteractiveNode"]["properties"]["name"]["enum"]
+    disclosures = lessons["LessonSelfCheckNode"]["properties"]["disclosure"]["enum"]
+    attrs = lessons["LessonAttrs"]
+    forbidden = re.compile(attrs["propertyNames"]["not"]["pattern"])
+    patterns = {key: re.compile(prop["pattern"]) for key, prop in attrs["properties"].items()}
 
+    def valid_attrs(values):
+        if type(values) is not dict:
+            return False
+        for key, value in values.items():
+            if type(key) is not str or forbidden.search(key):
+                return False
+            if key in patterns:
+                if type(value) is not str or not patterns[key].search(value):
+                    return False
+            elif type(value) not in (str, int, float):
+                return False
+        return True
 
-@lru_cache(maxsize=1)
-def lesson_node_schemas():
-    definitions = document(DELIVERY_SCHEMA)["$defs"]
-    node = definitions["LessonNode"]
+    def nodes(values):
+        return type(values) is list and all(map(check, values))
 
-    def has_scope(value):
-        if isinstance(value, dict):
-            return bool(value.keys() & {"$id", "$schema", "$dynamicRef", "$dynamicAnchor", "$anchor"}) or any(
-                has_scope(child) for child in value.values())
-        return isinstance(value, list) and any(has_scope(child) for child in value)
+    def check(node):
+        if type(node) is not dict:
+            return False
+        kind = node.get("kind")
+        if type(kind) is not str or fields.get(kind) != node.keys():
+            return False
+        if kind == "text":
+            return type(node["text"]) is str
+        if kind == "interactive":
+            return (type(node["name"]) is str and node["name"] in names
+                    and type(node["id"]) is str and len(node["id"]) >= 1)
+        if not valid_attrs(node["attrs"]):
+            return False
+        if kind == "selfCheck":
+            return (type(node["disclosure"]) is str and node["disclosure"] in disclosures
+                    and nodes(node["question"]) and nodes(node["answer"]))
+        return type(node["tag"]) is str and node["tag"] in tags and nodes(node["children"])
 
-    # These are pointers in the already-loaded, scope-free frozen bundle.
-    # Fall back to the resolver if a future schema introduces its own resource scope.
-    if has_scope(definitions):
-        return None
-    branches = node["oneOf"]
-    if any(set(branch) != {"$ref"} or not branch["$ref"].startswith("#/$defs/")
-           or branch["$ref"][8:] not in definitions for branch in branches):
-        return None
-    return node, tuple(definitions[branch["$ref"][8:]] for branch in branches)
+    return check
 
 
 def one_of_for_delivery(validator, branches, instance, schema):
     """Check exclusive membership without expanding every rejected subtree."""
-    lesson_branches, by_kind = lesson_node_discriminator()
-    if branches is lesson_branches and by_kind is not None and isinstance(instance, dict):
-        kind = instance.get("kind")
-        index = by_kind.get(kind) if isinstance(kind, str) else None
-        if index is None:
-            yield ValidationError("Unknown lesson node kind")
-        else:
-            local = lesson_node_schemas() if _verified_lesson_documents.get() is not None else None
-            yield from validator.descend(instance, local[1][index] if local else branches[index], schema_path=index)
-        return
     matches = 0
     for branch in branches:
         if next(validator.descend(instance, branch), None) is None:
@@ -76,9 +93,8 @@ _validate_reference = Draft202012Validator.VALIDATORS["$ref"]
 def delivery_reference(validator, reference, instance, schema):
     memo = _verified_lesson_documents.get()
     if memo is not None and reference == "#/$defs/LessonNode":
-        local = lesson_node_schemas()
-        if local is not None:
-            yield from validator.descend(instance, local[0])
+        check = lesson_node_check()
+        if check is not None and check(instance):
             return
     if memo is None or reference != "#/$defs/LessonDocument" or not isinstance(instance, dict):
         yield from _validate_reference(validator, reference, instance, schema)
