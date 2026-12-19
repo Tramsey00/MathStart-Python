@@ -44,8 +44,9 @@ function outcomeLabel(item: HistoryItem) {
   }
 }
 
-function SavedAnalysis({id, version}: {id: string; version: string}) {
-  const [analysis, setAnalysis] = useState<PracticeAnalysis | null>(null);
+function SavedAnalysis({id, version, analysis, onLoad}: {
+  id: string; version: string; analysis: PracticeAnalysis | null; onLoad: (value: PracticeAnalysis) => void;
+}) {
   useEffect(() => {
     const controller = new AbortController();
     const path = '/api/v1/practice/' + encodeURIComponent(version) + '/submitted/analysis/?attempt_id=' + encodeURIComponent(id);
@@ -53,11 +54,11 @@ function SavedAnalysis({id, version}: {id: string; version: string}) {
       .then(response => response.ok ? response.json() : null)
       .then(body => {
         if (!controller.signal.aborted && typeof body?.data?.analysis?.explanation === 'string') {
-          setAnalysis(body.data.analysis);
+          onLoad(body.data.analysis);
         }
       }).catch(() => { /* Keep the attempt readable if optional feedback is unavailable. */ });
     return () => controller.abort();
-  }, [id, version]);
+  }, [id, version, onLoad]);
   return analysis && <PracticeFeedback analysis={analysis}/>;
 }
 
@@ -118,6 +119,9 @@ export function AttemptHistoryRow({item, topic, showDate=false, includeAnalysis=
 }) {
   const when = item.submitted_at ?? item.created_at;
   const label = outcomeLabel(item);
+  const [analysis, setAnalysis] = useState<PracticeAnalysis | null>(null);
+  const feedback = item.result?.safe_feedback;
+  const duplicate = analysis?.explanation && feedback === 'Итоговый ответ неверен. Проверьте решение.';
   const reason=item.eligibility?.reason;
   const correct=item.result?.outcome==='CORRECT';
   const tone=correct ? reason==='REVEAL_EXPOSURE'?'reveal':reason==='HINT_EXPOSURE'?'hint':
@@ -126,13 +130,14 @@ export function AttemptHistoryRow({item, topic, showDate=false, includeAnalysis=
     statement={item.statement} topic={topic} note={
       !correct && (item.hint_recorded || item.solution_revealed) &&
       <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}>
-      {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
+      {feedback && feedback !== label && !duplicate && <p>{feedback}</p>}
       {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
       {item.solution_revealed && item.eligibility?.reason !== 'REVEAL_EXPOSURE' && <p>Решение было показано.</p>}
       {item.eligibility?.reason === 'REVEAL_EXPOSURE' && <p>Этот ответ не прибавил прогресс по навыку.</p>}
       {item.exercise_version.status === 'ARCHIVED' && <p>Архивная версия задания.</p>}
       <AttemptDetails id={item.id}/>
-      {includeAnalysis && item.result?.outcome === 'WRONG' && <SavedAnalysis key={item.id} id={item.id} version={item.exercise_version.id}/>}
+      {includeAnalysis && item.result?.outcome === 'WRONG' && <SavedAnalysis key={item.id} id={item.id}
+        version={item.exercise_version.id} analysis={analysis} onLoad={setAnalysis}/>}
   </HistoryRow>;
 }
 

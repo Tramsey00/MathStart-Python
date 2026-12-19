@@ -225,7 +225,7 @@ export function PracticeFeedback({ analysis }: { analysis: PracticeAnalysis | nu
           stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4M10 9l2 2 2-2m-2 2v6"/>
         </svg>
-        Разберём ошибку
+        Разбор ошибки
       </h4>
       <div className="practice-analysis-content"><div>
         {analysis.title && <p className="practice-flow-error-type">{analysis.title}</p>}

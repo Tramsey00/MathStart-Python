@@ -54,7 +54,7 @@ test.each([true, false])('practice keeps one submission and selects the right fe
   await waitFor(() => expect(container.querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false));
   expect(fetcher.mock.calls.filter(([url]) => url.endsWith('assess/'))).toHaveLength(1);
   expect(container.querySelector('.practice-analysis-pending')).toBeNull();
-  expect(container.textContent?.includes('Разберём ошибку')).toBe(available);
+  expect(container.textContent?.includes('Разбор ошибки')).toBe(available);
   expect(container.textContent?.includes('Попробуй ещё раз')).toBe(!available);
 });
 
@@ -114,7 +114,7 @@ test('preserves individual prose and renders math without interpreting HTML', ()
   const {container, rerender} = render(<PracticeFeedback analysis={{
     title: 'Ошибка знака', error_step: 2, error_fragment: '2x = 20 + 5', explanation
   }}/>);
-  expect(container.querySelector('h4')?.textContent).toBe('Разберём ошибку');
+  expect(container.querySelector('h4')?.textContent).toBe('Разбор ошибки');
   expect(container.querySelector('.practice-flow-error-type')?.textContent).toBe('Ошибка знака');
   const body = container.querySelector('p:last-child')!;
   expect(body.textContent?.replace(/\s/g, '')).toContain('Всумме2x+5потерялсязнак.Сравниобечасти.Проверьдолю');
