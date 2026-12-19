@@ -33,7 +33,7 @@ type Work = {
   solution_result: Review | null;
   wrong_count?: number;
   can_reveal?: boolean;
-  analysis?: {title: string; error_step: number; error_fragment: string | null; explanation: string};
+  analysis?: {title?: string | null; error_step?: number | null; error_fragment?: string | null; explanation: string};
   revealed?: boolean;
   revealed_without_work?: boolean;
   completed_after_reveal?: boolean;
@@ -177,9 +177,9 @@ function authorStep(text: string, staged: boolean, formulaRow = false) {
 }
 
 export function PracticeFeedback({ analysis }: { analysis: NonNullable<Work['analysis']> }) {
-  return <section className="practice-flow-review" role="status">
-    <h4>{analysis.title} · шаг {analysis.error_step}</h4>
-    {analysis.error_fragment && <p className="ms-math-row">{renderPracticeMath(analysis.error_fragment)}</p>}
+  return <section className="practice-flow-analysis" role="status" aria-atomic="true">
+    <h4>Разберём ошибку</h4>
+    {analysis.title && <p className="practice-flow-error-type">{analysis.title}</p>}
     <p>{renderPracticeMath(analysis.explanation)}</p>
   </section>;
 }

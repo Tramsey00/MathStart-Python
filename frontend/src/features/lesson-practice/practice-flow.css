@@ -288,6 +288,47 @@
   flex: none;
 }
 
+.practice-flow-analysis {
+  min-width: 0;
+  margin-inline: var(--practice-flow-inset, 0);
+  padding: 1rem var(--practice-solution-inset, 0) 0.5rem;
+  border-block-start: 1px solid var(--lesson-divider);
+  color: var(--lesson-ink);
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.practice-flow-analysis h4 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.practice-flow-analysis p {
+  max-width: 68ch;
+  margin: 0.625rem 0 0;
+}
+
+.practice-flow-analysis .practice-flow-error-type {
+  margin-top: 0.25rem;
+  color: var(--lesson-accent-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-flow-analysis {
+    animation: practice-analysis-in 180ms ease-out;
+  }
+}
+
+@keyframes practice-analysis-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
 .practice-flow-review {
   padding-block: 0.25rem;
 }

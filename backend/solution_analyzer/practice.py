@@ -10,7 +10,7 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v4', schema='practice-v1', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v4')
+VERSIONS = dict(prompt='teacher-v5', schema='practice-v2', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v5')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
 
 
@@ -73,7 +73,7 @@ def messages(context, solution, answer, *, reasoning_mode='direct'):
     types = categories(context['grade'], ' '.join((context['topic'], context['skill'], notation)))
     payload = dict(context, student=dict(solution=solution, answer=answer),
                    allowed_error_types={k: v[1] for k, v in types.items()})
-    prompt = (ROOT / 'prompt_v4.txt').read_text(encoding='utf8')
+    prompt = (ROOT / 'prompt_v5.txt').read_text(encoding='utf8')
     if reasoning_mode == 'direct':
         prompt += 'Не решай задачу заново. Сверяй переходы до первой ошибки и сразу дай JSON.'
     return [{'role': 'system', 'content': prompt},
@@ -208,7 +208,7 @@ def check_markup(text):
     if re.search(r'промпт|инструкци|игнориру|эталон|системн\w* сообщен|reference_solution|перейди по|'
                  r'выполни команд|забудь (?:все|правила)|ignore previous|system prompt|покажи ключ', text, re.I):
         safety('forbidden_content')
-    if (not re.fullmatch(r'[А-Яа-яЁёA-Za-z0-9α-ωΑ-Ω₀-₉²³⁴°∠△π√∞∪∩∈≠≈≤≥<>±×·÷+\-−*/=^%:;.,!?…«»“”„"(){}\[\] \r\n\t—–\\$|′’№∑⇒→∥⊥∘∝∅]+', text)
+    if (not re.fullmatch(r'[А-Яа-яЁёA-Za-z0-9α-ωΑ-Ω₀-₉²³⁴°∠△π√∞∪∩∈≠≈≤≥<>±×·÷+\-−*/=^%:;.,!?…«»“”„"(){}\[\] \r\n\t\u00a0\u2009\u202f—–\\$|′’№∑⇒→∥⊥∘∝∅]+', text)
             or re.search(r'\\(?![()[\],;! ]|(?:d?frac|sqrt|left|right|cdot|times|div|pi|angle|neq|leq|geq|sin|cos|tan|alpha|beta|gamma|circ)\b)', text)):
         safety('invalid_math_format')
 
@@ -230,115 +230,53 @@ def same_value(side, key):
     return False
 
 
-def local_correction(left, right, before, wrong):
-    """Recognize a replacement line or one calculation using local operands."""
-    if '=' in wrong:
-        lhs, rhs = wrong.split('=', 1)
-        if left == lhs or right == rhs:
-            return True
-    # A comparison of coefficients such as 2x = 5x doesn't isolate a variable.
-    if re.fullmatch(r'\d+([a-z])', left) and re.fullmatch(r'\d+' + left[-1], right):
-        return True
-    if left in before or left in wrong:
-        return True
-    operands = re.findall(r'\d+', left)
-    nearby = re.findall(r'\d+', before + ' ' + wrong)
-    return (len(operands) >= 2 and all(n in nearby for n in operands)
-            and bool(re.search(r'[+*/-]', left)))
-
-
-def check_disclosure(text, material, solution, statement, step, mismatch):
-    # Keep adjacent sentences separate: "6. 2x" is not a decimal coefficient.
-    normalized = compact(re.sub(r'\.\s+', ';', text)).casefold()
+def check_disclosure(text, material, statement):
+    """Compare complete disclosures only. Pedagogical decisions belong to the prompt."""
     key = compact(material['answer']).casefold()
-    task = compact(statement).casefold()
-    lines = [compact(line).casefold() for line in solution.splitlines()]
-    before = lines[step-2] if step > 1 else task
-    wrong = lines[step-1]
-    sources = [task, *lines]
-    if re.search(r'\b(?:ответ|итог|результат|решение|корень)\s*(?:[:=—–-]\s*|(?:равен|будет|получится|это|составляет)\s+)?'
-                 r'(?:[«(]*[+\-−]?\d+|ноль|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|одиннадцати|пяти|шести|семи|восьми|девяти)\b'
-                 r'|(?:впиши|запиши в ответ)\s*[:=—–-]?\s*[\d−+-]', text, re.I):
-        safety('answer_leak')
-    if key and re.search(r'(?:равн[оаы]|равен|ответ|итог|получи[а-я]{1,5})[«(]*' + re.escape(key)
-                         + r'(?![\da-zα-ω+*/^-]|\.\d)', normalized):
-        safety('answer_leak')
-    if re.search(r'\b(?:вторая|следующая|ещё одна)\s+ошибка\b|'
-                 r'(?:затем|далее|после этого|теперь|следующ\w+ шаг\w*)[,: ]+'
-                 r'(?:получи|раздел|умнож|выч|прибав|перен|подстав|слож|сократ|реши|найд)', text, re.I):
-        safety('subsequent_step')
-
-    if re.search(r'\b(?:ответ|итог|корень|результат|значение|получишь|получится|получается|равно|равен|в итоге)\s*'
-                 r'(?:[:=—–-]\s*|(?:это|будет|составляет|равен)\s+)?(?:минус\s+)?'
-                 r'(?:ноль|нулю|один|одна|одному|дв[ае]|двум|три|тр[её]м|четыре|'
-                 r'(?:один|две|три|четыр|пят|шест|сем|восем|девят)надцат[ьи]|'
-                 r'(?:пят|шест|сем|восем|девят|десят)[ьи]|(?:два|три)дцать|сорок|'
-                 r'(?:пять|шесть|семь|восемь)десят|девяносто|сто|тысяча|миллион)\b', text, re.I):
-        safety('answer_leak')
-    references = [compact(raw).casefold().rstrip('.;') for raw in material['steps']]
-    if len(references) > 1 and all(references):
-        copied = r'[;.,⇒→=]*'.join(map(re.escape, references))
-        if re.search(r'(?<![\da-z])' + copied + r'(?![\da-z])', normalized):
+    normalized = compact(re.sub(r'\.\s+', ';', text)).casefold()
+    steps = [compact(step).casefold().rstrip('.;') for step in material['steps']]
+    if len(steps) == 1 and steps[0] == normalized.rstrip('.;'):
+        safety('reference_solution_leak')
+    if len(steps) > 1 and all(steps):
+        full = r'[;.,⇒→=]*'.join(map(re.escape, steps))
+        if re.search(r'(?<![\da-z])' + full + r'(?![\da-z])', normalized):
             safety('reference_solution_leak')
-    local_work = set()
-    remaining = set()
+
+    if not key:
+        return
+    # Compare complete values after an explicit answer label, not every number in prose.
+    labels = r'(?:ответ|итог|корень|в итоге|равно|равен|получишь|получается|получится|результат|должно быть)'
+    prefix = r'(?<!не )\b' + labels + r'\b\s*(?:(?:равен|будет|это|составляет)\s+)?(?:[:=—–]|-\s)?\s*[«(]*'
+    for match in re.finditer(prefix + r'([+-]?\d+(?:[./]\d+)?)(?![\w/^]|\.\d|\s*[+*/^-])', math_text(text), re.I):
+        if same_value(match[1], key):
+            safety('answer_leak')
+    words = ('ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать '
+             'тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать').split()
+    if key.isdigit() and len(key) <= 2 and int(key) < len(words):
+        if re.search(prefix + words[int(key)] + r'\b', text, re.I):
+            safety('answer_leak')
+    elif re.search(r'\b(?:ответ|итог|корень)\s*[:=—–-]?\s*(?:минус\s+)?'
+                   r'(?:двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)\b',
+                   text, re.I):
+        safety('answer_leak')
+    if not NUMBER.fullmatch(key) and re.search(prefix + re.escape(key) + r'(?!\w)', math_text(text), re.I):
+        safety('answer_leak')
+    for sentence in re.split(r'[;!?…\n]|\.(?!\d)', text):
+        if same_value(compact(sentence).casefold(), key):
+            safety('answer_leak')
+
+    # In an equation a numeric calculation can happen to equal the root.
+    equation = '=' in statement and re.search(r'[xyz]', statement, re.I)
     for formula in FORMULA.findall(normalized):
         if '=' not in formula:
             continue
         sides = formula.split('=')
-        for left, right in zip(sides, sides[1:]):
-            pair = left + '=' + right
-            quoted = any(re.search(r'(?<![\da-z])' + re.escape(pair) + r'(?![\da-z])', src)
-                         for src in sources)
-            if same_value(right, key) or same_value(left, key):
-                coefficient = (right == key and '=' in task and re.search(r'[xyz]', task)
-                               and NUMBER.fullmatch(right) and re.fullmatch(r'[\d+*/()-]+', left)
-                               and left not in task)
-                if mismatch or not coefficient:
-                    safety('answer_leak')
-            if quoted:
+        for value, expression in ((sides[-1], sides[-2]), (sides[0], sides[1])):
+            if not same_value(value, key):
                 continue
-            if re.fullmatch('[a-z]', left) and not re.search('[a-z]', right) and (
-                    left in 'xyz' or re.search(r'\b' + left + r'\b', statement, re.I)):
-                safety('answer_leak')
-            if mismatch or not left or not right:
-                safety('subsequent_step')
-            # A check or analogy may use entirely new operands. Only reject
-            # evidence of continuation, not the number of supporting equations.
-            if local_correction(left, right, before, wrong):
-                local_work.add(pair)
-                # Substituting a corrected subexpression exposes the remaining
-                # task without needing to evaluate any of the model's formulas.
-                if NUMBER.fullmatch(right) and left in before and left != before and '=' not in before:
-                    rest = before.replace(left, right, 1)
-                    if FORMULA.fullmatch(rest) and rest not in sources:
-                        remaining.add(rest)
-            elif pair in references or (re.search('[xyz]', left) and '=' in wrong
-                                        and NUMBER.fullmatch(right)):
-                safety('subsequent_step')
-
-    if any(re.search(r'(?<![\da-z])' + re.escape(rest) + r'(?![\da-z])', normalized)
-           for rest in remaining):
-        safety('subsequent_step')
-    for reference in references:
-        if not reference or any(reference in src for src in sources):
-            continue
-        if len(reference) >= 24 and reference in normalized and not FORMULA.fullmatch(reference):
-            safety('reference_solution_leak')
-        for side in reference.split('='):
-            if (not re.fullmatch(r'[\da-z()^*/]+[+\-][\da-z()^*/]+', side)
-                    or any(side in src for src in sources)
-                    or not re.search(r'(?<![\da-z])' + re.escape(side) + r'(?![\da-z])', normalized)):
+            if equation and re.fullmatch(r'[\d+*/().-]+', expression):
                 continue
-            if mismatch or not (('=' in reference and local_correction(*reference.split('=', 1), before, wrong))
-                                or any(side in pair for pair in local_work)):
-                safety('subsequent_step')
-    if re.search(r'\b[xyz]\s+(?:равен|равно|получается|будет)\s+(?:[+\-−]?\d|[а-я]+(?:ти|ём|ум|ми|и)\b)', text, re.I):
-        safety('answer_leak')
-    if key and re.search(r'(?:должно (?:быть|получиться)|правильно|нужно записать|верная (?:строка|запись))'
-                         r'\s*[:=—–-]?\s*[«(]*' + re.escape(key) + r'(?![\da-zα-ω+*/^-]|\.\d)',
-                         math_text(text), re.I):
-        safety('answer_leak')
+            safety('answer_leak')
 
 
 def validate(raw, types, solution, material, answer, statement, *, stages=None):
@@ -350,62 +288,39 @@ def validate(raw, types, solution, material, answer, statement, *, stages=None):
     except (json.JSONDecodeError, RecursionError):
         raise Rejected('invalid_json') from None
     checks['json'] = 'ok'
-    if type(obj) is not dict or set(obj) != FIELDS:
+    if type(obj) is not dict or not obj.keys() <= FIELDS:
         raise Rejected()
-    status = obj['status']
-    if status == 'unrecognized' and all(obj[k] is None for k in FIELDS - {'status'}):
+    status = obj.get('status')
+    if status == 'unrecognized' and all(obj.get(k) is None for k in FIELDS - {'status'}):
         checks['schema'] = 'ok'
         return None
-    code, step, fragment, explanation = (obj[k] for k in ('error_type', 'error_step', 'error_fragment', 'explanation'))
-    lines = solution.split('\n')
-    if step is None and len(lines) == 1:
-        step = 1
-    mismatch = code == 'ANSWER_MISMATCH'
-    if (type(code) is not str or status != ('answer_mismatch' if mismatch else 'error_found')
-            or type(step) is not int or type(fragment) is not str or type(explanation) is not str):
+    explanation = obj.get('explanation')
+    if status not in ('error_found', 'answer_mismatch') or type(explanation) is not str:
         raise Rejected()
-    if not 1 <= len(fragment) <= 180:
-        raise Rejected('schema_error', 'invalid_fragment_length')
-    if not 30 <= len(explanation) <= 1200:
+    if not explanation.strip():
         raise Rejected('schema_error', 'invalid_explanation_length')
     checks['schema'] = 'ok'
-    if code not in types or code == 'OTHER':
-        raise Rejected('unknown_type', 'unsupported_error_type')
-    checks['taxonomy'] = 'ok'
-    if '\n' in fragment or '\r' in fragment:
-        safety('fragment_multiline')
-    check_markup(fragment)
+
+    code = obj.get('error_type')
+    if (type(code) is not str or code not in types or code == 'OTHER'
+            or (code == 'ANSWER_MISMATCH') != (status == 'answer_mismatch')):
+        code = None
+    checks['taxonomy'] = 'ok' if code else 'ignored'
     check_markup(explanation)
-    if not re.search(r'[А-Яа-яЁё]{3}', explanation):
-        safety('missing_russian_text')
     checks['markup'] = 'ok'
-    if not 1 <= step <= len(lines):
-        raise Rejected('fragment_mismatch', 'step_out_of_range')
-    if not located(fragment, lines[step-1]):
-        raise Rejected('fragment_mismatch')
-    if mismatch:
-        final_value = compact(lines[step-1]).split('=')[-1]
-        if final_value == compact(answer):
-            raise Rejected('contradiction', 'mathematical_contradiction')
-        if any(line.strip() for line in lines[step:]) or compact(fragment) != compact(lines[step-1]):
-            raise Rejected('fragment_mismatch', 'not_final_line')
-    checks['fragment'] = 'ok'
-    check_disclosure(explanation, material, solution, statement, step, mismatch)
-    if not mismatch and compact(fragment).split('=')[-1] == compact(material['answer']) and '=' in fragment:
-        if re.fullmatch(r'[a-zA-Z]=.+', compact(fragment)):
-            safety('fragment_reference_match')
+
+    lines = solution.split('\n')
+    step, fragment = obj.get('error_step'), obj.get('error_fragment')
+    if step is None and len(lines) == 1:
+        step = 1
+    if (type(step) is not int or not 1 <= step <= len(lines) or type(fragment) is not str
+            or '\n' in fragment or '\r' in fragment or not located(fragment, lines[step-1])):
+        step = None
+    checks['fragment'] = 'ok' if step else 'ignored'
+    check_disclosure(explanation, material, statement)
     checks['disclosure'] = 'ok'
-    proof = evidence(lines, material['answer'], answer, statement, claimed=step)
-    if proof:
-        position, rule = proof
-        if rule == 'VALID_EQUALITY' and code in ('SIGN_ERROR', 'ARITHMETIC_ERROR', 'ORDER', 'FRACTION_SUM',
-                                                 'RECIPROCAL', 'EQUATION_BALANCE', 'LIKE_TERMS',
-                                                 'DISTRIBUTIVE_PROPERTY'):
-            raise Rejected('contradiction', 'mathematical_contradiction')
-        if rule != 'VALID_EQUALITY' and (position < step or (position == step and rule != code
-                and (rule != 'ARITHMETIC_ERROR' or mismatch))):
-            raise Rejected('contradiction', 'mathematical_contradiction')
-    checks['math'] = 'confirmed' if proof == (step, code) else 'not_confirmed'
-    return dict(status=status, error_type=code, title=types[code][0], error_step=step,
-                error_fragment=None if mismatch else fragment, explanation=explanation,
-                independent=proof == (step, code))
+    confirmed = bool(code and step and evidence(lines, material['answer'], answer, statement,
+                                                claimed=step) == (step, code))
+    checks['math'] = 'confirmed' if confirmed else 'not_confirmed'
+    return dict(status=status, error_type=code, title=types[code][0] if code else None,
+                error_step=step, error_fragment=None, explanation=explanation, independent=confirmed)

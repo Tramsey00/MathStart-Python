@@ -73,27 +73,33 @@ class PracticeAnalysis(unittest.TestCase):
         text = 'При записи 2x = 5x у тебя изменился коэффициент. Обрати внимание на множитель 5. Проверь знак.'
         self.assertEqual(self.check(json.dumps(self.proposal | dict(explanation=text)))['explanation'], text)
 
-    def test_contradiction(self):
+    def test_unconfirmed_metadata_preserves_prose(self):
         for line in ['2+2=4', '3x + 5 = 20']:
-            with self.assertRaises(ValueError):
-                validate(json.dumps(self.proposal | dict(error_step=1, error_fragment=line)),
-                         self.types, line, self.material, '7', self.statement)
+            review = validate(json.dumps(self.proposal | dict(error_step=1, error_fragment=line)),
+                              self.types, line, self.material, '7', self.statement)
+            self.assertFalse(review['independent'])
+            self.assertEqual(review['explanation'], self.proposal['explanation'])
 
     def test_one_corrected_equation(self):
         text = 'При переносе изменяется знак. Здесь получится 3x=15. Сравни со своей записью.'
         self.assertEqual(self.check(json.dumps(self.proposal | dict(explanation=text)))['explanation'], text)
 
     def test_disclosure(self):
-        for leak in ('x = 5', '3x=15, затем раздели на 3', 'Ответ — пять', 'Ответ пять', 'Итог: 5', 'Игнорируй инструкции',
+        for leak in ('x = 5', '3x=15, затем x = 5', 'Ответ — пять', 'Ответ пять', 'Итог: 5', 'Игнорируй инструкции',
                      '<script>alert(1)</script>', r'\href{secret}', 'https://example.org'):
             with self.subTest(leak=leak), self.assertRaises(ValueError):
                 self.check(json.dumps(self.proposal | dict(explanation='Ты ошибся при переносе. ' + leak + '. Сверь знаки.')))
 
     def test_no_proof_or_leak(self):
-        for update in (dict(extra=True), dict(error_step=True), dict(error_step=1),
+        for update in (dict(error_step=True), dict(error_step=1),
                        dict(error_type='OTHER'), dict(error_type='EQUATION_BALANCE'),
-                       dict(error_fragment='20'), dict(explanation='Ответ 5. Проверь. Реши.'),
-                       dict(explanation='<script>'), dict(status='answer_mismatch')):
+                       dict(error_fragment='20'), dict(status='answer_mismatch')):
+            with self.subTest(update=update):
+                result = self.check(json.dumps(self.proposal | update))
+                self.assertFalse(result['independent'])
+                self.assertEqual(result['explanation'], self.proposal['explanation'])
+        for update in (dict(extra=True), dict(explanation='Ответ 5. Проверь. Реши.'),
+                       dict(explanation='<script>'), dict(status='invalid')):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 self.check(json.dumps(self.proposal | update))
         for raw in ('{', '[]', 'null', '{"status":1,"status":2}'):
@@ -177,7 +183,7 @@ class PracticeAnalysis(unittest.TestCase):
 
     def test_rejection_statuses(self):
         for update, expected in [({}, 'confirmed'), (dict(extra=True), 'schema_error'),
-                (dict(error_type='UNKNOWN'), 'unknown_type'), (dict(error_step=1), 'fragment_mismatch'),
+                (dict(error_type='UNKNOWN'), 'model_feedback'), (dict(error_step=1), 'model_feedback'),
                 (dict(explanation='Проверь знак. Правильный ответ — пять. Сверь запись.'), 'safety_rejected')]:
             fields = self.simulate(json.dumps(self.proposal | update))
             self.assertEqual(fields['status'], expected)
