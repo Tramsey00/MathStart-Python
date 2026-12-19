@@ -346,6 +346,10 @@ denominator/OCR/geometric proofs вне поддержки.
 Первый доказанный неверный переход определяется только на проверенном prefix.
 После unsupported gap причинность следующего шага не предполагается.
 Cascading consequences не дают повторный штраф. Taxonomy codes контролируются;
+В обычной практике #109 AIRun отделяет model_feedback от confirmed.
+Только совпадение типа и шага с независимой проверкой даёт confirmed.
+Оба варианта сохраняют исходное безопасное explanation без записи в Progress.
+Для доказательных выводов Assessment действуют следующие ограничения.
 OTHER означает safe explanation/abstain. LLM не меняет deterministic verdict.
 Schema validation, существующие skill/taxonomy/evidence refs и confidence gate
 обязательны; confidence >=0.8 сам по себе недостаточен. Malformed/low confidence/

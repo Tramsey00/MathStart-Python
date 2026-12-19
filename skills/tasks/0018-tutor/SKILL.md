@@ -5,6 +5,16 @@ description: Выполнить MS-N018 — Tutor policy, reviewed hint bank и 
 
 # MS-N018 — Tutor policy, reviewed hint bank и conversations UI
 
+## Отложено по решению пользователя
+
+Не запускать в рамках #109. Первый разбор неверного решения принадлежит
+MS-N019 и не расходует подсказку. Tutor остаётся отдельной функцией.
+Разрешение Analyzer использовать эталон не распространяется на Tutor.
+При возобновлении выполнить также отложенную оценку Tutor из MS-N019
+по §15 требований продукта на ≥20 примерах. Сохранить контроль утечек,
+владельца, версий, отказов и таймаутов. Разделить локальные результаты
+и отдельно разрешённые вызовы провайдера.
+
 ## Проблема, цель и текущее состояние
 
 Давать безопасную контекстную помощь, сохраняя честную evidence eligibility.
@@ -15,7 +25,7 @@ description: Выполнить MS-N018 — Tutor policy, reviewed hint bank и 
 
 ## Зависимости и обязательные источники
 
-Зависимости: MS-N017. Путь skill каждой — в едином реестре.
+Зависимости: MS-N019 после MS-N017. Путь skill каждой — в едином реестре.
 Открой от Git root: `AGENTS.md`, `ARCHITECTURE.md`, `PRODUCT.md`, `specs/product/learning-requirements.md`, `docs/tasks/INDEX.md`, `skills/verification/SKILL.md`, `docs/target-runtime.md`.
 Связанные domain/API/UI contracts выбирай по перечисленным ниже модулям;
 статус proposed не превращай в accepted по наличию tests.

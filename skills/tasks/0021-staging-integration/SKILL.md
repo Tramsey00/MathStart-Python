@@ -19,7 +19,7 @@ description: Выполнить MS-N021 — Полный учебный цикл
 
 ## Зависимости и обязательные источники
 
-Зависимости: MS-N019. Путь skill каждой — в едином реестре.
+Зависимости: MS-N019 и MS-N018. Полный цикл с Tutor ждёт отдельного решения о возобновлении MS-N018. Путь skill каждой — в едином реестре.
 Открой от Git root: `AGENTS.md`, `ARCHITECTURE.md`, `PRODUCT.md`, `specs/product/learning-requirements.md`, `docs/tasks/INDEX.md`, `skills/verification/SKILL.md`, `docs/target-runtime.md`.
 Связанные domain/API/UI contracts выбирай по перечисленным ниже модулям;
 статус proposed не превращай в accepted по наличию tests.

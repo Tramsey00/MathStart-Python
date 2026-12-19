@@ -40,6 +40,9 @@ def main():
             parser.error('Profile reset requires the checkout-owned host-dev runtime')
     os.environ.update(values)
     os.chdir(ROOT)
+    if sys.platform == 'win32' and port == 8132 and args.env_file.resolve() == PRIVATE.resolve():
+        from scripts.llm_debug import install_host
+        install_host(values)
     import uvicorn
     from backend.content.public_runtime import application
     uvicorn.run(application(install_local_identity_routes=install), host='127.0.0.1', port=port, access_log=False, proxy_headers=False)

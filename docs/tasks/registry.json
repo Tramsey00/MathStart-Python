@@ -737,7 +737,7 @@
       "id": "MS-N016",
       "order": 21,
       "title": "Диагностика и adaptive practice с возвратом",
-      "status": "READY_FOR_REVIEW",
+      "status": "MERGED",
       "dependencies": [
         "MS-N015"
       ],
@@ -748,37 +748,37 @@
     {
       "id": "MS-N017",
       "order": 22,
-      "title": "Product LLM provider, AIRun и безопасный fallback",
-      "status": "PLANNED",
+      "title": "Selectel Token Factory, AIRun и отказоустойчивая проверка",
+      "status": "READY_FOR_REVIEW_PRE_MERGE",
       "dependencies": [
         "MS-N016"
       ],
       "skill": "skills/tasks/0017-product-provider/SKILL.md",
-      "acceptance": "Обычные tests offline; bad output не создаёт strong negative; actual metadata без PII, provider outage не скрывает working core.",
-      "workflow": "regular"
-    },
-    {
-      "id": "MS-N018",
-      "order": 23,
-      "title": "Tutor policy, reviewed hint bank и conversations UI",
-      "status": "PLANNED",
-      "dependencies": [
-        "MS-N017"
-      ],
-      "skill": "skills/tasks/0018-tutor/SKILL.md",
-      "acceptance": "No pre-reveal arbitrary mathematical prose leakage; exact context budgets, user/version scope и correct exposure; frontend не bypass-ит сервер.",
+      "acceptance": "Только авторизованная практика. Один вызов на ученика и версию задания, без повторов и передачи персональных данных. При сбое сохраняется серверная оценка.",
       "workflow": "regular"
     },
     {
       "id": "MS-N019",
-      "order": 24,
-      "title": "Golden evaluation Analyzer/Tutor и safety gates",
-      "status": "PLANNED",
+      "order": 23,
+      "title": "Разбор первой ошибки в практике и оценка качества Analyzer",
+      "status": "READY_FOR_REVIEW_PRE_MERGE",
       "dependencies": [
-        "MS-N018"
+        "MS-N017"
       ],
       "skill": "skills/tasks/0019-product-evaluation/SKILL.md",
-      "acceptance": "Сохранены количественные product thresholds/cohorts; failed/timeouts не исключены; модель/prompt/schema/version и бюджет указаны; результаты одного SHA не присвоены другому.",
+      "acceptance": "Повторный неверный ответ с решением. Локализация первой ошибки моделью, исходное объяснение без раскрытия и штрафа. Сохранены критерии качества и контрольная выборка.",
+      "workflow": "regular"
+    },
+    {
+      "id": "MS-N018",
+      "order": 24,
+      "title": "Tutor policy, reviewed hint bank и conversations UI",
+      "status": "DEFERRED_BY_USER",
+      "dependencies": [
+        "MS-N019"
+      ],
+      "skill": "skills/tasks/0018-tutor/SKILL.md",
+      "acceptance": "Отложено. Tutor и отдельная оценка его качества после Analyzer. До раскрытия только разрешённые подсказки, контроль владельца и версии.",
       "workflow": "regular"
     },
     {
@@ -787,7 +787,8 @@
       "title": "Полный учебный цикл на staging",
       "status": "PLANNED",
       "dependencies": [
-        "MS-N019"
+        "MS-N019",
+        "MS-N018"
       ],
       "skill": "skills/tasks/0021-staging-integration/SKILL.md",
       "acceptance": "Один source SHA/image/public tuple, полный цикл без fixture substitutes и skipped, понятный список remaining human gates.",
@@ -936,6 +937,6 @@
     "lesson_migration": "08.11.2026: MS-T003–MS-T008 — перенос по принятому стандарту и ручная приёмка; без автоматических прогонов; не отключать штатные guards."
   },
   "deferred_list": "docs/backlog/README.md",
-  "next_task": "MS-N016",
-  "next_task_note": "MS-N015 вошла через #105. MS-N016 в ms-n016-general-diagnostic по #106. Требуются независимое ревью и приёмка. MS-N017 отдельно."
+  "next_task": "MS-N017",
+  "next_task_note": "MS-N016 вошла через #108. По #109 сначала MS-N017, затем разбор практики MS-N019. Tutor MS-N018 отложен. Платные запросы запрещены."
 }

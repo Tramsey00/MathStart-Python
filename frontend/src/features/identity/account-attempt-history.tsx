@@ -4,7 +4,7 @@ import {Link} from 'react-router';
 import {createAttemptClient, type Attempt} from '../../shared/api/attempt-client';
 import type {AttemptContracts} from '../../shared/api/generated/attempt-contracts';
 import {RequestScope} from '../../shared/api/request-scope';
-import {renderPracticeMath} from '../lesson-practice/practice-flow-editor';
+import {PracticeFeedback, renderPracticeMath, type PracticeAnalysis} from '../lesson-practice/practice-flow-editor';
 
 export type HistoryItem = AttemptContracts['list_attempt_history']['response']['data'][number];
 const api = createAttemptClient();
@@ -42,6 +42,24 @@ function outcomeLabel(item: HistoryItem) {
     case 'ABANDONED': return 'Прервано';
     default: return 'Ответ проверен';
   }
+}
+
+function SavedAnalysis({id, version, analysis, onLoad}: {
+  id: string; version: string; analysis: PracticeAnalysis | null; onLoad: (value: PracticeAnalysis) => void;
+}) {
+  useEffect(() => {
+    const controller = new AbortController();
+    const path = '/api/v1/practice/' + encodeURIComponent(version) + '/submitted/analysis/?attempt_id=' + encodeURIComponent(id);
+    void fetch(path, {signal: controller.signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error'})
+      .then(response => response.ok ? response.json() : null)
+      .then(body => {
+        if (!controller.signal.aborted && typeof body?.data?.analysis?.explanation === 'string') {
+          onLoad(body.data.analysis);
+        }
+      }).catch(() => { /* Keep the attempt readable if optional feedback is unavailable. */ });
+    return () => controller.abort();
+  }, [id, version, onLoad]);
+  return analysis && <PracticeFeedback analysis={analysis}/>;
 }
 
 function AttemptDetails({id}: {id: string}) {
@@ -96,9 +114,14 @@ function solutionText(value: unknown): string {
   }).join('\n').trimEnd();
 }
 
-export function AttemptHistoryRow({item, topic, showDate=false}: {item: HistoryItem; topic?: ReactNode; showDate?: boolean}) {
+export function AttemptHistoryRow({item, topic, showDate=false, includeAnalysis=false}: {
+  item: HistoryItem; topic?: ReactNode; showDate?: boolean; includeAnalysis?: boolean;
+}) {
   const when = item.submitted_at ?? item.created_at;
   const label = outcomeLabel(item);
+  const [analysis, setAnalysis] = useState<PracticeAnalysis | null>(null);
+  const feedback = item.result?.safe_feedback;
+  const duplicate = analysis?.explanation && feedback === 'Итоговый ответ неверен. Проверьте решение.';
   const reason=item.eligibility?.reason;
   const correct=item.result?.outcome==='CORRECT';
   const tone=correct ? reason==='REVEAL_EXPOSURE'?'reveal':reason==='HINT_EXPOSURE'?'hint':
@@ -107,12 +130,14 @@ export function AttemptHistoryRow({item, topic, showDate=false}: {item: HistoryI
     statement={item.statement} topic={topic} note={
       !correct && (item.hint_recorded || item.solution_revealed) &&
       <small>{[item.hint_recorded && 'Была подсказка',item.solution_revealed && 'Показано решение'].filter(Boolean).join(' · ')}</small>}>
-      {item.result?.safe_feedback && item.result.safe_feedback !== label && <p>{item.result.safe_feedback}</p>}
+      {feedback && feedback !== label && !duplicate && <p>{feedback}</p>}
       {item.hint_recorded && item.eligibility?.reason !== 'HINT_EXPOSURE' && <p>Была подсказка.</p>}
       {item.solution_revealed && item.eligibility?.reason !== 'REVEAL_EXPOSURE' && <p>Решение было показано.</p>}
       {item.eligibility?.reason === 'REVEAL_EXPOSURE' && <p>Этот ответ не прибавил прогресс по навыку.</p>}
       {item.exercise_version.status === 'ARCHIVED' && <p>Архивная версия задания.</p>}
       <AttemptDetails id={item.id}/>
+      {includeAnalysis && item.result?.outcome === 'WRONG' && <SavedAnalysis key={item.id} id={item.id}
+        version={item.exercise_version.id} analysis={analysis} onLoad={setAnalysis}/>}
   </HistoryRow>;
 }
 
@@ -181,7 +206,7 @@ export function AccountAttemptHistory({catalogueHref}: {catalogueHref: string}) 
     {groupDays(items).map(({day,rows})=><section className="attempt-day" key={rows[0]!.id}>
       <h3>{day}</h3>
       <ol className="account-attempt-list">
-        {rows.map(item => <AttemptHistoryRow item={item} key={item.id}/>)}
+        {rows.map(item => <AttemptHistoryRow item={item} key={item.id} includeAnalysis/>)}
       </ol>
     </section>)}
     {loading && <p role="status">Загружаем попытки…</p>}
