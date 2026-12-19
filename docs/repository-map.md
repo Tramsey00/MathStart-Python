@@ -84,3 +84,7 @@ static содержит ресурсы, которые backend/content/build.py 
 Он не удаляет секрет из уже существующей истории Git: если такое обнаружено,
 нужны отдельные отзыв секрета и разбор истории. В текущем дереве Issue #66
 таких секретов не обнаружено; полная история не сканировалась.
+
+## Заметки MS-N025
+
+[Карточка](../skills/tasks/n025-platform-quality-notes/SKILL.md) · [API](../backend/users/notes_http.py) · [React](../frontend/src/features/notes/) · [миграция](../backend/migrations/versions/v01_0013_topic_notes.py).

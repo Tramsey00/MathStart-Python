@@ -58,7 +58,7 @@ Windows/PowerShell — целевой хост; другие ОС не объя�
 | `.\dev.cmd prepare` | Первая подготовка; повторно сохраняет DB/credentials и пропускает неизменившиеся шаги |
 | `.\dev.cmd start` | Запуск подготовленной БД и Vite/FastAPI; без install, DDL, seed, build/publication |
 | `.\dev.cmd update` | Явная подготовка изменений после вашего pull; останавливает только свой app |
-| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0008` до `v01_0012` с отдельным review и выдачей runtime-прав |
+| `.\dev.cmd schema-update` | Обновление установленной схемы `v01_0003`–`v01_0012` до `v01_0013` с отдельным review и выдачей runtime-прав |
 | `.\dev.cmd stop` | Остановка своего app/DB с сохранением volumes, credentials и Content |
 | `.\dev.cmd reconcile -OperationId <UUID> -ContentDigest <SHA256>` | Согласование локальной отметки готовности после завершённого внешнего recovery |
 
@@ -123,7 +123,7 @@ publication guards остаются 5 секунд. Успех — только 
 `.\dev.cmd finish-acl -SchemaDigest <reviewed-schema-sha256>`.
 Для host-dev эквивалент — `team_local.py finish-acl --reviewed-plan-sha256 <digest>`.
 При обновлении host-dev добавьте профиль исходной схемы к preview, apply и finish-acl.
-Для N016 используйте `--profile TARGET_0011` до v01_0012. [Настройка разбора](practice-analyzer.md).
+Для N016 используйте `--profile TARGET_0011` до v01_0013. [Настройка разбора](practice-analyzer.md).
 Для установленной N012 используйте `--profile TARGET_0008`.
 
 Команда сверяет подписанный план, квитанцию APPLIED, БД и роль, проверяет
@@ -142,9 +142,9 @@ publication guards остаются 5 секунд. Успех — только 
 
 <a id="обновление-установленной-compose-базы-до-v01_0008"></a>
 
-### Обновление установленной Compose базы до v01_0012
+### Обновление установленной Compose базы до v01_0013
 
-Из checkout с кодом MS-N013 выполните команды ниже. Для установленной N012
+Из checkout с кодом MS-N025 (для v01_0012 выбирается TARGET_0012) выполните команды ниже. Для установленной N012
 (`v01_0008`) автоматически выбирается `TARGET_0008`. Для установленной N009/N011
 (`v01_0007`) автоматически выбирается `TARGET_0007`; для N008 (`v01_0006`) —
 `TARGET_0006`; для `v01_0005`,
