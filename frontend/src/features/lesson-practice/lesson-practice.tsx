@@ -1,5 +1,5 @@
 import {safeRead} from '../../shared/api/safe-read';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import bankTopics from './bank-topics.json';
 import { parseJson } from '../../shared/api/json-boundary';
 import { isPublicExercise, isRetryPractice, type PublicExercise } from '../../shared/exercise/dispatcher';
@@ -8,11 +8,11 @@ import { CompactMaterialsAction } from '../public-pages/home-materials-link';
 import { IdentityIcon } from '../identity/identity-icon';
 import { safeReturn, useSession } from '../identity/session';
 import { exerciseForm } from './exercise-contract';
-import { PracticeEditor } from './practice-editor';
 import { renderFractions } from './practice-fractions';
 import { PracticeFlowEditor } from './practice-flow-editor';
 import { exerciseAnchor, PracticeWorkspace } from './practice-workspace';
 
+const PracticeEditor = lazy(() => import('./practice-editor').then(m => ({default:m.PracticeEditor})));
 const equationsTopic = 'reshenie-linejnyh-uravnenij';
 export const practiceSection = { id: 'practice', title: 'Практика' };
 const anchorPattern = /^#practice-exercise-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
@@ -216,7 +216,9 @@ function ExerciseList({ owner, slug, selected, choose, path, onSessionChange, se
                   : form.mode === 'structured-solution' ? 'Заполнить решение' : 'Записать шаги'}
               </Button>
               <div id={id + '-editor'} hidden={!open}>
-                {open && <PracticeEditor form={form} exercise={exercise} owner={owner} login={login} onSessionChange={onSessionChange}/>}
+                {open && <Suspense fallback={<p role="status">Загружаем задание…</p>}>
+                  <PracticeEditor form={form} exercise={exercise} owner={owner} login={login} onSessionChange={onSessionChange}/>
+                </Suspense>}
               </div>
             </>}
         </article>;

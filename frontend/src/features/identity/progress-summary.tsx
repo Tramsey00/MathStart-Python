@@ -1,10 +1,9 @@
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
 import {useLocation} from 'react-router';
-import {createProgressClient, type AccountProgressSummary} from '../../shared/api/progress-client';
+import type {AccountProgressSummary} from '../../shared/api/progress-client';
 import {RequestScope} from '../../shared/api/request-scope';
 import {useSession} from './session';
 
-const api = createProgressClient();
 const emptySummary = {summary: null, failed:false, refresh: async () => {}};
 const ProgressSummaryContext = createContext<{
   failed:boolean;
@@ -30,7 +29,16 @@ export function ProgressSummaryProvider({children}: {children: ReactNode}) {
     if (owner === null) return;
     setFailed(false);
     const request = scope.begin();
-    const result = await api.call('get_account_progress_summary', {signal: request.signal,trend});
+    // Guests never need the generated Progress schemas.
+    const client = await import('../../shared/api/progress-client').catch(() => null);
+    if (!request.isCurrent()) return;
+    if (!client) {
+      setFailed(true);
+      return;
+    }
+    const result = await client.createProgressClient().call('get_account_progress_summary', {
+      signal: request.signal, trend,
+    });
     if (!request.isCurrent()) return;
 
     const value = result.ok ? result.value.data : null;
