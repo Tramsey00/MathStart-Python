@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {describe,it,expect,vi} from 'vitest';
+import {it,expect,vi} from 'vitest';
 import {createStaffClient,staffDefinition,staffOperations,validateStaff,stringifyExact} from '../src/shared/api/staff-client';
 import {parseJson} from '../src/shared/api/json-boundary';
 const meta={request_id:'12345678-1234-4234-8234-123456789abc',version:'migration-r02-v1'};

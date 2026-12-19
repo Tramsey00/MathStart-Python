@@ -84,14 +84,6 @@ class ReleaseStore:
     def read_catalogue(self, descriptor):
         return self.load(descriptor).index['catalogue']
 
-    def page_bytes(self, descriptor, page_id):
-        if type(page_id) is not int or not 0 < page_id < 2**63:
-            raise unavailable()
-        try:
-            return inside(inside(self.root, descriptor.release_id), f'pages/{page_id}.json').read_bytes()
-        except OSError:
-            raise unavailable() from None
-
     def load(self, descriptor):
         try:
             if (not re.fullmatch(r'[A-Za-z0-9_-]+', descriptor.release_id)

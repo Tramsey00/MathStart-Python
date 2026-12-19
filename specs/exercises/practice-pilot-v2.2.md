@@ -30,7 +30,7 @@
 
 Ручная приёмка охватывает первую и вторую ошибку, верный ответ до и после раскрытия, вторую ошибку уравнения с записью и без неё, две явные отправки одного неверного ответа, две явные отправки разных неверных ответов, повторную доставку одной ревизии, параллельную отправку из двух вкладок, восстановление раскрытия и итога после сворачивания и перезагрузки, отсутствие подтверждённого материала, формат и сбой, работу обеих тем и reduced motion. Текущие прогоны — NOT_RUN_BY_USER_REQUEST.
 
-Связанные документы — [план](../../docs/superpowers/plans/2026-11-30-practice-v2.2.md), [карточка N014](../../skills/tasks/0014-exercise-ui/SKILL.md), [Assessment](practice-assessment-v1.md), [R03](../progress/R03-progress-contract.md) и [R03A](../progress/R03A-completion-fact.md).
+Связанные документы — [план](https://github.com/Tramsey00/MathStart-Python/blob/ca3d8fdfd3ef9b6a53cb60ab577ee0b19024f1e1/docs/superpowers/plans/2026-11-30-practice-v2.2.md), [карточка N014](../../skills/tasks/0014-exercise-ui/SKILL.md), [Assessment](practice-assessment-v1.md), [R03](../progress/R03-progress-contract.md) и [R03A](../progress/R03A-completion-fact.md).
 
 
 ## Расширение v2.2 на две темы шестого класса
