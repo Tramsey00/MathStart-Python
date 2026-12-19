@@ -60,6 +60,8 @@ it('keeps the draft on failure, filters locally, saves and clears the comment', 
   mocks.write.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(reply({...topic,comment}))
     .mockResolvedValueOnce(reply(topic));
   render(account());
+  const total = await screen.findByLabelText('Сохранено тем');
+  expect(total.textContent).toBe('1');
   fireEvent.click(await screen.findByText('Добавить комментарий'));
   fireEvent.change(screen.getByRole('textbox'),{target:{value:comment}});
   click('Сохранить');
@@ -99,7 +101,7 @@ it('reconciles an out-of-date deletion without replaying the write', async () =>
     .mockResolvedValueOnce(reply({...topic,comment:'Добавлено в другой вкладке'}));
   mocks.write.mockResolvedValueOnce(new Response(null,{status:409}));
   render(account());
-  fireEvent.click(await screen.findByText('Удалить заметку'));
+  fireEvent.click(await screen.findByRole('button',{name:'Удалить заметку'}));
   await screen.findByText('Добавлено в другой вкладке');
   expect(mocks.write).toHaveBeenCalledTimes(1);
 });
@@ -107,6 +109,8 @@ it('reconciles an out-of-date deletion without replaying the write', async () =>
 it('counts Unicode code points and blocks overly long drafts', async () => {
   mocks.read.mockResolvedValueOnce(reply([topic]));
   render(account());
+  const total = await screen.findByLabelText('Сохранено тем');
+  expect(total.textContent).toBe('1');
   fireEvent.click(await screen.findByText('Добавить комментарий'));
   const field = screen.getByRole('textbox');
   const save = screen.getByRole('button',{name:'Сохранить'}) as HTMLButtonElement;
