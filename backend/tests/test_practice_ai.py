@@ -98,11 +98,13 @@ class PracticeAnalysis(unittest.TestCase):
                 result = self.check(json.dumps(self.proposal | update))
                 self.assertFalse(result['independent'])
                 self.assertEqual(result['explanation'], self.proposal['explanation'])
-        for update in (dict(extra=True), dict(explanation='Ответ 5. Проверь. Реши.'),
+        for update in (dict(explanation=None), dict(explanation='Ответ 5. Проверь. Реши.'),
                        dict(explanation='<script>'), dict(status='invalid')):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 self.check(json.dumps(self.proposal | update))
-        for raw in ('{', '[]', 'null', '{"status":1,"status":2}'):
+        for raw in ('{', '[]', 'null', '{"status":1,"status":2}',
+                    '{"status":"error_found","explanation":"Проверь знак","explanation":"Другой текст"}',
+                    '{"status":"error_found","explanation":"Проверь знак","extra":NaN}'):
             with self.assertRaises(ValueError):
                 self.check(raw)
 
@@ -196,8 +198,25 @@ class PracticeAnalysis(unittest.TestCase):
             self.assertEqual(fields['versions']['completion_tokens'], 1024)
             self.assertEqual(fields['reported_model'], 'qwen4-35b-a3b-fp8')
 
+    def test_b5c2_extra_fields_are_not_published(self):
+        text = 'Когда люди выходят, количество уменьшается. Проверь знак действия.'
+        raw = dict(status='error_found', answer_step=None, explanation=text,
+                   error_type='UNKNOWN', error_step={}, error_fragment=['bad'],
+                   title='<img src=x>', extra=dict(explanation='PRIVATE', status='unrecognized'))
+        fields = self.simulate(json.dumps(raw))
+        self.assertEqual(fields['status'], 'model_feedback')
+        self.assertEqual(fields['review'], dict(status='error_found', explanation=text, title=None,
+                                                error_step=None, error_type=None, error_fragment=None))
+        self.assertNotIn('PRIVATE', str(fields))
+        for unsafe in ('<script>alert(1)</script>', 'Ответ — пять.'):
+            self.assertEqual(self.simulate(json.dumps(raw | dict(explanation=unsafe)))['status'], 'safety_rejected')
+        repeated = '{"status":"error_found","explanation":"Проверь знак","error_type":"A","error_type":"B"}'
+        self.assertIsNone(self.check(repeated)['title'])
+        extended = '\ufeff{"status":"error_found","explanation":"Проверь знак","extra":' + '9' * 4500 + '}'
+        self.assertEqual(self.check(extended)['explanation'], 'Проверь знак')
+
     def test_rejection_statuses(self):
-        for update, expected in [({}, 'confirmed'), (dict(extra=True), 'schema_error'),
+        for update, expected in [({}, 'confirmed'), (dict(extra=True, answer_step=None), 'confirmed'),
                 (dict(error_type='UNKNOWN'), 'model_feedback'), (dict(error_step=1), 'model_feedback'),
                 (dict(explanation='Проверь знак. Правильный ответ — пять. Сверь запись.'), 'safety_rejected')]:
             fields = self.simulate(json.dumps(self.proposal | update))

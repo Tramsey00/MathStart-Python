@@ -10,7 +10,7 @@ from backend.math_validation.validators import Form, observed_rule
 from .model import RULE_TAXONOMY
 
 ROOT = Path(__file__).parent
-VERSIONS = dict(prompt='teacher-v5', schema='practice-v2', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v5')
+VERSIONS = dict(prompt='teacher-v5', schema='practice-v3', taxonomy='errors-v1', selection='topics-v3', validation='feedback-v5')
 FIELDS = {'status', 'error_type', 'error_step', 'error_fragment', 'explanation'}
 
 
@@ -174,10 +174,32 @@ class Rejected(ValueError):
         super().__init__(self.reason)
 
 
-def unique(pairs):
-    if len(dict(pairs)) != len(pairs):
-        raise Rejected('schema_error', 'duplicate_field')
-    return dict(pairs)
+def invalid_constant(_):
+    raise Rejected('invalid_json')
+
+
+def feedback_fields(raw):
+    # Keep object pairs distinct from arrays. Inspect only the root object;
+    # provider extensions (including nested metadata) never enter the review.
+    try:
+        # Only a line number can be numeric. Do not materialize huge integers
+        # in ignored fields or let them exceed Python's integer conversion limit.
+        pairs = json.loads(raw.lstrip('\ufeff'), object_pairs_hook=tuple, parse_constant=invalid_constant,
+                           parse_int=lambda token: int(token) if len(token) <= 10 else None)
+    except (json.JSONDecodeError, RecursionError):
+        raise Rejected('invalid_json') from None
+    if not isinstance(pairs, tuple):
+        raise Rejected()
+    obj = {}
+    for key, value in pairs:
+        if key not in FIELDS:
+            continue
+        if key in obj:
+            if key in ('status', 'explanation'):
+                raise Rejected('schema_error', 'duplicate_field')
+            value = None  # Ambiguous optional metadata is unusable.
+        obj[key] = value
+    return obj
 
 
 def math_text(value):
@@ -295,15 +317,10 @@ def validate(raw, types, solution, material, answer, statement, *, stages=None):
     checks = {} if stages is None else stages
     if type(raw) is not str or len(raw) > 8192:
         raise Rejected('schema_error', 'invalid_content_length')
-    try:
-        obj = json.loads(raw, object_pairs_hook=unique)
-    except (json.JSONDecodeError, RecursionError):
-        raise Rejected('invalid_json') from None
+    obj = feedback_fields(raw)
     checks['json'] = 'ok'
-    if type(obj) is not dict or not obj.keys() <= FIELDS:
-        raise Rejected()
     status = obj.get('status')
-    if status == 'unrecognized' and all(obj.get(k) is None for k in FIELDS - {'status'}):
+    if status == 'unrecognized':
         checks['schema'] = 'ok'
         return None
     explanation = obj.get('explanation')

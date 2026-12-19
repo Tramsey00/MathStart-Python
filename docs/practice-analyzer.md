@@ -104,7 +104,9 @@ safety_rejected восстановить причину или ответ мод
   invalid_content_length, invalid_explanation_length.
 - Безопасность — unsafe_markup, forbidden_content, invalid_math_format,
   answer_leak, reference_solution_leak.
-- В practice-v2 обязательны допустимый status и непустое explanation для разбора.
+- В practice-v3 обязательны допустимый status и непустое безопасное explanation для разбора.
+  Сервер извлекает только поля контракта верхнего уровня. Расширения не попадают в review.
+  Повторы status или explanation отклоняются. Повторные вспомогательные поля игнорируются.
   Для unrecognized разбора нет. Недоступный тип или неверная привязка
   отмечаются ignored в taxonomy или fragment. Старые причины отказов сохранены в истории.
 

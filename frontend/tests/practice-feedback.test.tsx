@@ -124,6 +124,9 @@ test('preserves individual prose and renders math without interpreting HTML', ()
   }}/>);
   expect(container.querySelector('img')).toBeNull();
   expect(container.querySelector('.ms-math-row')).toBeNull();
+  rerender(<PracticeFeedback analysis={{title: null, explanation: 'Проверь знак действия.'}}/>);
+  expect(container.querySelector('.practice-flow-error-type')).toBeNull();
+  expect(container.querySelector('.practice-flow-explanation')?.textContent).toBe('Проверь знак действия.');
 });
 
 test('b5a2 keeps the intermediate equality without requiring metadata', () => {
