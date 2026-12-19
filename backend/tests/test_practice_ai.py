@@ -8,7 +8,7 @@ from backend.assessment.practice_ai import run_once
 
 import httpx
 
-from backend.llm.selectel import Settings, complete, usage
+from backend.llm.selectel import Settings, complete, upper_cost, usage
 from backend.solution_analyzer.practice import categories, messages, validate
 
 
@@ -169,7 +169,8 @@ class PracticeAnalysis(unittest.TestCase):
                                  transport=httpx.MockTransport(fake)))
         self.assertEqual(len(calls), 1)
         body = json.loads(calls[0].content)
-        self.assertEqual(body, dict(model='qwen4-35b-a3b', messages=[], max_tokens=1536,
+        self.assertEqual(set(calls[0].extensions['timeout'].values()), {20})
+        self.assertEqual(body, dict(model='qwen4-35b-a3b', messages=[], max_tokens=2560,
                                     temperature=1.0, top_p=0.95, stream=False))
         self.assertEqual(calls[0].url.path, '/v1/chat/completions')
 
@@ -237,7 +238,9 @@ class PracticeAnalysis(unittest.TestCase):
 
     def test_generation_profiles(self):
         config = dict(enabled=True, budget_rub=1, api_key='fake')
-        self.assertFalse(Settings(**config, output_limit=2049).ready())
+        self.assertFalse(Settings(**config, output_limit=2561).ready())
+        self.assertTrue(Settings(**config, output_limit=2560).ready())
+        self.assertEqual(upper_cost(Settings().input_limit, Settings().output_limit), 5431296)
         self.assertFalse(Settings(**config, reasoning_mode='off').ready())
         self.assertTrue(Settings(**config, reasoning_mode='standard', output_limit=2048).ready())
         direct, _ = messages(self.context, self.solution, '7')

@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.infrastructure.http import transport as wire
 from backend.infrastructure.uow import UnitOfWork
+from backend.llm.selectel import PROVIDER_TIMEOUT
 from backend.math_validation.bank_answers import normalize
 from backend.users.rate_limits import admit_assessment_action
 from backend.users.service import receipt_digest, receipt_key
@@ -178,7 +179,7 @@ class PracticeFlow:
                 answer_check.c.attempt_id == runs.c.attempt_id).where(
                 *scope(runs, owner, version_id), *scope(answer_check, owner, version_id),
                 answer_check.c.answer_revision == answer_revision, runs.c.status == 'reserved',
-                runs.c.created_at > sa.func.now() - timedelta(seconds=12))
+                runs.c.created_at > sa.func.now() - timedelta(seconds=PROVIDER_TIMEOUT))
             return {'pending': session.scalar(active) is not None}
 
     def get(self, identity, version_id, *, checked=None, submitted=False, completion=False):

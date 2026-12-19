@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.knowledge.models import skill
 from backend.models.baseline import User
-from backend.llm.selectel import Settings, TARIFF, complete, usage
+from backend.llm.selectel import Settings, TARIFF, complete, upper_cost, usage
 from backend.solution_analyzer.practice import VERSIONS, Rejected, messages, validate
 from .ai_run import runs
 from .attempt_models import analysis_record, attempt, exposure
@@ -63,7 +63,7 @@ def reserve(db, settings, owner, vid, aid):
     now = db.scalar(sa.select(sa.func.clock_timestamp()))
     spent, recent = db.execute(sa.select(sa.func.coalesce(sa.func.sum(runs.c.reserved_units), 0),
         sa.func.count().filter(runs.c.created_at > now - timedelta(minutes=1)))).one()
-    ceiling = settings.input_limit * 204 + settings.output_limit * 816
+    ceiling = upper_cost(settings.input_limit, settings.output_limit)
     if spent + ceiling > settings.budget_rub * 10_000_000 or recent >= settings.requests_per_minute:
         return False
     return db.scalar(insert(runs).values(user_id=owner, version_id=vid, attempt_id=aid, created_at=now,

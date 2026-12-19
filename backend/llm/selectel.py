@@ -7,6 +7,8 @@ from pathlib import Path
 import httpx
 
 PRIVATE = Path(__file__).resolve().parents[2] / 'var/local/team/selectel.json'
+MAX_OUTPUT = 2560
+PROVIDER_TIMEOUT = 20
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class Settings:
     budget_rub: int = 0
     requests_per_minute: int = 3
     input_limit: int = 16384
-    output_limit: int = 1536
+    output_limit: int = MAX_OUTPUT
     reasoning_mode: str = 'direct'
     temperature: float = 1.0
     top_p: float = 0.95
@@ -31,7 +33,7 @@ class Settings:
                 and self.reasoning_mode in ('direct', 'standard')
                 and type(self.temperature) in (float, int) and 0 <= self.temperature <= 2
                 and type(self.top_p) in (float, int) and 0 < self.top_p <= 1
-                and type(self.output_limit) is int and 1 <= self.output_limit <= 2048
+                and type(self.output_limit) is int and 1 <= self.output_limit <= MAX_OUTPUT
                 and self.base_url == 'https://api.tf.selcloud.ru/v1'
                 and isinstance(self.model, str) and 0 < len(self.model) <= 128
                 and all(type(n) is int and 0 < n <= 1_000_000 for n in (
@@ -46,6 +48,10 @@ class Settings:
 TARIFF = 'selectel-2026-12-v1'
 
 
+def upper_cost(prompt, output):
+    return 204 * prompt + 816 * output
+
+
 def usage(raw):
     prompt, output = raw['prompt_tokens'], raw['completion_tokens']
     cached = (raw.get('prompt_tokens_details') or {}).get('cached_tokens')
@@ -55,7 +61,7 @@ def usage(raw):
         raise ValueError
     if (cached or 0) > prompt or (reasoning or 0) > output or raw.get('total_tokens', prompt + output) != prompt + output:
         raise ValueError
-    upper = 204 * prompt + 816 * output
+    upper = upper_cost(prompt, output)
     return dict(input_tokens=prompt, output_tokens=output, cached_tokens=cached, reasoning_tokens=reasoning,
                 cost_units=None if cached is None else upper - 153 * cached, reserved_units=upper - 153 * (cached or 0))
 
@@ -63,9 +69,9 @@ def usage(raw):
 async def complete(settings, messages, *, transport=None):
     if not settings.ready():
         raise ValueError
-    async with asyncio.timeout(12):
+    async with asyncio.timeout(PROVIDER_TIMEOUT):
         async with httpx.AsyncClient(transport=transport or httpx.AsyncHTTPTransport(retries=0, trust_env=False),
-                                     timeout=12, trust_env=False, follow_redirects=False) as client:
+                                     timeout=PROVIDER_TIMEOUT, trust_env=False, follow_redirects=False) as client:
             async with client.stream('POST', settings.base_url + '/chat/completions',
                     headers={'Authorization': 'Bearer ' + settings.api_key},
                     json={'model': settings.model, 'messages': messages,

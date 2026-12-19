@@ -338,9 +338,10 @@ export function PracticeFlowEditor({
     setChecking(check?.kind ?? 'load');
     setProblem(null);
     const lifetimeSignal = lifetime.current.signal;
-    const signal = AbortSignal.any([lifetimeSignal, AbortSignal.timeout(25_000)]);
+    // Allow time for authentication, assessment and persistence around the 20s provider deadline.
     const revision = !diagnostic && staged && check?.kind === 'assess' && check.body.solution
       ? check.body.answer_revision : undefined;
+    const signal = AbortSignal.any([lifetimeSignal, AbortSignal.timeout(revision === undefined ? 25_000 : 35_000)]);
     let active = check;
     if (check) retries.current[check.kind] = check;
     let focusAnswer = false;
