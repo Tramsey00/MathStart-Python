@@ -5,13 +5,13 @@ import {confirmRemoval, NoteConflict, useNotes, writeNote} from './notes';
 import './lesson-bookmark.css';
 
 const add = 'Добавить в заметки';
-const icon = <IdentityIcon name="bookmark"/>;
+const icon = <><IdentityIcon name="bookmark"/><span>Заметка</span></>;
 
 export function LessonBookmark({slug,path}:{slug:string; path:string}) {
   const {user,status,refresh} = useSession();
   if (status === 'checking') return <span className="lesson-bookmark" aria-busy="true">{icon}</span>;
   if (status === 'error') return <button type="button" className="lesson-bookmark" onClick={() => void refresh()}
-    title="Повторить проверку входа" aria-label="Повторить проверку входа">{icon}!</button>;
+    title="Повторить проверку входа" aria-label="Повторить проверку входа"><IdentityIcon name="bookmark"/><span>Повторить</span></button>;
   if (!user) {
     const href = '/auth?mode=login&return=';
     return <a className="lesson-bookmark" title={add} aria-label="Войти, чтобы добавить в заметки"

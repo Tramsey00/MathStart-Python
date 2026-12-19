@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import './lesson-shell.css';
 import { OrbitHeader } from '../ui/orbit-header';
 
@@ -35,7 +35,19 @@ export function LessonPageShell({ children, brand, contents, catalogueHref, mate
   homeHref?: string;
   gradeLinks: readonly GradeLink[];
 }) {
-  return <div className="lesson-page-shell">
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The signed-in mobile header can wrap to two rows.
+    const page = shell.current;
+    const header = page?.querySelector('.orbit-header-only');
+    if (!page || !header || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      page.style.setProperty('--lesson-header-height', `${header.getBoundingClientRect().height}px`);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="lesson-page-shell" ref={shell}>
     <a className="skip-link" href="#lesson-content">К тексту урока</a>
     <OrbitHeader catalogueHref={catalogueHref} dark={dark} onTheme={onTheme}/>
     {contents}

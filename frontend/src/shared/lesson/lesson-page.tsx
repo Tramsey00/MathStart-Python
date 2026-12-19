@@ -24,10 +24,11 @@ export function LessonPage({ document: lesson, navigation, gradeLinks, section, 
   const hasPractice = result?.state === 'ready' ? result.available : Boolean(result);
   const sections = useMemo(() => hasPractice ? [...lesson.sections, { ...practiceSection, id: sectionId }] : lesson.sections,
     [hasPractice, lesson.sections, sectionId]);
-  return <LessonPageShell brand={<Brand/>} contents={<LessonContents sections={sections} title={lesson.title} catalogueHref={section?.href ?? catalogueHref}/>}
+  return <LessonPageShell brand={<Brand/>} contents={<LessonContents bookmark={path && <LessonBookmark slug={lesson.slug} path={path}/>}
+    sections={sections} title={lesson.title} catalogueHref={section?.href ?? catalogueHref}/>}
     catalogueHref="/materials" materialsHref="/materials" accountHref="/account/" gradeLinks={gradeLinks}
     dark={dark} onTheme={() => setDark(value => !value)}>
-    <LessonHeading action={path && <LessonBookmark slug={lesson.slug} path={path}/>}
+    <LessonHeading
       breadcrumbs={[{ label: lesson.grade.replace('-klass', ' класс'), href: `/materials?grade=${lesson.grade}` },
       { label: materialSubjectLabel(lesson.subject), href: catalogueHref }, { label: section?.title ?? lesson.section }]} title={lesson.title} subtitle={lesson.subtitle}/>
     <noscript><p>Для изменения графика и управления содержанием включите JavaScript. Все объяснения и решения доступны ниже.</p></noscript>
