@@ -68,6 +68,7 @@ def install_practice_flow(app, identity_service, flow):
         ('POST', 'answer/', 'check_practice_answer', 'answer', 'PracticeAnswerRequest'),
         ('POST', 'solution/', 'check_practice_solution', 'solution', 'PracticeReviewRequest'),
         ('GET', 'submitted/', 'get_submitted_practice', None, None),
+        ('GET', 'submitted/analysis/', 'get_practice_analysis', 'analysis', None),
         ('GET', 'submitted/completion/', 'get_practice_pilot_completion', 'completion', None),
         ('POST', 'submitted/answer/', 'submit_practice_answer_snapshot', 'answer', 'PracticeAnswerSnapshotRequest'),
         ('POST', 'submitted/solution/', 'submit_practice_solution_snapshot', 'solution', 'PracticeReviewSnapshotRequest'),
@@ -83,12 +84,26 @@ def install_practice_flow(app, identity_service, flow):
             if config is None:
                 raise wire.invalid()
             operation, schema, submitted = config
-            wire.singleton_query(request.query_params, set())
+            params = wire.singleton_query(request.query_params,
+                {'attempt_id', 'answer_revision'} if operation == 'analysis' else set())
             version_id = identifier(request.path_params['version_id'])
             expected_owner = request.headers.get('X-Practice-Owner')
             if submitted and (expected_owner is not None or operation == 'completion'):
                 if expected_owner != str(identity.user_id):
                     raise wire.authentication_required()
+            if operation == 'analysis':
+                if len(params) != 1:
+                    raise wire.invalid()
+                if 'attempt_id' in params:
+                    params['attempt_id'] = identifier(params['attempt_id'])
+                else:
+                    revision = params['answer_revision']
+                    if not (revision.isascii() and revision.isdigit() and len(revision) <= 10
+                            and int(revision) <= 2147483646):
+                        raise wire.invalid()
+                    params['answer_revision'] = int(revision)
+                data = await run_in_threadpool(flow.analysis, identity, version_id, **params)
+                return wire.success(request, data, schema='PracticeAnalysisResponse')
             if operation == 'completion':
                 data = await run_in_threadpool(flow.get, identity, version_id, completion=True)
                 return wire.success(request, data, schema='PracticeCompletionResponse')

@@ -289,40 +289,103 @@
 }
 
 .practice-flow-analysis {
+  --analysis-blue: var(--lesson-accent-text, var(--primary));
   min-width: 0;
-  margin-inline: var(--practice-flow-inset, 0);
-  padding: 1rem var(--practice-solution-inset, 0) 0.5rem;
-  border-block-start: 1px solid var(--lesson-divider);
-  color: var(--lesson-ink);
+  margin: 0.5rem var(--practice-flow-inset, 0) 0.25rem;
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+  border: 1px solid color-mix(in oklch, var(--analysis-blue) 19%, transparent);
+  border-radius: calc(var(--radius) * 2);
+  background: color-mix(in oklch, var(--analysis-blue) 5%, transparent);
+  color: var(--lesson-ink, var(--foreground));
   font-size: 1rem;
-  line-height: 1.65;
+  line-height: 1.7;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
-.practice-flow-analysis h4 {
+.practice-flow-analysis h4,
+.practice-analysis-pending {
+  display: flex;
+  align-items: center;
   margin: 0;
+  min-height: 1.625rem;
   font-size: 1.0625rem;
-  line-height: 1.4;
   font-weight: 600;
+  line-height: 1.4;
 }
 
-.practice-flow-analysis p {
-  max-width: 68ch;
-  margin: 0.625rem 0 0;
+.practice-flow-analysis h4 svg {
+  flex: none;
+  margin-right: 0.5rem;
+  color: var(--analysis-blue);
 }
 
 .practice-flow-analysis .practice-flow-error-type {
-  margin-top: 0.25rem;
-  color: var(--lesson-accent-text);
+  display: inline-block;
+  max-width: 100%;
+  margin: 0.625rem 0 0;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--analysis-blue) 9%, transparent);
+  color: color-mix(in oklch, var(--analysis-blue) 84%, currentColor);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.practice-flow-analysis .practice-flow-explanation p {
+  max-width: 68ch;
+  margin: 0.625rem 0 0;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.attempt-detail .practice-flow-analysis {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  font-size: inherit;
+}
+
+.attempt-detail .practice-flow-analysis h4 { font-size: 1rem; }
+
+.practice-analysis-pending {
+  display: block;
+  color: var(--analysis-blue);
   font-size: 0.9375rem;
-  font-weight: 500;
+}
+
+.practice-analysis-pending i {
+  display: inline-block;
+  width: 0.35em;
+  font-style: normal;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .practice-flow-analysis { margin-inline: 0; font-size: 0.9375rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .practice-flow-analysis {
-    animation: practice-analysis-in 180ms ease-out;
+  .practice-flow-analysis,
+  .practice-flow-analysis > .practice-analysis-content {
+    animation: practice-analysis-in 240ms ease-out;
   }
+  .practice-analysis-content {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 240ms ease-out;
+  }
+  .practice-analysis-content > div { min-height: 0; overflow: hidden; }
+  @starting-style {
+    .practice-analysis-content { grid-template-rows: 0fr; }
+  }
+  .practice-analysis-pending i { animation: practice-analysis-dot 1.2s ease-in-out infinite; }
+  .practice-analysis-pending i:nth-child(2) { animation-delay: 150ms; }
+  .practice-analysis-pending i:nth-child(3) { animation-delay: 300ms; }
+}
+
+@keyframes practice-analysis-dot {
+  0%, 60%, 100% { opacity: 0.35; }
+  30% { opacity: 1; }
 }
 
 @keyframes practice-analysis-in {

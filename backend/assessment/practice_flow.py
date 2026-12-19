@@ -1,4 +1,5 @@
 """Version-bound answer checks, explicit reveal and optional post-commit analysis."""
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -162,6 +163,23 @@ class PracticeFlow:
             and solution and solution.answer_revision == exact.answer_revision else None,
             **({'diagnosis_target': str(exact.id), 'answer_help': diagnostic} if diagnostic is not None else {}),
         }
+
+    def analysis(self, identity, version_id, *, attempt_id=None, answer_revision=None):
+        """Only read the caller's saved review or current reservation, never invoke the provider."""
+        with UnitOfWork(self.attempts.engine) as uow:
+            session = uow.session
+            owner = self.attempts.current(session, identity)
+            if attempt_id is not None:
+                review = session.scalar(sa.select(runs.c.review).where(
+                    *scope(runs, owner, version_id), runs.c.attempt_id == attempt_id,
+                    runs.c.status.in_(('confirmed', 'model_feedback'))))
+                return {'analysis': {k: review.get(k) for k in ('title', 'explanation')} if review else None}
+            active = sa.select(runs.c.attempt_id).join(answer_check,
+                answer_check.c.attempt_id == runs.c.attempt_id).where(
+                *scope(runs, owner, version_id), *scope(answer_check, owner, version_id),
+                answer_check.c.answer_revision == answer_revision, runs.c.status == 'reserved',
+                runs.c.created_at > sa.func.now() - timedelta(seconds=12))
+            return {'pending': session.scalar(active) is not None}
 
     def get(self, identity, version_id, *, checked=None, submitted=False, completion=False):
         with UnitOfWork(self.attempts.engine) as uow:

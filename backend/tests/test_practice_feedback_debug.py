@@ -191,6 +191,50 @@ class FeedbackTests(unittest.TestCase):
         with self.assertRaises(Rejected):
             check(text)
 
+    def test_analysis_read_is_scoped_and_never_calls_provider(self):
+        from datetime import datetime, timezone
+        import sqlalchemy as sa
+        from backend.assessment.practice_flow import PracticeFlow, answer_check, runs
+        from backend.infrastructure.http.contracts import validate as validate_wire
+
+        engine = sa.create_engine('sqlite://')
+        self.addCleanup(engine.dispose)
+        runs.create(engine)
+        answer_check.create(engine)
+        flow = PracticeFlow(Mock(engine=engine), None)
+        flow.attempts.current.return_value = 7
+        vid, aid = uuid4(), uuid4()
+        meta = dict(version='http-v1', request_id=str(uuid4()))
+        scope = dict(user_id=7, version_id=vid, attempt_id=aid)
+        with engine.begin() as db:
+            db.execute(answer_check.insert().values(**scope, answer_revision=3))
+            db.execute(runs.insert().values(**scope, status='reserved', model='fake', versions={},
+                                           reserved_units=1, created_at=datetime.now(timezone.utc)))
+        def read(**kwargs):
+            data = flow.analysis(None, vid, **kwargs)
+            validate_wire(dict(data=data, meta=meta), 'PracticeAnalysisResponse')
+            return data
+        with patch.object(practice_ai, 'complete') as provider:
+            self.assertEqual(read(answer_revision=3), {'pending': True})
+            self.assertEqual(read(answer_revision=2), {'pending': False})
+            self.assertEqual(read(attempt_id=aid), {'analysis': None})
+            text = 'Проверь знак перед произведением. ' * 45
+            review = self.check(explanation=text, error_type='unknown', error_step=None)
+            review.pop('independent')
+            state = dict(answer_revision=3, solution_revision=0, answer='8', answer_result='WRONG',
+                         solution=dict(version=1, paragraphs=[]), confirmation_id=None, solution_result=None,
+                         analysis=review)
+            validate_wire(dict(data=state, meta=meta), 'PracticeStateResponse')
+            with engine.begin() as db:
+                db.execute(runs.update().values(status='model_feedback', review=review))
+            self.assertEqual(read(answer_revision=3), {'pending': False})
+            self.assertEqual(read(attempt_id=aid), {'analysis': dict(title=None, explanation=text)})
+            self.assertIsNone(read(attempt_id=uuid4())['analysis'])
+            self.assertIsNone(flow.analysis(None, uuid4(), attempt_id=aid)['analysis'])
+            flow.attempts.current.return_value = 8
+            self.assertIsNone(read(attempt_id=aid)['analysis'])
+            provider.assert_not_called()
+
     def test_owner_gate(self):
         db = Mock()
         db.scalar.return_value = 'synthetic'

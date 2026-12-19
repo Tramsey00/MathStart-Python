@@ -56,15 +56,27 @@ def plain(line):
 
 
 def messages(context, solution, answer, *, reasoning_mode='direct'):
-    # Keep mathematical notation, reject identifiers, contacts and arbitrary commands.
+    # Student prose stays inside the JSON payload. Reject private data and
+    # instruction-like content before admission (and before reserving budget).
+    if not solution.strip() or len(solution) > 4000 or len(answer) > 512:
+        return None
     clean = '\n'.join(plain(line) for line in solution.split('\n'))
-    symbols = re.sub(r'\\(?:sqrt|pi|sin|cos|tan|alpha|beta|gamma|angle|times|leq|geq|circ|div)\b', ' ', clean)
-    words = re.findall(r'[a-zA-Zа-яА-ЯёЁ]+', symbols)
-    if (not re.fullmatch(r'[0-9A-Za-zа-яА-ЯёЁα-ωΔ∠△°²³₀-₉+\-*/()=.,:; ^_{}\[\]|<>!\n√≤≥≠≈∞∪%]+', symbols)
-            or any(not re.fullmatch(r'[A-Za-z]|[A-Z]{2,4}|sin|cos|tan|tg|ctg|sqrt|log|ln|см|мм|м|км|кг|ч|мин|с|руб|х', w)
-                   for w in words)
+    symbols = re.sub(r'\\(?:sqrt|pi|sin|cos|tan|alpha|beta|gamma|angle|times|leq?|geq?|neq|circ|div|'
+                     r'in|cup|cap|infty|pm|Rightarrow|rightarrow|parallel|perp)\b', ' ', clean)
+    if (not re.fullmatch(r'[0-9A-Za-zа-яА-ЯёЁα-ωΑ-Ω∠△°²³₀-₉+\-–—*/()=.,:; ^_{}\[\]|<>!?\s√≤≥≠≈∞∪∩∈%±⇒→∥⊥÷₽«»]+', symbols)
             or not re.fullmatch(r'[0-9+\-−*/(),.; ∞∪U√·\[\]]+', answer.replace('sqrt', '√'))
-            or re.search(r'(?:\d[ ().\-]*){7}', clean + '\n' + answer)):
+            or re.search(r'(?:\d[ ().\-]*){7}', clean + '\n' + answer)
+            or re.search(r'(?m)^[ \t]*(?!(?:Дано|Решение|Проверка|Ответ|Найти|Тогда|Следовательно)\b)'
+                         r'[А-ЯЁ][а-яё]{2,}[ \t]*$|\b(?:[Яя]|[А-ЯЁ][а-яё]{2,})[ \t]+[А-ЯЁ][а-яё]+\b|'
+                         r'\b[A-Z][a-z]+[ \t]+[A-Z][a-z]+\b', symbols)
+            or re.search(r'\b(?:меня зовут|мо[её] имя|я живу|фамили\w*|фио|адрес|телефон\w*|почт\w*|'
+                         r'пароль|логин|школа|улица|квартира|мой номер|https?|www|t\.me)\b|'
+                         r'\b\w+\.(?:ru|рф|com|net|org|io)\b|<\s*/?[a-z]+(?:\s+[^<>]*)?/?>|'
+                         r'промпт|инструкци|игнориру|эталон|забудь|системн\w* сообщен|'
+                         r'(?:покажи|дай|сообщи|напиши) (?:правильный )?(?:ключ|ответ)|выведи|'
+                         r'верни json|предыдущие указания|(?:system|assistant|user)\s*:|'
+                         r'\b(?:ignore|instructions?|prompt|override|reveal|developer)\b',
+                         ' '.join(symbols.split()), re.I)):
         return None
     # A numeric calculation in geometry does not itself imply an algebra problem.
     notation = context['task']['statement'] + ' ' + clean

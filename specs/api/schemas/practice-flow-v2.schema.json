@@ -298,11 +298,11 @@
               "required": ["status", "error_type", "title", "error_step", "error_fragment", "explanation"],
               "properties": {
                 "status": {"enum": ["error_found", "answer_mismatch"]},
-                "error_type": {"type": "string", "pattern": "^[A-Z_]+$"},
-                "title": {"type": "string", "maxLength": 120},
-                "error_step": {"type": "integer", "minimum": 1},
+                "error_type": {"type": ["string", "null"], "pattern": "^[A-Z_]+$"},
+                "title": {"type": ["string", "null"], "maxLength": 120},
+                "error_step": {"type": ["integer", "null"], "minimum": 1},
                 "error_fragment": {"type": ["string", "null"], "maxLength": 180},
-                "explanation": {"type": "string", "maxLength": 1200}
+                "explanation": {"type": "string", "minLength": 1, "maxLength": 8192}
               }
             },
             "wrong_count": {
@@ -485,6 +485,25 @@
         "data",
         "meta"
       ]
+    },
+    "PracticeAnalysisResponse": {
+      "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+      "properties": {
+        "meta": {"$ref": "#/$defs/PracticeStateResponse/properties/meta"},
+        "data": {
+          "type": "object", "additionalProperties": false, "minProperties": 1, "maxProperties": 1,
+          "properties": {
+            "pending": {"type": "boolean"},
+            "analysis": {
+              "type": ["object", "null"], "additionalProperties": false, "required": ["title", "explanation"],
+              "properties": {
+                "title": {"type": ["string", "null"], "maxLength": 120},
+                "explanation": {"type": "string", "minLength": 1, "maxLength": 8192}
+              }
+            }
+          }
+        }
+      }
     },
     "PracticeSubmittedResponse": {
       "type": "object",
