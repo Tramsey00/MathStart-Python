@@ -41,7 +41,7 @@ export function OrbitGeometry() {
         };
     }, []);
 
-    return <svg className="orbit-artwork-svg" data-pending={ready === null} viewBox="-100 -100 1500 850" fill="none" aria-hidden="true" focusable="false">
+    return <svg className="orbit-artwork-svg" viewBox="-100 -100 1500 850" fill="none" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="orbit-impulse">
                 <stop stopColor="var(--pulse-ice)" stopOpacity="0" />
@@ -53,8 +53,10 @@ export function OrbitGeometry() {
         </defs>
         <ellipse className="orbit-hit-area" cx="0" cy="0" rx="680" ry="330" transform="translate(715 335) rotate(-26)" fill="transparent" />
         <g className="orbit-field"><g transform="translate(715 335) rotate(-26)">
-            <g className="orbit-fallback" visibility={ready === false ? 'visible' : 'hidden'}>
-                <path d={path} className="orbit-line" />
+            <g className="orbit-fallback" visibility={ready ? 'hidden' : 'visible'}>
+                <defs><path id="orbit-static" d={path}/></defs>
+                <use href="#orbit-static" className="orbit-line" />
+                <use href="#orbit-static" className="orbit-glint" />
                 {majorPaths.map(segment => <path key={segment} d={segment} className="orbit-line orbit-line-major" />)}
             </g>
             <foreignObject x="-640" y="-290" width="1280" height="580" pointerEvents="none" visibility={ready ? 'visible' : 'hidden'}>

@@ -1,11 +1,20 @@
-/* Static HTML keeps the same curve when scripts are disabled. */
-.orbit-artwork-svg[data-pending=true] { opacity: 0 }
-@media (scripting: none) {
-    .orbit-artwork-svg[data-pending=true] { opacity: 1 }
-    .orbit-artwork-svg .orbit-fallback { visibility: visible }
+/* Same centreline and diameter as TubeGeometry, present before hydration. */
+.orbit-home .orbit-fallback { --tube: 7.3px; --edge: #2960c6; --shine: #c6f4ff }
+[data-theme=dark] .orbit-home .orbit-fallback { --edge: #548beb; --shine: #addefa }
+.orbit-home .orbit-fallback .orbit-line {
+    stroke: var(--edge);
+    stroke-linecap: round;
+    stroke-width: var(--tube);
+    opacity: .58;
 }
-@media (prefers-reduced-motion: no-preference) {
-    .orbit-artwork-svg { transition: opacity 180ms ease-out }
+.orbit-home .orbit-fallback .orbit-glint {
+    stroke: var(--shine);
+    stroke-width: 3.8px;
+    opacity: .68;
+}
+.orbit-home .orbit-fallback .orbit-line-major { opacity: .13 }
+@media (max-width: 760px) {
+    .orbit-home .orbit-fallback { --tube: 8.2px }
 }
 
 .orbit-artwork-svg {
