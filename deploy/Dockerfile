@@ -24,6 +24,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY frontend /app/frontend
 COPY static /app/static
+COPY site_content/material-routes.json site_content/material-subjects.json /app/site_content/
 RUN npm --prefix frontend ci --maxsockets=1 --no-audit --no-fund \
     && mkdir -p frontend/.cache frontend/build && chown -R mathstart:mathstart frontend
 USER mathstart
@@ -49,9 +50,11 @@ WORKDIR /workspace
 ENTRYPOINT ["python", "/workspace/scripts/container_dev.py"]
 
 FROM python-runtime AS api
-RUN mkdir -p /app/var/local/team
-COPY frontend/__init__.py frontend/rendering.py /app/frontend/
+RUN mkdir -p /app/var/local/team /runtime/releases /runtime/frontend \
+    && chown mathstart:mathstart /runtime/releases /runtime/frontend
+COPY frontend/__init__.py frontend/rendering.py frontend/public_design.py /app/frontend/
 USER mathstart
+RUN python -c "from frontend.public_design import VERSION, public_catalogue, public_design_kind, public_design_is_rendered; from frontend.rendering import PublicRenderer"
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD ["python", "-m", "backend.health"]
