@@ -31,10 +31,10 @@ def assisted_rows():
     return public_rows().where(version.c.mode == 'FINAL_ANSWER', version.c.schema_code.in_(schemas))
 
 
-def assisted_topic_slugs(session, release):
+def assisted_topic_slugs(session, catalogue):
     query = assisted_rows().with_only_columns(content_page.c.id, content_page.c.slug).distinct()
     published = set(session.execute(query).tuples())
-    return sorted(topic['slug'] for topic in release.index['catalogue']['topics']
+    return sorted(topic['slug'] for topic in catalogue['topics']
                   if (topic['id'], topic['slug']) in published)
 
 

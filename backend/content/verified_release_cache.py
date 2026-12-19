@@ -36,6 +36,10 @@ class VerifiedReleaseStore(ReleaseStore):
     def load(self, descriptor):
         return deepcopy(self._verified_release(descriptor))
 
+    def read_catalogue(self, descriptor):
+        # Keep full verification, but never copy the lesson trees for a listing.
+        return deepcopy(self._verified_release(descriptor).index['catalogue'])
+
     def read_page(self, descriptor, slug):
         return deepcopy(self._verified_release(descriptor).page(slug))
 

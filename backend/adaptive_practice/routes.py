@@ -154,13 +154,16 @@ def transition(db, owner, catalogue, command, *, dashboard=False):
                 diagnostic=present(db, owner, bank, diagnostic) if diagnostic is not run else None)
 
 
-def install(app, service):
+def install(app, service, catalogue):
     training.install(app, service)
 
     def execute(identity, command, dashboard):
         with UnitOfWork(service.engine) as uow:
+            # Never wait for publication files with the session row locked.
+            topics = catalogue(uow)
+            lock_owner(uow.session, identity.user_id)
             owner = service.current(uow.session, identity)
-            data = transition(uow.session, owner, service.public_release(uow).index['catalogue'], command, dashboard=dashboard)
+            data = transition(uow.session, owner, topics, command, dashboard=dashboard)
             uow.commit()
             return data
 

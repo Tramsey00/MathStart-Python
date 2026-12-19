@@ -42,6 +42,14 @@ class VerifiedReleaseCacheTests(unittest.TestCase):
                     path.write_bytes(original)
                 self.assertEqual(self.store.load(self.descriptor).descriptor, self.descriptor)
 
+    def test_catalogue_is_private_and_verifies_even_unrelated_assets(self):
+        catalogue = self.store.read_catalogue(self.descriptor)
+        catalogue['topics'].clear()
+        self.assertEqual(len(self.store.read_catalogue(self.descriptor)['topics']), 1)
+        (self.root / 'assets/theme.css').write_bytes(b'changed')
+        with self.assertRaises(APIError):
+            self.store.read_catalogue(self.descriptor)
+
     def test_cached_objects_never_escape_as_shared_mutable_state(self):
         first = self.store.load(self.descriptor)
         first.pages[302]['title'] = 'Untrusted caller edit'
