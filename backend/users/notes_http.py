@@ -38,7 +38,9 @@ def install(app, identity, catalogue):
     def execute(auth, slug, method, comment):
         with UnitOfWork(identity.engine) as uow:
             published = catalogue(uow)
-            user = uow.session.get(User, auth.user_id)
+            # Match Identity lock order before the note FK checks its owner.
+            lock = None if method == 'GET' else {'key_share': True}
+            user = uow.session.get(User, auth.user_id, with_for_update=lock)
             if user is None or not user.is_active:
                 raise wire.authentication_required()
             validate_current(uow.session, auth, user, security.keys, lock=method != 'GET')
