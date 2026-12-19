@@ -1,3 +1,4 @@
+import {safeRead} from '../../shared/api/safe-read';
 import { useEffect, useState } from 'react';
 import bankTopics from './bank-topics.json';
 import { parseJson } from '../../shared/api/json-boundary';
@@ -19,17 +20,19 @@ export function useLessonBank(slug: string | undefined) {
   const { user, status } = useSession();
   const owner = user ? String(user.id) : null;
   const [retry, setRetry] = useState(0);
-  const [loaded, setLoaded] = useState<{ slug: string; owner: string | null; result: LoadState }>();
+  const [loaded, setLoaded] = useState<{ slug: string; owner: string | null; retry: number; result: LoadState }>();
   useEffect(() => {
     if (!slug || !bankTopics.includes(slug) || status !== 'ready') return;
     const controller = new AbortController();
     void readBank(slug, controller.signal, owner).then(result => {
-      if (!controller.signal.aborted) setLoaded({ slug, owner, result });
+      if (!controller.signal.aborted) setLoaded({ slug, owner, retry, result });
     });
     return () => controller.abort();
   }, [slug, owner, status, retry]);
-  const result = status === 'ready' && loaded && loaded.slug === slug && loaded.owner === owner
-    ? loaded.result : undefined;
+  const result: LoadState | undefined = !slug || !bankTopics.includes(slug) ? undefined
+    : status === 'error' ? { state: 'error' }
+    : status === 'ready' && loaded?.slug === slug && loaded.owner === owner && loaded.retry === retry
+      ? loaded.result : { state: 'loading' };
   return { result, reload: () => setRetry(value => value + 1) };
 }
 
@@ -66,7 +69,7 @@ export function LessonPractice({ slug, path, sectionId, result, reload }: {
     {status === 'checking' && <p role="status">Проверяем вход…</p>}
     {status === 'error' && <div className="practice-recovery">
       <p role="status">Не удалось проверить вход.</p>
-      <Button onClick={() => void refresh()}>Попробовать снова</Button>
+      <Button onClick={() => void refresh()}>Повторить</Button>
     </div>}
     {status === 'ready' && !user && <div className="practice-gate">
       <span className="practice-gate-icon" aria-hidden="true"><IdentityIcon name="lock"/></span>
@@ -98,10 +101,10 @@ async function readBank(slug: string, signal: AbortSignal, owner: string | null)
     do {
       const params = new URLSearchParams({ page_size: '20' });
       if (cursor) params.set('cursor', cursor);
-      const response = await fetch('/api/v1/topics/' + encodeURIComponent(slug) + '/exercises/?' + params, {
+      const response = await safeRead('/api/v1/topics/' + encodeURIComponent(slug) + '/exercises/?' + params, {
         credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         headers: { Accept: 'application/json', ...(owner ? { 'X-Practice-Owner': owner } : {}) },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
+        signal,
       });
       if (response.status === 401) return { state: 'unauthorized' };
       if (!response.ok || !/^application\/json(?:\s*;.*)?$/i.test(response.headers.get('Content-Type') ?? '')) return { state: 'error' };
@@ -173,7 +176,7 @@ function ExerciseList({ owner, slug, selected, choose, path, onSessionChange, se
   if (result.state === 'unsupported') return <p role="status">Эта версия заданий пока недоступна на странице урока.</p>;
   if (result.state !== 'ready') return <div className="practice-recovery">
     <p role="status">Не удалось загрузить задания.</p>
-    <Button onClick={reload}>Попробовать снова</Button>
+    <Button onClick={reload}>Повторить</Button>
   </div>;
   const visible = owner ? [...result.exercises].sort((a, b) =>
     isRetryPractice(a) && isRetryPractice(b)

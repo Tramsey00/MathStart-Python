@@ -1,3 +1,4 @@
+import {safeRead} from './safe-read';
 import {attemptOperations,type AttemptContracts} from './generated/attempt-contracts';
 import * as validators from './generated/attempt-validators.mjs';
 import {createApiClient} from './client';
@@ -64,8 +65,8 @@ export function createAttemptClient(fetcher:Fetcher=globalThis.fetch.bind(global
       if(options.signal?.aborted)return fail('CANCELLED');
       if(config.receipt)headers['Idempotency-Key']=options.idempotencyKey!;
       sent=mutation;
-      const response=await fetcher(path,{method:config.method,credentials:'same-origin',cache:'no-store',
-        redirect:'error',headers,...(body===undefined?{}:{body}),...(options.signal?{signal:options.signal}:{})});
+      const response=await safeRead(path,{method:config.method,credentials:'same-origin',cache:'no-store',
+        redirect:'error',headers,...(body===undefined?{}:{body}),...(options.signal?{signal:options.signal}:{})},fetcher);
       const outcome=mutation?'unknown':'not-sent';
       if(response.redirected||!/^application\/json(?:\s*;.*)?$/i.test(response.headers.get('Content-Type')??''))return fail('INVALID_RESPONSE',response.status,outcome);
       const bytes=await response.arrayBuffer();

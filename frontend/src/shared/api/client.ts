@@ -1,3 +1,4 @@
+import {safeRead} from './safe-read';
 import {accountOperations,type AccountContracts} from './account-contracts';
 import { identityOperations as baselineOperations } from "./generated/identity-operations";
 import type { IdentityContracts as BaselineContracts } from "./generated/identity-contracts";
@@ -80,8 +81,8 @@ export function createApiClient(fetcher:Fetcher = globalThis.fetch.bind(globalTh
       if(csrf!==undefined)headers["X-CSRFToken"]=csrf;
       if(cfg.receipt)headers["Idempotency-Key"]=idempotencyKey!;
       if(cfg.method!=="GET")sent=true;
-      const response=await fetcher(url,{method:cfg.method,headers,credentials:"same-origin",cache:"no-store",
-        redirect:"error",signal:controller.signal,...(requestBody===undefined?{}:{body:requestBody})});
+      const response=await safeRead(url,{method:cfg.method,headers,credentials:"same-origin",cache:"no-store",
+        redirect:"error",signal:controller.signal,...(requestBody===undefined?{}:{body:requestBody})},fetcher);
       if(controller.signal.aborted)return error("CANCELLED",null,outcome());
       const validate=(cfg.responses as Record<number,((value:unknown)=>boolean)>)[response.status];
       if(response.redirected || !validate || !/^application\/json(?:\s*;\s*charset\s*=\s*"?utf-8"?)?\s*$/i.test(response.headers.get("Content-Type")??""))

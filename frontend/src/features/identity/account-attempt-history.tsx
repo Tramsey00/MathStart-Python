@@ -1,3 +1,4 @@
+import {safeRead} from '../../shared/api/safe-read';
 import {AccountDisclosure} from './account-disclosure';
 import {useCallback, useEffect, useState, type ReactNode} from 'react';
 import {Link} from 'react-router';
@@ -50,7 +51,7 @@ function SavedAnalysis({id, version, analysis, onLoad}: {
   useEffect(() => {
     const controller = new AbortController();
     const path = '/api/v1/practice/' + encodeURIComponent(version) + '/submitted/analysis/?attempt_id=' + encodeURIComponent(id);
-    void fetch(path, {signal: controller.signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error'})
+    void safeRead(path, {signal: controller.signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error'})
       .then(response => response.ok ? response.json() : null)
       .then(body => {
         if (!controller.signal.aborted && typeof body?.data?.analysis?.explanation === 'string') {
