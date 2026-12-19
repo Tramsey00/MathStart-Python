@@ -33,6 +33,7 @@ TARGET_SOURCES = {
     'TARGET_0009': 'v01_0009',
     'TARGET_0010': 'v01_0010',
     'TARGET_0011': 'v01_0011',
+    'TARGET_0012': 'v01_0012',
 }
 PROFILES = ('FRESH', 'A', 'B', 'C', *TARGET_SOURCES)
 
@@ -60,7 +61,7 @@ def signed(key, domain, value):
 
 
 def code_digest():
-    paths = [Path(__file__), ROOT / 'backend/users/bootstrap.py',
+    paths = [Path(__file__), ROOT / 'backend/users/bootstrap.py', ROOT / 'backend/users/notes_model.py',
              ROOT / 'backend/knowledge/models.py', ROOT / 'backend/content/topic_skill_model.py',
              ROOT / 'backend/assessment/models.py', ROOT / 'backend/assessment/attempt_models.py',
              ROOT / 'backend/assessment/practice_flow_models.py', ROOT / 'backend/progress/models.py']
