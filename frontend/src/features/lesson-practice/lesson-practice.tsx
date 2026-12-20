@@ -9,10 +9,16 @@ import { IdentityIcon } from '../identity/identity-icon';
 import { safeReturn, useSession } from '../identity/session';
 import { exerciseAnchor, exerciseForm } from './exercise-contract';
 import { renderFractions } from './practice-fractions';
-const PracticeFlowEditor = lazy(() => import('./practice-flow-editor').then(m => ({default:m.PracticeFlowEditor})));
-const PracticeWorkspace = lazy(() => import('./practice-workspace').then(m => ({default:m.PracticeWorkspace})));
+function practiceUnavailable() {
+  return {default: () => <p role="alert">Не удалось загрузить практику.{' '}
+    <button type="button" onClick={() => window.location.reload()}>Обновить страницу</button>
+  </p>};
+}
 
-const PracticeEditor = lazy(() => import('./practice-editor').then(m => ({default:m.PracticeEditor})));
+const PracticeFlowEditor = lazy(() => import('./practice-flow-editor').then(m => ({default:m.PracticeFlowEditor})).catch(practiceUnavailable));
+const PracticeWorkspace = lazy(() => import('./practice-workspace').then(m => ({default:m.PracticeWorkspace})).catch(practiceUnavailable));
+
+const PracticeEditor = lazy(() => import('./practice-editor').then(m => ({default:m.PracticeEditor})).catch(practiceUnavailable));
 const equationsTopic = 'reshenie-linejnyh-uravnenij';
 export const practiceSection = { id: 'practice', title: 'Практика' };
 const anchorPattern = /^#practice-exercise-([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
