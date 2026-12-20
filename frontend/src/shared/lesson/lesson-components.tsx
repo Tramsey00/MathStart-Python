@@ -22,7 +22,7 @@ export function LessonHeading({ breadcrumbs, title, subtitle }: {
   </header>;
 }
 
-export function LessonContents({ sections, title, catalogueHref, bookmark }: { bookmark?: ReactNode; sections: readonly Pick<LessonSectionData, 'id' | 'title'>[]; title: string; catalogueHref: string }) {
+export function LessonContents({ sections, title, bookmark }: { bookmark?: ReactNode; sections: readonly Pick<LessonSectionData, 'id' | 'title'>[]; title: string; catalogueHref: string }) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const [open, setOpen] = useState(false);
@@ -93,7 +93,7 @@ export function LessonContents({ sections, title, catalogueHref, bookmark }: { b
           <ContentsIcon/><span>Содержание</span>
         </button>
       </div>
-      <div className="lesson-panel-body"><div className="lesson-contents-context"><a href={catalogueHref}><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg>К темам раздела</a></div>
+      <div className="lesson-panel-body">
       <h2 id={`${identity}-title`}>{title}</h2>
       <nav aria-label="Содержание урока">{sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={section.id === active ? 'location' : undefined} onClick={() => {
         setActive(section.id);

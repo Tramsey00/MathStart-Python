@@ -62,7 +62,7 @@
   margin: 0;
   list-style: none;
 }
-.notes-list li { padding-block: 24px 0; overflow-wrap: anywhere; }
+.notes-list li { padding-block: 24px; overflow-wrap: anywhere; }
 .notes-list li:not([hidden]) ~ li:not([hidden]) { border-top: 1px solid var(--border); }
 .note-meta, .note-actions {
   display: flex;
@@ -71,8 +71,8 @@
   gap: 4px 20px;
 }
 .note-meta { gap:4px 14px; font-size: .86rem; color: var(--muted-foreground); }
-.orbit-account .account-notes .notes-list h3 { margin: 8px 0 4px; font-size: 1.2rem; font-weight: 550; }
-.note-comment { border-left:3px solid var(--orbit-action-fill); padding-left:14px; margin: 12px 0 0; white-space: pre-wrap; line-height: 1.6; }
+.orbit-account .account-notes .notes-list h3 { margin: 8px 0 0; font-size: 1.075rem; font-weight: 550; }
+.note-entry .note-comment { margin: 10px 0 0; font-size: 1.0625rem; white-space: pre-wrap; line-height: 1.6; }
 .note-actions button:not(.identity-button) {
   font-size: .89rem;
   font-weight: 500;
@@ -81,7 +81,8 @@
   min-height: 44px;
 }
 .note-actions button:last-child:not(:only-child) { margin-left: auto; color: var(--muted-foreground); }
-.notes-list :is(a, button:not(.identity-button)):is(:hover, :focus-visible) {
+.note-actions button:not(.identity-button):is(:hover, :focus-visible) { color: var(--foreground); text-decoration: none; }
+.notes-list a:is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -128,5 +129,5 @@
   .note-tools button { transition:color 140ms ease-out,background-color 140ms ease-out; }
   @keyframes note-enter { from { opacity:0; transform:translateY(4px); } }
   .note-actions button:active { transform: translateY(1px); }
-  .note-actions button { transition: transform 120ms ease-out, background-color 160ms ease-out; }
+  .note-actions button { transition: color 160ms ease-out, transform 120ms ease-out, background-color 160ms ease-out; }
 }
