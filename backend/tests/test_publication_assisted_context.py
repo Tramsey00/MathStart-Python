@@ -43,6 +43,24 @@ class AssistedPublicationTests(unittest.TestCase):
             uow.__enter__.return_value.session.execute.assert_called_once()
             return result
 
+    def test_constructor_retains_engine(self):
+        obj = PreparedPublication.__new__(PreparedPublication)
+        engine = object()
+        plan = dict(version='prepared-publication-v1', kind='publish', release_id='B',
+                    origin='https://publication.example', previous=None, changes=[])
+        for name in ('manifest_digest', 'input_receipt_digest', 'output_manifest_digest', 'before_digest', 'after_digest'):
+            plan[name] = 'a' * 64
+        with patch.object(PreparedPublication, '_verify', side_effect=RuntimeError('stop before files')):
+            with self.assertRaisesRegex(RuntimeError, 'stop before files'):
+                obj.__init__(plan, engine=engine, input_root='input', output_root='output',
+                             release_root='release', artifact_root='artifact')
+        self.assertIs(obj.engine, engine)
+
+    def test_abort_proof_constructor(self):
+        from backend.content.participant import PrecommitProof
+        obj = PrecommitProof({'previous': None}, 'unused')
+        self.assertIsNone(obj.previous)
+
     def test_empty_bank(self):
         self.assertEqual(self.run_verification([]), 'verified')
 

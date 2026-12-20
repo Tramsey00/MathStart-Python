@@ -71,7 +71,6 @@ class NoDomainWork:
 class PrecommitProof(NoDomainWork):
     """Abort can prove unchanged DB/previous release after candidate loss."""
     def __init__(self, plan, release_root):
-        self.engine = engine
         self.plan = frozen(plan)
         previous = plan['previous']
         self.previous = ReleaseStore(release_root).load(Descriptor(**previous)) if previous else None
@@ -89,6 +88,7 @@ class PrecommitProof(NoDomainWork):
 
 class PreparedPublication:
     def __init__(self, plan, *, input_root, output_root, release_root, artifact_root, engine=None):
+        self.engine = engine
         self.plan = frozen(plan)
         required = {'version', 'kind', 'release_id', 'manifest_digest', 'previous', 'origin',
                     'input_receipt_digest', 'output_manifest_digest', 'before_digest', 'after_digest', 'changes'}
