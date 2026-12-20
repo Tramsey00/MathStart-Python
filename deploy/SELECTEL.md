@@ -68,7 +68,7 @@ dc=(docker compose --env-file "${ENV_FILE:?}" -f deploy/compose.yaml -f deploy/c
 "${dc[@]}" up -d db
 # После подготовки ролей, только на пустой БД
 "${dc[@]}" run --rm --no-deps release preview --profile FRESH --plan-file /plans/schema.json
-# Сверить базу, роль, профиль и head v01_0012, задать REVIEWED_SHA из проверенного плана
+# Сверить базу, роль, профиль и head v01_0013, задать REVIEWED_SHA из проверенного плана
 "${dc[@]}" run --rm --no-deps release apply --plan-file /plans/schema.json --maintenance --reviewed-plan-sha256 "${REVIEWED_SHA:?}"
 "${dc[@]}" run --rm --no-deps release check
 ```
