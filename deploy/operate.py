@@ -23,6 +23,11 @@ def require(ok, message):
 
 
 def capture(*cmd):
+    if cmd[0] == 'git':
+        # Docker Desktop can replace the source-root WSL bind mount during a run.
+        # Enter a stable child before Git resolves its working directory.
+        return subprocess.check_output(['git', '-C', str(ROOT), *cmd[1:]],
+                                       cwd=ROOT / 'deploy', text=True).strip()
     return subprocess.check_output(cmd, text=True).strip()
 
 
