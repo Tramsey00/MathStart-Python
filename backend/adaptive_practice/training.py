@@ -93,8 +93,8 @@ def install(app, service):
     def execute(identity, token, vid, body):
         with UnitOfWork(service.engine) as uow:
             db = uow.session
+            lock_owner(db, identity.user_id)
             owner = service.current(db, identity)
-            lock_owner(db, owner)
             row = db.execute(sa.select(runs).where(runs.c.owner==owner, runs.c.active)).one_or_none()
             if not row or row.snapshot['policy'] != EDITION or row.snapshot['token'] != token:
                 raise conflict()

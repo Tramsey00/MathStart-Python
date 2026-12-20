@@ -16,12 +16,12 @@ from starlette.responses import Response
 from backend.infrastructure.uow import UnitOfWork
 from backend.infrastructure.http import transport as wire
 from uuid import UUID
-from backend.assessment.practice_flow import submitted_status
+from backend.assessment.practice_flow import submitted_statuses
 from backend.assessment.templates import retry_practice
 from backend.assessment.reads import assisted_topic_slugs, get_exercise, list_exercises, public_rows
 from backend.assessment.models import exercise
 from backend.content.grades import list_grades
-from backend.content.releases import active_descriptor, active_page, active_release, safe_public_path
+from backend.content.releases import active_catalogue, active_descriptor, active_page, active_release, safe_public_path
 from backend.content.releases import Descriptor
 from backend.models.protocol import PublicationJournal
 from backend.staff.authorization import authorize
@@ -75,10 +75,15 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         from backend.staff.http_writes import install_special
         install_special(app, identity_service, signer)
         from backend.assessment.http import install as install_attempts
+        def catalogue(uow):
+            return active_catalogue(uow, release_store, namespace)
+
         install_attempts(app, identity_service, signer, lambda uow: active_release(uow, release_store, namespace),
-                         public_page=lambda uow, slug: active_page(uow, release_store, namespace, slug))
+                         catalogue=catalogue, public_page=lambda uow, slug: active_page(uow, release_store, namespace, slug))
         from backend.progress.http import install as install_progress
-        install_progress(app, identity_service, signer, lambda uow: active_release(uow, release_store, namespace))
+        install_progress(app, identity_service, signer, catalogue)
+        from backend.users.notes_http import install as install_notes
+        install_notes(app, identity_service, catalogue)
 
     @contextmanager
     def operation():
@@ -150,8 +155,7 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
         method(request)
         wire.singleton_query(request.query_params, set())
         with operation() as uow:
-            release = active_release(uow, release_store, namespace)
-            slugs = assisted_topic_slugs(uow.session, release)
+            slugs = assisted_topic_slugs(uow.session, active_catalogue(uow, release_store, namespace))
         return wire.success(request, slugs)
 
     register('/api/v1/assisted-topics/', practice_topics, 'list_practice_topics')
@@ -173,9 +177,11 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
             available = bool(data) or (user_id is None and uow.session.scalar(sa.select(
                 public_rows().where(exercise.c.topic_id == page['id']).exists())))
             if owner is not None:
-                for item in data:
-                    if retry_practice(item, item['version']):
-                        item['pilot_status'] = submitted_status(uow.session, user_id, UUID(item['exercise_version']['id']))
+                by_version = {UUID(item['exercise_version']['id']): item for item in data
+                              if retry_practice(item, item['version'])}
+                statuses = submitted_statuses(uow.session, user_id, list(by_version))
+                for version_id, item in by_version.items():
+                    item['pilot_status'] = statuses.get(version_id, 'new')
         response = wire.success(request, data, pagination=pagination, schema='PublicExerciseDTOListResponse')
         response.headers['X-Practice-Available'] = '1' if available else '0'
         return response
@@ -295,9 +301,11 @@ def create_app(engine, signer, *, release_store=None, namespace='public', authen
                     raise wire.unavailable()
                 release = release_store.load(Descriptor(record.id, record.release_id, record.manifest_digest, record.fence_generation))
             else:
-                release = active_release(uow, release_store, namespace)
+                if release_store is None:
+                    raise wire.unavailable()
+                release = release_store.read_delivery(active_descriptor(uow, namespace), path)
             if path == '/materials':
-                assisted = assisted_topic_slugs(uow.session, release)
+                assisted = assisted_topic_slugs(uow.session, release.index['catalogue'])
         if path == '/_content/index.json':
             if request.method not in {'GET', 'HEAD'}:
                 raise wire.invalid()

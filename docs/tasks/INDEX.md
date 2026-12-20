@@ -2,7 +2,7 @@
 
 ## Передача проекта
 
-Интерфейс принят. MS-N017 и MS-N019 в PR #110 ожидают ревью и решения о слиянии. Передача на Selectel подготовлена. MS-N018 отложена.
+Интерфейс принят. MS-N017 и MS-N019 вошли в main через PR #110. Передача на Selectel подготовлена. MS-N018 отложена.
 [Инструкция для команды](../../deploy/SELECTEL.md). Публичный запуск требует отдельной приёмки.
 
 ## Состояние — 17.12.2026
@@ -69,13 +69,14 @@ BLOCKED_DECISION сопровождаются причиной. Merge фикси
 | 19 | MS-N014 — Четыре exercise UI, typed steps и help/reveal recovery | MERGED | MS-N013, MS-T009 | [SKILL.md](../../skills/tasks/0014-exercise-ui/SKILL.md) | Все четыре режима работают с реальным backend, no secret in HTML/JSON/JS/network до reveal, новый attempt не сбрасывает exposure. Публичная самопроверка без LLM доступна без входа и не создаёт attempts/mastery. Задания с помощником для гостя размыты и неинтерактивны; сервер запрещает guest submit/LLM calls. |
 | 20 | MS-N015 — Прогресс, история и завершение onboarding | MERGED | MS-N014 | [SKILL.md](../../skills/tasks/0015-progress-history/SKILL.md) | UI точно отражает server state и explanation; reading/XP не дают mastery; diagnostic placeholder не имитирует готовую N016. |
 | 21 | MS-N016 — Диагностика и adaptive practice с возвратом | MERGED | MS-N015 | [SKILL.md](../../skills/tasks/0016-diagnostic-practice/SKILL.md) | Общая диагностика 5–10 до 10 заданий, класс по двум ошибкам при полном охвате, три отдельных задания после полного прохождения при владении ниже 100, зачёт от 50%, повтор, пропуск и досрочное завершение учитываются только в диагностике, возврат к теме. |
-| 22 | MS-N017 — Selectel Token Factory, AIRun и отказоустойчивая проверка | READY_FOR_REVIEW_PRE_MERGE | MS-N016 | [SKILL.md](../../skills/tasks/0017-product-provider/SKILL.md) | Только авторизованная практика. Один вызов на ученика и версию задания, без повторов и передачи персональных данных. При сбое сохраняется серверная оценка. |
-| 23 | MS-N019 — Разбор первой ошибки в практике и оценка качества Analyzer | READY_FOR_REVIEW_PRE_MERGE | MS-N017 | [SKILL.md](../../skills/tasks/0019-product-evaluation/SKILL.md) | Повторный неверный ответ с решением. Локализация первой ошибки моделью, исходное объяснение без раскрытия и штрафа. Сохранены критерии качества и контрольная выборка. |
+| 22 | MS-N017 — Selectel Token Factory, AIRun и отказоустойчивая проверка | MERGED | MS-N016 | [SKILL.md](../../skills/tasks/0017-product-provider/SKILL.md) | Только авторизованная практика. Один вызов на ученика и версию задания, без повторов и передачи персональных данных. При сбое сохраняется серверная оценка. |
+| 23 | MS-N019 — Разбор первой ошибки в практике и оценка качества Analyzer | MERGED | MS-N017 | [SKILL.md](../../skills/tasks/0019-product-evaluation/SKILL.md) | Повторный неверный ответ с решением. Локализация первой ошибки моделью, исходное объяснение без раскрытия и штрафа. Сохранены критерии качества и контрольная выборка. |
 | 24 | MS-N018 — Tutor policy, reviewed hint bank и conversations UI | DEFERRED_BY_USER | MS-N019 | [SKILL.md](../../skills/tasks/0018-tutor/SKILL.md) | Отложено. Tutor и отдельная оценка его качества после Analyzer. До раскрытия только разрешённые подсказки, контроль владельца и версии. |
 | 25 | MS-N021 — Полный учебный цикл на staging | PLANNED | MS-N019, MS-N018 | [SKILL.md](../../skills/tasks/0021-staging-integration/SKILL.md) | Один source SHA/image/public tuple, полный цикл без fixture substitutes и skipped, понятный список remaining human gates. |
 | 26 | MS-N022 — Security/privacy, производительность и доступность RC | PLANNED | MS-N021 | [SKILL.md](../../skills/tasks/0022-release-quality/SKILL.md) | Нет открытых blocking security/accessibility findings; >=200 ordinary/10 concurrent и >=30 AI/2 concurrent с согласованным budget; failures включены в metrics. |
 | 27 | MS-N023 — Upgrade/restore, публичный RC и browser rehearsal | PLANNED | MS-N022 | [SKILL.md](../../skills/tasks/0023-release-recovery/SKILL.md) | Exact release tuple и unskipped CI, measured restore, successful external full-loop только после разрешения; локальный loopback не называется публичной готовностью. |
 | 28 | MS-N024 — Отчёт о реальном AI-процессе, demo и freeze/handover | PLANNED | MS-N023 | [SKILL.md](../../skills/tasks/0024-report-handover/SKILL.md) | Полный reproducible artifact/evidence index, final SHA, реальные ограничения и actual contributions; C-08 описывает применённые AI tools, не обязательство собственного Harness. |
+| 29 | MS-N025 — Устойчивость загрузки и личные заметки | IN_PROGRESS | MS-N019 | [SKILL.md](../../skills/tasks/n025-platform-quality-notes/SKILL.md) | [#112](https://github.com/Tramsey00/MathStart-Python/issues/112), замеры, изоляция, миграция и очистка. |
 
 Три необязательные задачи вынесены в [backlog](../backlog/README.md). Статусы и зависимости хранятся в едином registry.
 

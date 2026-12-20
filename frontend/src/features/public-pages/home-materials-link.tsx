@@ -55,7 +55,7 @@ function MaterialsLens({bounded=false}:{bounded?:boolean}) {
     }, [bounded]);
 
     return <span aria-hidden="true" className="materials-lens">
-        <canvas ref={rim} />
+        <canvas ref={rim} width={0} height={0} />
     </span>;
 }
 

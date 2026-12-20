@@ -36,17 +36,29 @@ def latest_submitted_answer(owner, version_id, *columns):
             .order_by(answer_check.c.answer_revision.desc()).limit(1))
 
 
-def submitted_status(session, owner, version_id):
+def submitted_statuses(session, owner, version_ids):
+    if not version_ids:
+        return {}
     outcome = analysis_record.c.result['outcome'].as_string()
-    exact = session.execute(latest_submitted_answer(
-        owner, version_id, outcome.label('outcome'),
+    checks = answer_check.c
+    ranked = sa.select(
+        checks.version_id, outcome.label('outcome'),
         analysis_record.c.eligibility['reason'].as_string().label('reason'),
-    ).where(attempt.c.state == 'COMPLETED', outcome.in_(('WRONG', 'CORRECT')))).one_or_none()
-    if exact is None:
-        return 'new'
-    if exact.outcome == 'WRONG':
-        return 'started'
-    return 'assisted' if exact.reason == 'REVEAL_EXPOSURE' else 'independent'
+        sa.func.row_number().over(partition_by=checks.version_id,
+                                  order_by=checks.answer_revision.desc()).label('position'),
+    ).select_from(answer_check.join(attempt, attempt.c.id == checks.attempt_id)
+                  .join(analysis_record, analysis_record.c.attempt_id == attempt.c.id)).where(
+        checks.user_id == owner, checks.version_id.in_(version_ids),
+        attempt.c.state == 'COMPLETED', outcome.in_(('WRONG', 'CORRECT'))).subquery()
+    statuses = {}
+    for row in session.execute(sa.select(ranked).where(ranked.c.position == 1)):
+        statuses[row.version_id] = ('started' if row.outcome == 'WRONG' else
+                                    'assisted' if row.reason == 'REVEAL_EXPOSURE' else 'independent')
+    return statuses
+
+
+def submitted_status(session, owner, version_id):
+    return submitted_statuses(session, owner, [version_id]).get(version_id, 'new')
 
 
 class PracticeFlow:
@@ -227,6 +239,10 @@ class PracticeFlow:
         diagnostic_active = False
         with UnitOfWork(self.attempts.engine) as uow:
             session = uow.session
+            if step_guard is not None:
+                # Match Identity's User -> TargetSession lock order.
+                from backend.adaptive_practice.storage import lock_owner
+                lock_owner(session, identity.user_id)
             owner = self.attempts.current(session, identity)
             if step_guard is not None and not step_guard(session, owner, version_id):
                 raise conflict()

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated": "2026-12-17",
+  "updated": "2026-12-19",
   "status": "ACTIVE",
   "execution": "Основной путь MVP по dependencies; отложенные задачи не запускаются автоматически. Стабильные ID сохранены; order задаёт порядок, не номер задания.",
   "tasks": [
@@ -749,7 +749,7 @@
       "id": "MS-N017",
       "order": 22,
       "title": "Selectel Token Factory, AIRun и отказоустойчивая проверка",
-      "status": "READY_FOR_REVIEW_PRE_MERGE",
+      "status": "MERGED",
       "dependencies": [
         "MS-N016"
       ],
@@ -761,7 +761,7 @@
       "id": "MS-N019",
       "order": 23,
       "title": "Разбор первой ошибки в практике и оценка качества Analyzer",
-      "status": "READY_FOR_REVIEW_PRE_MERGE",
+      "status": "MERGED",
       "dependencies": [
         "MS-N017"
       ],
@@ -828,6 +828,18 @@
       ],
       "skill": "skills/tasks/0024-report-handover/SKILL.md",
       "acceptance": "Полный reproducible artifact/evidence index, final SHA, реальные ограничения и actual contributions; C-08 описывает применённые AI tools, не обязательство собственного Harness.",
+      "workflow": "regular"
+    },
+    {
+      "id": "MS-N025",
+      "order": 29,
+      "title": "Устойчивость загрузки и личные заметки",
+      "status": "IN_PROGRESS",
+      "dependencies": [
+        "MS-N019"
+      ],
+      "skill": "skills/tasks/n025-platform-quality-notes/SKILL.md",
+      "acceptance": "Замеры кабинета и практики, изоляция заметок, fresh/upgrade, очистка с картой.",
       "workflow": "regular"
     },
     {
@@ -937,6 +949,6 @@
     "lesson_migration": "08.11.2026: MS-T003–MS-T008 — перенос по принятому стандарту и ручная приёмка; без автоматических прогонов; не отключать штатные guards."
   },
   "deferred_list": "docs/backlog/README.md",
-  "next_task": "MS-N017",
-  "next_task_note": "Интерфейс принят. MS-N017 и MS-N019 в PR #110 ожидают ревью и решения о слиянии. Передача на Selectel подготовлена. MS-N018 отложена."
+  "next_task": "MS-N025",
+  "next_task_note": "MS-N017 и MS-N019 вошли в main через #110. MS-N025 — отдельное поручение #112."
 }

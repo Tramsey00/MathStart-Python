@@ -42,13 +42,15 @@ def response(value, schema):
     return Response(decimal_json(value), headers={'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store'})
 
 
-def install(app, identity, signer, public_release):
+def install(app, identity, signer, read_catalogue):
     service = ProgressService()
 
     def operate(auth, action, params, body=None, key=None, request_id=None):
         with UnitOfWork(identity.engine) as uow:
             session = uow.session
             if action != 'self-reports': session.connection(execution_options={'isolation_level': 'REPEATABLE READ'})
+            # Acquire the session lock only after validating the public snapshot.
+            catalogue = read_catalogue(uow) if action == 'account/summary' or action.endswith('topics') else None
             user = session.get(User, auth.user_id)
             if user is None or not user.is_active: raise wire.authentication_required()
             validate_current(session, auth, user, identity.security.keys)
@@ -56,12 +58,12 @@ def install(app, identity, signer, public_release):
                 query = wire.singleton_query(params, {'trend'})
                 if 'trend' in query and query['trend'] != '1':
                     raise wire.invalid()
-                return {'data': account_skill_summary(session, user.id, public_release(uow).index['catalogue'],
+                return {'data': account_skill_summary(session, user.id, catalogue,
                                                       trend='trend' in query),
                         'meta': {'request_id': request_id, 'version': 'http-v1'}}
             if action != 'self-reports':
-                catalogue = public_release(uow).index['catalogue']['topics'] if action.endswith('topics') else None
-                data, pagination = list_progress(session, user.id, action, params, signer, topic_catalogue=catalogue)
+                topics = catalogue['topics'] if catalogue is not None else None
+                data, pagination = list_progress(session, user.id, action, params, signer, topic_catalogue=topics)
                 result = {'data': data, 'meta': {'request_id': request_id, 'version': 'http-v1', 'pagination': pagination}}
                 return result
             if not isinstance(key, str) or not 1 <= len(key) <= 256 or any(c in key for c in '\r\n\0'):

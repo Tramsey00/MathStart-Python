@@ -2,7 +2,7 @@ import {useRef, useState} from 'react';
 import {Dialog} from '@base-ui/react/dialog';
 import {useSession} from '../identity/session';
 import {PracticeWorkspace} from './practice-workspace';
-import {useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-api';
+import {AdaptiveRecovery, useAdaptive, grades, labels, ends, percent, type Run} from './adaptive-api';
 
 import {AttemptHistoryRow,HistoryRow} from '../identity/account-attempt-history';
 import {MaterialsButton,CompactMaterialsAction} from '../public-pages/home-materials-link';
@@ -78,7 +78,7 @@ function TrainingResult({run}:{run:Run}) {
 export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolean}) {
   const state=useAdaptive(owner,dashboard);
   const {data,busy,message,send}=state;
-  const {sessionChanged}=useSession();
+  const {refresh}=useSession();
   const [finishing,setFinishing]=useState(false);
   const nextButton=useRef<HTMLButtonElement>(null);
   const cancelButton=useRef<HTMLButtonElement>(null);
@@ -110,6 +110,9 @@ export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolea
     }),
   } : undefined;
   const report=run?.end && !run.name && run.end!=='ABANDONED' ? run : data?.diagnostic;
+  if (!data) return <section id="adaptive" className={dashboard?'account-pane training-page':'adaptive'}>
+    {message ? <AdaptiveRecovery state={state}/> : <p role="status">Загружаем занятие…</p>}
+  </section>;
   if (dashboard && (!state.playing || !run)) return <section id="adaptive" className="account-pane training-page">
     {message && <p role="status">{message}</p>}
     <TrainingDirectory state={state}/>
@@ -127,7 +130,7 @@ export function Adaptive({owner,dashboard=false}:{owner:string;dashboard?:boolea
           diagnostic={(!run.name || run.policy==='training-v1') && data?.token ? {training:!!run.name,...(plan && {plan}),token:data.token,position:run.items.length,onBusy:setChecking} : undefined}
           owner={owner} selected={selected?.id ?? run.exercise.id}
           choose={id=>{if (plan && data?.token && !plan.locked) select({step:data.token,id})}} highlightEquation={run.exercise.topic.slug==='reshenie-linejnyh-uravnenij'}
-          onSessionChange={sessionChanged} guided/>
+          onSessionChange={()=>void refresh()} guided/>
       </div>
         : <p>Задание больше недоступно. Перейдите к следующему.</p>}
       <div className="account-learning-actions">

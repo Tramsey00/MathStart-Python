@@ -92,10 +92,6 @@ class ReadSessionAuthenticator:
             return AuthenticatedIdentity(user.id)
 
 
-def artifact_for(root, digests, release):
-    return artifact_for_descriptor(root, digests, release.descriptor)
-
-
 def artifact_for_descriptor(root, digests, descriptor):
     root = Path(root).resolve()
     base = root if (root / 'output-manifest.json').is_file() else inside(root, descriptor.release_id)

@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import type { LessonSectionData, LessonTopic } from './lesson-types';
 
 function ContentsIcon() {
-  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>;
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+    <path d="M8 6h12"/><path d="M8 18h12"/><path d="M8 12h12M4 6h.01M4 12h.01M4 18h.01"/>
+  </svg>;
 }
 
 export type LessonBreadcrumb = { label: string; href?: string };
@@ -15,15 +17,17 @@ export function LessonHeading({ breadcrumbs, title, subtitle }: {
       {index > 0 && <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>}
       {item.href ? <a href={item.href}>{item.label}</a> : <span>{item.label}</span>}
     </li>)}</ol></nav>
-    <h1>{title}</h1>{subtitle && <p>{subtitle}</p>}
+    <h1>{title}</h1>
+    {subtitle && <p>{subtitle}</p>}
   </header>;
 }
 
-export function LessonContents({ sections, title, catalogueHref }: { sections: readonly Pick<LessonSectionData, 'id' | 'title'>[]; title: string; catalogueHref: string }) {
+export function LessonContents({ sections, title, bookmark }: { bookmark?: ReactNode; sections: readonly Pick<LessonSectionData, 'id' | 'title'>[]; title: string; catalogueHref: string }) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(sections[0]?.id);
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const identity = useId();
 
@@ -54,21 +58,26 @@ export function LessonContents({ sections, title, catalogueHref }: { sections: r
     if (!panel) return;
     if (open) {
       panel.showModal();
+      panel.querySelector('button')?.focus({ preventScroll: true });
       const previous = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       return () => { document.body.style.overflow = previous; };
     }
-    if (panel.open) panel.close();
+    if (panel.open) {
+      panel.close();
+      trigger.current?.focus({ preventScroll: true });
+    }
   }, [open]);
 
   return <>
     <nav className="lesson-static-contents" aria-label="Разделы урока" hidden={enhanced}><details><summary>Содержание урока</summary><ol>{sections.map(section => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol></details></nav>
     <aside className="lesson-rail" aria-label="Навигация по уроку">
-      <button className="lesson-contents-trigger" type="button" aria-label="Содержание урока" title="Содержание урока" aria-haspopup="dialog" aria-expanded={open} aria-controls={identity} onClick={() => setOpen(true)}>
+      <button ref={trigger} className="lesson-contents-trigger" type="button" aria-label="Содержание урока" title="Содержание урока" aria-haspopup="dialog" aria-expanded={open} aria-controls={identity} onClick={() => setOpen(true)}>
         <ContentsIcon/><span>Содержание</span>
       </button>
+      {bookmark}
     </aside>
-    <dialog ref={dialog} id={identity} className="lesson-contents-panel" style={{ '--lesson-contents-count': sections.length } as CSSProperties} aria-label="Содержание урока" aria-describedby={`${identity}-title`} onCancel={event => { event.preventDefault(); setOpen(false); }} onClose={() => setOpen(false)} onKeyDown={event => {
+    <dialog ref={dialog} id={identity} className="lesson-contents-panel" style={{ '--lesson-contents-count': sections.length } as CSSProperties} aria-label="Содержание урока" aria-describedby={`${identity}-title`} onCancel={event => { event.preventDefault(); setOpen(false); }} onClose={event => { if (!event.currentTarget.open) setOpen(false); }} onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const controls = event.currentTarget.querySelectorAll<HTMLElement>('button,a[href]');
       const first = controls[0], last = controls[controls.length - 1];
@@ -79,8 +88,12 @@ export function LessonContents({ sections, title, catalogueHref }: { sections: r
       const box = event.currentTarget.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) setOpen(false);
     }}>
-      <div className="lesson-panel-rail"><button className="lesson-panel-close" type="button" aria-label="Закрыть содержание" onClick={() => setOpen(false)} autoFocus><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-      <div className="lesson-panel-body"><div className="lesson-contents-context"><a href={catalogueHref}><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg>К темам раздела</a></div>
+      <div className="lesson-panel-rail">
+        <button className="lesson-panel-close" type="button" aria-label="Закрыть содержание" title="Закрыть содержание" onClick={() => setOpen(false)}>
+          <ContentsIcon/><span>Содержание</span>
+        </button>
+      </div>
+      <div className="lesson-panel-body">
       <h2 id={`${identity}-title`}>{title}</h2>
       <nav aria-label="Содержание урока">{sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={section.id === active ? 'location' : undefined} onClick={() => {
         setActive(section.id);

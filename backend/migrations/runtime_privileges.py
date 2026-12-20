@@ -28,6 +28,7 @@ TABLE_PRIVILEGES = {
     # Runtime writes use row locks, including idempotency and login throttling.
     **dict.fromkeys(('users_studentprofile', 'users_identityreceipt', 'users_loginwindow',
                      'target_receipt_bridge'), 'SELECT, INSERT, UPDATE'),
+    'users_topic_note': 'SELECT, INSERT, UPDATE, DELETE',
     'target_session': 'SELECT, INSERT, UPDATE, DELETE',
     # Identity account/recovery, row locks, throttling and retention cleanup.
     **dict.fromkeys(('identity_recovery_address', 'identity_action_token',

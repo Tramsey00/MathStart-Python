@@ -3,7 +3,7 @@
 ## Приоритет текущей очереди
 
 MS-N015 и банк вошли в main через #105. MS-N016 вошла через [PR #108](https://github.com/Tramsey00/MathStart-Python/pull/108).
-Следующий этап по #109 — MS-N017 и разбор ошибок практики MS-N019. MS-N018 отложена.
+MS-N017 и MS-N019 вошли через #110. Отдельная задача MS-N025 — #112. MS-N018 отложена.
 Закрытый банк для host-dev передаётся по [инструкции](docs/local-development-host.md).
 MS-T010 и MS-N006/MS-N020 отложены. См. [очередь](docs/tasks/INDEX.md) и [реестр](docs/tasks/registry.json).
 

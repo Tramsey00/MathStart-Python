@@ -1,3 +1,4 @@
+import {safeRead} from './safe-read';
 import {progressOperations} from './generated/progress-contracts';
 import * as validators from './generated/progress-validators.mjs';
 import {createApiClient} from './client';
@@ -87,8 +88,8 @@ export function createProgressClient(fetcher:Fetcher=globalThis.fetch.bind(globa
       }
       if(options.signal?.aborted)return fail('CANCELLED');
       sent=!!config.request;
-      const response=await fetcher(path,{method:config.method,headers,credentials:'same-origin',redirect:'error',cache:'no-store',
-        ...(body===undefined?{}:{body}),...(options.signal?{signal:options.signal}:{})});
+      const response=await safeRead(path,{method:config.method,headers,credentials:'same-origin',redirect:'error',cache:'no-store',
+        ...(body===undefined?{}:{body}),...(options.signal?{signal:options.signal}:{})},fetcher);
       const outcome=sent?'unknown':'not-sent';
       if(response.redirected||!/^application\/json(?:\s*;.*)?$/i.test(response.headers.get('Content-Type')??''))return fail('INVALID_RESPONSE',response.status,outcome);
       const bytes=await response.arrayBuffer();

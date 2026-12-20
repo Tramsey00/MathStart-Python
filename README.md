@@ -27,7 +27,7 @@ React/TypeScript с immutable Content/SSG. Исходники 263 тем 5–10 
 Основной командный dev на Windows — **host-dev**. Нужны Git, Python 3.12,
 Node 24/npm 11, PowerShell, Docker Desktop и включённые длинные пути Windows.
 Vite/FastAPI работают на Windows, PostgreSQL — в Docker. Используйте одну обычную
-папку проекта. До слияния #110 используйте ветку PR, после слияния — main:
+папку проекта. MS-N017 и MS-N019 вошли в main через #110. Ветка MS-N025 добавляет [личные заметки](skills/tasks/n025-platform-quality-notes/SKILL.md) и требует схемы v01_0013. Для опубликованной основной версии используйте main.
 
 ```powershell
 git -c http.version=HTTP/1.1 -c core.longpaths=true -c core.autocrlf=false clone --branch ms-n017-practice-plan --single-branch https://github.com/Tramsey00/MathStart-Python.git MathStart-Python

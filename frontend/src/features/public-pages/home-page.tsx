@@ -20,7 +20,7 @@ export function HomePage() {
         try { setPaused(localStorage.getItem('mathstart-orbit-paused') === 'true'); } catch {/* Optional storage. */ }
         const element = hero.current; if (!element || !window.IntersectionObserver) return;
         let visible = true;
-        const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; setOffscreen(!visible || document.hidden); }); observer.observe(element);
+        const observer = new IntersectionObserver(([entry]) => { if (!entry) return; visible = entry.isIntersecting; setOffscreen(!visible || document.hidden); }); observer.observe(element);
         const visibility = () => setOffscreen(!visible || document.hidden); document.addEventListener('visibilitychange', visibility);
         return () => { observer.disconnect(); document.removeEventListener('visibilitychange', visibility); };
     }, []);
@@ -30,16 +30,17 @@ export function HomePage() {
             <div className="orbit-light" aria-hidden="true" />
             <section ref={hero} className="orbit-hero" aria-labelledby="home-title" data-paused={paused || offscreen}>
                 <div className="orbit-copy"><h1 id="home-title">Разобраться в математике.<br />Тема за темой</h1>
-                    <p>Объяснения, примеры и самопроверка.<br />В своём темпе, с любой темы.</p>
+                    <p>Математика для 5–10 классов.<br />Теория, практика и разбор ошибок с ИИ.</p>
                     <HomeMaterialsLink />
                 </div>
 
                 <OrbitArtwork paused={paused} onToggle={toggleMotion} />
                 <section className="orbit-story" aria-labelledby="home-story-title">
-                    <h2 id="home-story-title">Есть тема –<br />будет понимание.</h2>
+                    <h2 id="home-story-title">Есть тема —<br />будет понимание.</h2>
                     <div>
-                        <p>Выберите тему, вспомните правило и разберите пример. Материалы доступны без регистрации.</p>
-                        <p>Ответ не сходится? Войдите в аккаунт и покажите ход решения. <strong>ИИ‑помощник</strong> подскажет, где закралась ошибка и как себя проверить.</p>
+                        <p>Вспомните правило, разберите пример и проверьте себя на практике.</p>
+                        <p>Ответ не сходится? Покажите ход решения <strong>ИИ‑помощнику</strong>. Он поможет найти ошибку и понять, как её исправить.</p>
+                        <p>После входа доступны разбор в поддерживаемых заданиях, диагностика знаний и персональные тренировки.</p>
                     </div>
                 </section>
 

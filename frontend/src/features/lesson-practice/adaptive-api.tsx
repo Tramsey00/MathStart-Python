@@ -1,3 +1,5 @@
+import {safeRead} from '../../shared/api/safe-read';
+import {useSession} from '../identity/session';
 import {useEffect, useRef, useState} from 'react';
 import {createApiClient} from '../../shared/api/client';
 import {isPublicExercise, isRetryPractice, type PublicExercise} from '../../shared/exercise/dispatcher';
@@ -56,8 +58,9 @@ async function exchange(owner:string, signal:AbortSignal, dashboard:boolean, bod
     headers['X-CSRFToken']=csrf.value.data.csrf_token;
     headers['Content-Type']='application/json';
   }
-  const response = await fetch('/api/v1/adaptive/'+(dashboard?'?view=training':''),{headers,signal,redirect:'error',cache:'no-store',
+  const response = await safeRead('/api/v1/adaptive/'+(dashboard?'?view=training':''),{headers,signal,redirect:'error',cache:'no-store',
     method:body?'POST':'GET',body:JSON.stringify(body)});
+  if (response.status===401) throw Error('session');
   if (response.status===409) throw Error('pending');
   if (!response.ok) throw Error();
   const payload = await response.json();
@@ -86,24 +89,39 @@ export function useAdaptive(owner:string, dashboard=false) {
       document.getElementById('identity-main')?.scrollIntoView({block:'start'});
     }
   }
-  const [data,setData]=useState<Data>();
+  const session=useSession();
+  const [retry,setRetry]=useState(0);
+  const [loaded,setLoaded]=useState<{owner:string; dashboard:boolean; data:Data}>();
+  const data=loaded?.owner===owner && loaded.dashboard===dashboard ? loaded.data : undefined;
+  const lifetime=useRef<AbortController|null>(null);
   const sending=useRef(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   useEffect(()=>{
     const controller=new AbortController();
-    exchange(owner,controller.signal,dashboard).then(d=>{if(!controller.signal.aborted)setData(d)})
-      .catch(()=>{if(!controller.signal.aborted)setMessage('Не удалось загрузить занятие. Обновите страницу.')});
+    lifetime.current=controller;
+    setMessage('');
+    setBusy(false);
+    sending.current=false;
+    exchange(owner,controller.signal,dashboard).then(data=>{
+      if(!controller.signal.aborted)setLoaded({owner,dashboard,data});
+    }).catch(error=>{
+      if(controller.signal.aborted)return;
+      setMessage('Не удалось загрузить занятие.');
+      if(error instanceof Error && error.message==='session')void session.refresh();
+    });
     return ()=>controller.abort();
-  },[owner,dashboard]);
+  },[owner,dashboard,retry,session.refresh]);
   async function send(action:Action,vid?:string) {
-    if (!data || sending.current) return;
+    const signal=lifetime.current?.signal;
+    if (!data || sending.current || !signal || signal.aborted) return;
     sending.current=true;
     setBusy(true);
     setMessage('');
     try {
-      const updated=await exchange(owner,AbortSignal.timeout(25000),dashboard,{action,vid,token:data.token});
-      setData(updated);
+      const updated=await exchange(owner,AbortSignal.any([signal,AbortSignal.timeout(25000)]),dashboard,{action,vid,token:data.token});
+      if(signal.aborted)return;
+      setLoaded({owner,dashboard,data:updated});
       if ((action==='train'||action==='repeat') && updated.run?.name && !updated.run.end) {
         if (dashboard) {setPlaying(true); void refresh()}
         else location.assign(trainingHref);
@@ -114,12 +132,21 @@ export function useAdaptive(owner:string, dashboard=false) {
         setMessage(updated.run.policy==='training-v1' ? 'Сначала проверьте ответ.' : 'Сначала проверьте ответ или пропустите задание.');
       }
     } catch (error) {
+      if(signal.aborted)return;
+      if(error instanceof Error && error.message==='session')void session.refresh();
       setMessage(error instanceof Error && error.message==='pending'
         ? 'Проверка ещё идёт. Дождитесь результата и снова нажмите «Далее».'
         : 'Не удалось обновить занятие. Проверьте соединение и повторите действие.');
-    } finally {sending.current=false;setBusy(false)}
+    } finally {if(!signal.aborted){sending.current=false;setBusy(false)}}
   }
-  return {data,busy,message,send,playing,setPlaying};
+  return {data,busy,message,send,playing,setPlaying,reload:()=>setRetry(n=>n+1)};
+}
+
+export function AdaptiveRecovery({state}:{state:AdaptiveState}) {
+  return <div>
+    <p role="status">{state.message}</p>
+    <button className="identity-secondary" type="button" onClick={state.reload}>Повторить</button>
+  </div>;
 }
 
 export type AdaptiveState=ReturnType<typeof useAdaptive>;
@@ -174,5 +201,6 @@ export function OfferButton({state, offer, mode='inline'}:{state:AdaptiveState;o
 
 export function LessonOffer({owner,vid}:{owner:string;vid:string}) {
   const state=useAdaptive(owner);
+  if (!state.data && state.message) return <AdaptiveRecovery state={state}/>;
   return <OfferButton state={state} offer={state.data?.offers.find(o=>o.vid===vid && (!o.score?.passed || o.resume))}/>;
 }

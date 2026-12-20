@@ -1,3 +1,4 @@
+import {safeRead} from '../../shared/api/safe-read';
 import {MaterialsButton} from '../public-pages/home-materials-link';
 import { Component, lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type {DiagnosticStep} from './practice-workspace';
@@ -72,7 +73,7 @@ async function exchange(path: string, signal: AbortSignal, operation?: {
     headers['Content-Type'] = 'application/json';
   }
   onSubmit?.();
-  const response = await fetch(path, {
+  const response = await safeRead(path, {
     credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers, signal,
     ...(operation ? { method: 'POST', body: JSON.stringify(operation.body) } : {}),
   });
@@ -186,7 +187,7 @@ export function watchAnalysis(path: string, owner: string, revision: number, sig
   async function poll() {
     if (signal.aborted) return;
     try {
-      const response = await fetch(path + 'analysis/?answer_revision=' + revision, {
+      const response = await safeRead(path + 'analysis/?answer_revision=' + revision, {
         signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         headers: {'X-Practice-Owner': owner, Accept: 'application/json'},
       });
@@ -271,6 +272,7 @@ export function PracticeFlowEditor({
   const lifetime = useRef<AbortController | null>(null);
   const running = useRef(false);
   const started = useRef(false);
+  const initialRead = useRef<AbortController | null>(null);
   const retries = useRef<Partial<Record<Check['kind'], Check>>>({});
   const visible = useRef(open);
   visible.current = open;
@@ -303,7 +305,16 @@ export function PracticeFlowEditor({
 
   useEffect(() => {
     if (open) openForm();
-    else setCelebration(null);
+    else {
+      setCelebration(null);
+      // Keep mounted drafts and in-flight writes. Only a pending first read is disposable.
+      if (initialRead.current) {
+        initialRead.current.abort();
+        initialRead.current = null;
+        running.current = false;
+        started.current = false;
+      }
+    }
   }, [open, path, owner]);
 
   useEffect(() => {
@@ -337,7 +348,9 @@ export function PracticeFlowEditor({
     diagnostic?.onBusy(true);
     setChecking(check?.kind ?? 'load');
     setProblem(null);
-    const lifetimeSignal = lifetime.current.signal;
+    const read = check ? null : new AbortController();
+    initialRead.current = read;
+    const lifetimeSignal = read ? AbortSignal.any([lifetime.current.signal, read.signal]) : lifetime.current.signal;
     // Allow time for authentication, assessment and persistence around the 20s provider deadline.
     const revision = !diagnostic && staged && check?.kind === 'assess' && check.body.solution
       ? check.body.answer_revision : undefined;
@@ -440,6 +453,7 @@ export function PracticeFlowEditor({
         : 'Не удалось проверить ответ. Попробуй ещё раз.'});
     } finally {
       if (!lifetimeSignal.aborted) {
+        initialRead.current = null;
         setSubmittedRevision(undefined);
         setAnalyzing(false);
         running.current = false;
@@ -566,7 +580,7 @@ export function PracticeFlowEditor({
     || (problem?.kind === 'assess' && (!answer.trim() || problem.text === formatHint));
   if (!submitted) return <div className="practice-flow practice-flow-loading">
     <p role="status">{problem?.text || 'Загружаем задание…'}</p>
-    {problem && <Button disabled={busy} onClick={() => void run()}>Попробовать снова</Button>}
+    {problem && <Button disabled={busy} onClick={() => void run()}>Повторить</Button>}
   </div>;
 
   const assisted = completion?.completed_after_reveal === true;

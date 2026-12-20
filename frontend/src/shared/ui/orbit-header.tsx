@@ -81,13 +81,13 @@ export function OrbitHeader({
   panel?: ReactNode;
   showCatalogueLink?: boolean;
 }) {
-  const {summary, failed} = useProgressSummary();
+  const {summary, failed, refresh} = useProgressSummary();
   const {status,user} = useSession();
   const header = <header className="lesson-header"><div className="lesson-header-inner">
     <div className="lesson-header-start">{leading}<Brand /></div>
     {!summary && (status==='checking' || user) && <div className="orbit-progress-region">
       <span className="orbit-header-progress" role="status" aria-busy={!failed}
-        aria-label={failed ? 'Прогресс недоступен' : 'Загружаем данные'}>{failed ? 'Нет данных' : null}</span>
+        aria-label={failed ? 'Прогресс недоступен' : 'Загружаем данные'}>{failed && <button type="button" onClick={()=>void refresh()}>Повторить</button>}</span>
     </div>}
     {summary && <HeaderProgress key={summary.user_id+'-'+summary.grade_id} summary={summary}/>}
     <div className="lesson-header-end">

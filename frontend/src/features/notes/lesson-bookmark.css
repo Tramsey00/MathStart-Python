@@ -1,0 +1,26 @@
+.lesson-bookmark-wrap { position: relative; }
+.lesson-bookmark .identity-icon { width: 22px; height: 22px; fill: currentColor; fill-opacity: 0; }
+.lesson-bookmark[aria-pressed=true] .identity-icon { fill-opacity: 1; }
+.lesson-bookmark[aria-busy], .lesson-bookmark:disabled { opacity: .6; cursor: wait; }
+.lesson-bookmark-wrap :is([role=status], [role=alert]) {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 0;
+  width: max-content;
+  max-width: min(250px, 72vw);
+  background: var(--lesson-ink);
+  color: var(--lesson-paper);
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lesson-bookmark-wrap [role=alert] button { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) {
+  .lesson-bookmark-wrap :is([role=status], [role=alert]) { inset: calc(100% + 8px) 0 auto auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-bookmark .identity-icon { transition: fill-opacity 200ms ease-out; }
+  .lesson-bookmark[aria-pressed=true] .identity-icon { animation: lesson-bookmarked 260ms ease-out; }
+  @keyframes lesson-bookmarked { 45% { transform: translateY(-2px) scale(1.08); } }
+}

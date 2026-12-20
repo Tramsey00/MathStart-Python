@@ -45,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <meta name="twitter:card" content="summary"/>
           {!view.public_design && view.page.assets.filter(a=>a.kind === "style").map(a=><link key={a.url} rel="stylesheet" href={a.url}/>)}
           {view.public_design ? <link rel="stylesheet" href={publicDesignCss}/> : view.page.renderer_version === 'react-v1' ? <link rel="stylesheet" href={lessonRuntimeCss}/> : null}
-        </> : <><Meta/><Links/></>}
+        </> : <><Meta/><Links/><link rel="icon" href="data:,"/></>}
       </head>
       <body className={view?.public_design === 'home' ? 'landing-page' : view?.public_design === 'catalogue' ? 'catalogue-page' : view?.page.renderer_version === 'react-v1' ? 'lesson-page' : undefined}>
         {children}

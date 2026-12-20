@@ -1,0 +1,121 @@
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {MemoryRouter} from 'react-router';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import {AccountNotes} from '../src/features/notes/account-notes';
+import {LessonBookmark} from '../src/features/notes/lesson-bookmark';
+
+const mocks = vi.hoisted(() => ({read: vi.fn(), session: vi.fn(), write: vi.fn()}));
+vi.mock('../src/shared/api/safe-read', () => ({safeRead: mocks.read}));
+vi.mock('../src/features/identity/session', () => ({
+  useSession: mocks.session,
+  api: {call: async () => ({ok:true, value:{data:{csrf_token:'token'}}})},
+}));
+
+const topic = {title:'Дроби', slug:'drobi', url:'/materials/5-math-1', subject:'Математика',
+  grade:5, created_at:'2026-10-12T12:00:00Z', comment:''};
+const reply = (data:unknown) => Response.json({data, meta:{version:'http-v1', request_id:'test'}});
+const account = (owner='1') => <MemoryRouter><AccountNotes owner={owner}/></MemoryRouter>;
+const click = (name:string) => fireEvent.click(screen.getByRole('button', {name}));
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', mocks.write);
+  mocks.session.mockReturnValue({status:'ready', user:{id:1}});
+});
+afterEach(() => {vi.unstubAllGlobals(); vi.resetAllMocks();});
+
+it('offers sign-in back to the current lesson without a guest read', () => {
+  mocks.session.mockReturnValue({status:'ready', user:null});
+  render(<LessonBookmark slug="drobi" path={topic.url}/>);
+  const login = screen.getByRole('link');
+  expect(new URL(login.getAttribute('href')!, location.origin).searchParams.get('return')).toBe(topic.url);
+  expect(mocks.read).not.toHaveBeenCalled();
+});
+
+it('reads one topic, saves once and protects the server comment before deletion', async () => {
+  mocks.read.mockResolvedValueOnce(reply(null));
+  mocks.write.mockResolvedValueOnce(reply({...topic,comment:'Пример'})).mockResolvedValueOnce(reply(null));
+  render(<LessonBookmark slug="drobi" path={topic.url}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Добавить в заметки'}));
+  await screen.findByText('Добавлено в заметки');
+  expect(mocks.read).toHaveBeenCalledWith('/api/v1/notes/drobi/',expect.objectContaining({
+    headers:expect.objectContaining({'X-Notes-Owner':'1'}),
+  }));
+  expect(mocks.write).toHaveBeenCalledWith('/api/v1/notes/drobi/',expect.objectContaining({
+    method:'PUT', headers:expect.objectContaining({'X-CSRFToken':'token','X-Notes-Owner':'1'}),
+  }));
+  const confirm = vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  click('Убрать из заметок');
+  expect(mocks.write).toHaveBeenCalledTimes(1);
+  click('Убрать из заметок');
+  await screen.findByRole('button',{name:'Добавить в заметки'});
+  expect(mocks.write).toHaveBeenLastCalledWith('/api/v1/notes/drobi/',expect.objectContaining({
+    method:'DELETE',body:JSON.stringify({comment:'Пример'}),
+  }));
+  confirm.mockRestore();
+});
+
+it('keeps the draft on failure, filters locally, saves and clears the comment', async () => {
+  mocks.read.mockResolvedValueOnce(reply([topic]));
+  const comment = '<b>Повторить</b>';
+  mocks.write.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(reply({...topic,comment}))
+    .mockResolvedValueOnce(reply(topic));
+  render(account());
+  const total = await screen.findByLabelText('Сохранено тем');
+  expect(total.textContent).toBe('1');
+  fireEvent.click(await screen.findByText('Добавить комментарий'));
+  fireEvent.change(screen.getByRole('textbox'),{target:{value:comment}});
+  click('Сохранить');
+  await screen.findByRole('alert');
+  expect(mocks.write).toHaveBeenCalledTimes(1);
+  click('6 класс');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  click('5 класс');
+  expect(screen.getByDisplayValue(comment)).toBeTruthy();
+  click('Сохранить');
+  await screen.findByText(comment);
+  click('Изменить комментарий');
+  click('Отмена');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  click('Изменить комментарий');
+  click('Удалить комментарий');
+  await screen.findByText('Добавить комментарий');
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  expect(mocks.write).toHaveBeenLastCalledWith('/api/v1/notes/drobi/',expect.objectContaining({
+    method:'PATCH', body:JSON.stringify({comment:''}),
+  }));
+});
+
+it('isolates owners and distinguishes a failed response from an empty list', async () => {
+  mocks.read.mockResolvedValueOnce(reply([topic])).mockResolvedValueOnce(reply([{...topic,url:'javascript:bad'}]))
+    .mockResolvedValueOnce(reply([]));
+  const view = render(account());
+  await screen.findByText(topic.title);
+  view.rerender(account('2'));
+  expect(screen.queryByText(topic.title)).toBeNull();
+  fireEvent.click(await screen.findByText('Повторить'));
+  await waitFor(() => expect(screen.getByRole('link').getAttribute('href')).toBe('/materials'));
+});
+
+it('reconciles an out-of-date deletion without replaying the write', async () => {
+  mocks.read.mockResolvedValueOnce(reply([topic]))
+    .mockResolvedValueOnce(reply({...topic,comment:'Добавлено в другой вкладке'}));
+  mocks.write.mockResolvedValueOnce(new Response(null,{status:409}));
+  render(account());
+  fireEvent.click(await screen.findByRole('button',{name:'Удалить заметку'}));
+  await screen.findByText('Добавлено в другой вкладке');
+  expect(mocks.write).toHaveBeenCalledTimes(1);
+});
+
+it('counts Unicode code points and blocks overly long drafts', async () => {
+  mocks.read.mockResolvedValueOnce(reply([topic]));
+  render(account());
+  const total = await screen.findByLabelText('Сохранено тем');
+  expect(total.textContent).toBe('1');
+  fireEvent.click(await screen.findByText('Добавить комментарий'));
+  const field = screen.getByRole('textbox');
+  const save = screen.getByRole('button',{name:'Сохранить'}) as HTMLButtonElement;
+  fireEvent.change(field,{target:{value:'𝑥'.repeat(1001)}});
+  expect(save.disabled).toBe(true);
+  fireEvent.change(field,{target:{value:'𝑥'.repeat(1000)}});
+  expect(save.disabled).toBe(false);
+});

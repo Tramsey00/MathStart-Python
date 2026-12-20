@@ -1,0 +1,69 @@
+{
+  "tables": [
+    "users_topic_note"
+  ],
+  "columns": [
+    {
+      "table_name": "users_topic_note",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "users_topic_note",
+      "column_name": "slug",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 255,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "users_topic_note",
+      "column_name": "comment",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": 1000,
+      "datetime_precision": null
+    },
+    {
+      "table_name": "users_topic_note",
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "datetime_precision": 6
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "users_topic_note",
+      "name": "users_topic_note_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, slug)"
+    },
+    {
+      "table_name": "users_topic_note",
+      "name": "users_topic_note_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth_user(id) ON DELETE CASCADE"
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "users_topic_note",
+      "indexname": "users_topic_note_pkey",
+      "indexdef": "CREATE UNIQUE INDEX users_topic_note_pkey ON public.users_topic_note USING btree (user_id, slug)"
+    }
+  ],
+  "identity_columns": []
+}

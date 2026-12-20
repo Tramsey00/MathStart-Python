@@ -1,3 +1,5 @@
+import {safeRead} from '../../shared/api/safe-read';
+import {exerciseAnchor} from './exercise-contract';
 import {LessonOffer} from './adaptive-api';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PilotStatus, PublicExercise } from '../../shared/exercise/dispatcher';
@@ -26,11 +28,8 @@ const practiceTaskTypesByCode = new Map<string, keyof typeof practiceTaskTypeLab
   ['g6_line_05', 'distance'],
 ]);
 
-export function exerciseAnchor(id: string) {
-  return 'practice-exercise-' + id;
-}
 
-function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void, training = false) {
+function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessionChange: () => void, active: boolean, training = false) {
   const [completed, setCompleted] = useState<PilotStatus | null>(exercise.pilot_status ?? null);
   const completionRequest = useRef<AbortController | null>(null);
   const versionId = exercise.exercise_version.id;
@@ -47,15 +46,14 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
   const refreshSession = useEffectEvent(sessionChanged);
 
   useEffect(() => {
-    if (training) return;
+    if (training || !active) return;
     async function readCompletion() {
       completionRequest.current?.abort();
       const controller = new AbortController();
       completionRequest.current = controller;
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]);
-      setCompleted(null);
       try {
-        const response = await fetch('/api/v1/practice/' + encodeURIComponent(versionId) + '/submitted/completion/', {
+        const response = await safeRead('/api/v1/practice/' + encodeURIComponent(versionId) + '/submitted/completion/', {
           credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal,
           headers: { Accept: 'application/json', 'X-Practice-Owner': owner },
         });
@@ -84,7 +82,7 @@ function usePracticeCompletion(exercise: PublicExercise, owner: string, onSessio
       window.removeEventListener('focus', readCompletion);
       completionRequest.current?.abort();
     };
-  }, [versionId, owner, exercise.pilot_status, training]);
+  }, [versionId, owner, exercise.pilot_status, training, active]);
 
   return { completed, acceptStatus, sessionChanged };
 }
@@ -99,7 +97,7 @@ function PracticeWorkspaceTask({ diagnostic, exercise, owner, active, highlightE
   diagnostic?: DiagnosticStep | undefined; exercise: PublicExercise; owner: string; active: boolean; highlightEquation: boolean;
   onSessionChange: () => void; onStatus: (id: string, status: PilotStatus | null) => void;
 }) {
-  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange, diagnostic?.training);
+  const { completed, acceptStatus, sessionChanged } = usePracticeCompletion(exercise, owner, onSessionChange, active, diagnostic?.training);
   const id = exerciseAnchor(exercise.id);
   const reportStatus = useEffectEvent((status: PilotStatus | null) => onStatus(exercise.id, status));
   useEffect(() => reportStatus(completed), [completed]);

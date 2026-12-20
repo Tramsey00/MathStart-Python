@@ -128,7 +128,10 @@ def build_public(input_root, release_id, manifest_digest, output, origin, receip
         if path.is_file():
             if path.suffix in ('.html','.js','.json','.css','.map'):
                 text=path.read_text(encoding='utf-8')
-                if path.suffix=='.map' or any(marker in text for marker in ('fixture_only_self_check','__ui__/foundation','TEST_PASSWORD_CANARY_DO_NOT_SHIP','synthetic-csrf')):
+                if path.suffix=='.map' or any(marker in text for marker in ('fixture_only_self_check','__ui__/foundation',
+                        'TEST_PASSWORD_CANARY_DO_NOT_SHIP','synthetic-csrf','FIXTURE ONLY',
+                        'Только синтетические примеры','fixture_only_final_answer','fixture_only_step_by_step',
+                        'fixture_only_structured_solution','__i01_reference__','foundation-gallery','PRIVATE server details')):
                     raise ValueError('Private/debug production payload')
             write(path.relative_to(client).as_posix(), path.read_bytes())
     fallback = client / '__spa-fallback.html'
