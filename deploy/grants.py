@@ -36,7 +36,7 @@ def grant(connection):
           content_contentpage, content_lessonpublication, content_mediaasset, content_redirect,
           target_publication_gate, target_publication_journal, target_active_release TO ms_publisher;
         GRANT INSERT, SELECT (id) ON target_publication_history TO ms_publisher;
-        GRANT SELECT ON target_identity_cutover TO ms_publisher;
+        GRANT SELECT ON target_identity_cutover, assessment_exercise, assessment_exercise_version TO ms_publisher;
         GRANT SELECT (id) ON django_migrations TO ms_publisher;
         GRANT SELECT (session_key) ON django_session TO ms_publisher;
         GRANT SELECT (id, operation, scope) ON users_identityreceipt TO ms_publisher;
