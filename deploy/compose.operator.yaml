@@ -1,0 +1,66 @@
+# Add after compose.yaml and compose.tls.yaml. One-shot commands only.
+x-mathstart-selectel-file: ${MATHSTART_SELECTEL_FILE:-}
+x-tool: &tool
+  profiles: [tools]
+  image: ${MATHSTART_API_IMAGE:?}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ['/tmp:rw,nosuid,noexec,size=64m,uid=10001,gid=10001']
+  healthcheck: {disable: true}
+  restart: 'no'
+  networks: [internal]
+
+services:
+  grants:
+    <<: *tool
+    env_file: ["${MATHSTART_SCHEMA_ENV_FILE:?}"]
+    entrypoint: [python, -m, deploy.grants]
+    volumes:
+      - type: bind
+        source: ./grants.py
+        target: /app/deploy/grants.py
+        read_only: true
+        bind: {create_host_path: false}
+  importer:
+    <<: *tool
+    env_file: ["${MATHSTART_IMPORT_ENV_FILE:?}"]
+    entrypoint: [python, -m]
+  publisher:
+    <<: *tool
+    env_file: ["${MATHSTART_PUBLISH_ENV_FILE:?}"]
+    entrypoint: [python, -m, backend.content.publish]
+    environment:
+      MATHSTART_RELEASE_ROOT: /runtime/releases
+      MATHSTART_PUBLIC_ARTIFACT_ROOT: /runtime/frontend
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /source
+    networks: [internal, front]
+    volumes:
+      - public:/runtime
+      - type: bind
+        source: ..
+        target: /source
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MATHSTART_WORK:?New absolute publication directory required}
+        target: /work
+        bind: {create_host_path: false}
+  builder:
+    profiles: [tools]
+    image: ${MATHSTART_BUILDER_IMAGE:?}
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - type: bind
+        source: ${MATHSTART_WORK:?}/inputs
+        target: /inputs
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MATHSTART_WORK:?}/build
+        target: /build
+        bind: {create_host_path: false}

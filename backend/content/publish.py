@@ -104,7 +104,7 @@ def plan_candidate(engine, args):
             'output_manifest_digest': args.output_digest, 'origin': args.origin,
             'previous': previous, 'changes': changes, 'before_digest': digest(before), 'after_digest': digest(after)}
     # No staging files, DB changes, gate claim or sequence allocation here.
-    PreparedPublication(plan, input_root=args.input_root, output_root=args.output_root,
+    PreparedPublication(plan, engine=engine, input_root=args.input_root, output_root=args.output_root,
                         release_root=args.release_root, artifact_root=args.artifact_root)
     with args.plan.open('xb') as stream:
         stream.write(encoded(plan))
@@ -211,7 +211,7 @@ def main(argv=None):
                 else:
                     if any(value is None for value in (args.input_root, args.output_root, args.release_root, args.artifact_root)):
                         parser.error('nonterminal publication needs explicit immutable handoff and installed roots')
-                    participant = PreparedPublication(plan, input_root=args.input_root, output_root=args.output_root,
+                    participant = PreparedPublication(plan, engine=engine, input_root=args.input_root, output_root=args.output_root,
                         release_root=args.release_root, artifact_root=args.artifact_root)
                 authority = PublisherAuthority(engine, participant, lease_seconds=args.lease_seconds)
                 if args.action in {'publish', 'unpublish'}:

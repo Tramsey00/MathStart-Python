@@ -87,7 +87,8 @@ class PrecommitProof(NoDomainWork):
             check_database(session, self.previous)
 
 class PreparedPublication:
-    def __init__(self, plan, *, input_root, output_root, release_root, artifact_root):
+    def __init__(self, plan, *, input_root, output_root, release_root, artifact_root, engine=None):
+        self.engine = engine
         self.plan = frozen(plan)
         required = {'version', 'kind', 'release_id', 'manifest_digest', 'previous', 'origin',
                     'input_receipt_digest', 'output_manifest_digest', 'before_digest', 'after_digest', 'changes'}
@@ -264,7 +265,16 @@ class PreparedPublication:
                 if url in release.index['system_urls']:
                     continue
                 page = release.page_path(url)
-                expected = renderer(page, release.renderer_context(page, {}), plan['origin'] + page['seo']['canonical_path'])
+                context = release.renderer_context(page, {})
+                if url == '/materials':
+                    from backend.assessment.reads import assisted_topic_slugs
+                    from backend.infrastructure.uow import UnitOfWork
+                    if self.engine is None:
+                        raise PublicationConflict('PUBLIC_VERIFICATION_FAILED')
+                    with UnitOfWork(self.engine) as uow:
+                        uow.session.execute(sa.text('SET TRANSACTION READ ONLY'))
+                        context['assisted_topics'] = assisted_topic_slugs(uow.session, release.index['catalogue'])
+                expected = renderer(page, context, plan['origin'] + page['seo']['canonical_path'])
                 if response.content != expected.encode('utf-8'):
                     raise PublicationConflict('PUBLIC_VERIFICATION_FAILED')
             for url, (_, raw) in release.assets.items():

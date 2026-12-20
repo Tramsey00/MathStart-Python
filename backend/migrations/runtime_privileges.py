@@ -1,4 +1,4 @@
-"""Explicit privileges for the isolated local runtime after a reviewed schema apply."""
+"""Shared runtime policy. Only the local installer changes database-wide TEMP here."""
 from psycopg import sql
 
 ROLE = 'local_runtime'
@@ -57,19 +57,23 @@ def grant_runtime_privileges(connection):
     # require an independent sequence grant. This also denies nextval/setval.
     connection.execute(sql.SQL('REVOKE TEMPORARY ON DATABASE {} FROM PUBLIC').format(
         sql.Identifier(connection.info.dbname)))
+    grant_runtime_tables(connection, ROLE)
+
+
+def grant_runtime_tables(connection, role):
     for table, privileges in TABLE_PRIVILEGES.items():
         connection.execute(sql.SQL('GRANT {} ON TABLE public.{} TO {}').format(
-            sql.SQL(privileges), sql.Identifier(table), sql.Identifier(ROLE)))
+            sql.SQL(privileges), sql.Identifier(table), sql.Identifier(role)))
     for table, column in LOCK_COLUMNS.items():
         connection.execute(sql.SQL('GRANT UPDATE ({}) ON TABLE public.{} TO {}').format(
-            sql.Identifier(column), sql.Identifier(table), sql.Identifier(ROLE)))
+            sql.Identifier(column), sql.Identifier(table), sql.Identifier(role)))
     for table, columns in READ_COLUMNS.items():
         connection.execute(sql.SQL('GRANT SELECT ({}) ON TABLE public.{} TO {}').format(
-            sql.SQL(', ').join(map(sql.Identifier, columns)), sql.Identifier(table), sql.Identifier(ROLE)))
-    check_runtime_privileges(connection)
+            sql.SQL(', ').join(map(sql.Identifier, columns)), sql.Identifier(table), sql.Identifier(role)))
+    check_runtime_privileges(connection, role)
 
 
-def check_runtime_privileges(connection):
+def check_runtime_privileges(connection, role=ROLE):
     allowed, = connection.execute("""
         SELECT NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
                     OR r.rolbypassrls)
@@ -83,41 +87,41 @@ def check_runtime_privileges(connection):
            AND has_database_privilege(r.oid, current_database(), 'CONNECT')
            AND has_schema_privilege(r.oid, 'public', 'USAGE')
         FROM pg_roles r WHERE r.rolname = %s
-    """, (ROLE,)).fetchone()
+    """, (role,)).fetchone()
     if not allowed:
-        raise RuntimeError('Unsafe local_runtime role, ownership or DDL privileges')
+        raise RuntimeError(f'Unsafe {role} role, ownership or DDL privileges')
     tables = connection.execute("""
         SELECT c.relname, p.privilege_name, has_table_privilege(%s, c.oid, p.privilege_name)
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         CROSS JOIN unnest(%s::text[]) AS p(privilege_name)
         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-    """, (ROLE, list(TABLE_RIGHTS)))
+    """, (role, list(TABLE_RIGHTS)))
     seen = set()
     for table, right, actual in tables:
         seen.add(table)
         if actual != (right in TABLE_PRIVILEGES.get(table, '').split(', ')):
-            raise RuntimeError(f'Unexpected local_runtime table privilege: {table} {right}')
+            raise RuntimeError(f'Unexpected {role} table privilege: {table} {right}')
     if TABLE_PRIVILEGES.keys() - seen or 'alembic_version' not in seen:
-        raise RuntimeError('Missing tables in local_runtime privilege audit')
+        raise RuntimeError(f'Missing tables in {role} privilege audit')
     columns = connection.execute("""
         SELECT c.relname, a.attname, p.privilege_name, has_column_privilege(%s, c.oid, a.attnum, p.privilege_name)
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
         CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) AS p(privilege_name)
         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-    """, (ROLE,))
+    """, (role,))
     for table, column, right, actual in columns:
         expected = right in TABLE_PRIVILEGES.get(table, '').split(', ')
         expected |= right == 'UPDATE' and LOCK_COLUMNS.get(table) == column
         expected |= right == 'SELECT' and column in READ_COLUMNS.get(table, ())
         if actual != expected:
-            raise RuntimeError(f'Unexpected local_runtime column privilege: {table}.{column} {right}')
+            raise RuntimeError(f'Unexpected {role} column privilege: {table}.{column} {right}')
     sequences, = connection.execute("""
         SELECT EXISTS (
             SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             CROSS JOIN unnest(%s::text[]) AS p(privilege_name)
             WHERE n.nspname = 'public' AND c.relkind = 'S' AND has_sequence_privilege(%s, c.oid, p.privilege_name)
         )
-    """, (list(SEQUENCE_RIGHTS), ROLE)).fetchone()
+    """, (list(SEQUENCE_RIGHTS), role)).fetchone()
     if sequences:
-        raise RuntimeError('Unexpected local_runtime sequence privilege')
+        raise RuntimeError(f'Unexpected {role} sequence privilege')

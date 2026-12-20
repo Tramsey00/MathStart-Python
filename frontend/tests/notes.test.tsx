@@ -85,6 +85,38 @@ it('keeps the draft on failure, filters locally, saves and clears the comment', 
   }));
 });
 
+it('cancels native submission and keeps the editor until PATCH acknowledgement', async () => {
+  mocks.read.mockResolvedValueOnce(reply([topic]));
+  let acknowledge!: (value:Response) => void;
+  mocks.write.mockReturnValueOnce(new Promise<Response>(resolve => {acknowledge = resolve;}));
+  render(account());
+  fireEvent.click(await screen.findByText('Добавить комментарий'));
+  fireEvent.change(screen.getByRole('textbox'),{target:{value:'Pending comment'}});
+  const form = screen.getByRole('textbox').closest('form')!;
+  expect(fireEvent.submit(form)).toBe(false);
+  await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+  expect(mocks.write).toHaveBeenCalledWith('/api/v1/notes/drobi/',expect.objectContaining({
+    method:'PATCH',body:JSON.stringify({comment:'Pending comment'}),
+  }));
+  // The draft's visible text is not proof of a server acknowledgement.
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Pending comment');
+  expect(document.querySelector('.note-comment')).toBeNull();
+  acknowledge(reply({...topic,comment:'Pending comment'}));
+  await waitFor(() => expect(document.querySelector('.note-comment')?.textContent).toBe('Pending comment'));
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('cancels comment editing without sending a mutation', async () => {
+  mocks.read.mockResolvedValueOnce(reply([{...topic,comment:'Saved comment'}]));
+  render(account());
+  fireEvent.click(await screen.findByText('Изменить комментарий'));
+  fireEvent.change(screen.getByRole('textbox'),{target:{value:'Discard this draft'}});
+  click('Отмена');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(document.querySelector('.note-comment')?.textContent).toBe('Saved comment');
+  expect(mocks.write).not.toHaveBeenCalled();
+});
+
 it('isolates owners and distinguishes a failed response from an empty list', async () => {
   mocks.read.mockResolvedValueOnce(reply([topic])).mockResolvedValueOnce(reply([{...topic,url:'javascript:bad'}]))
     .mockResolvedValueOnce(reply([]));
