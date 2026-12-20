@@ -66,8 +66,10 @@ class PreparedPublicationTests(unittest.TestCase):
                 c.exec_driver_sql("COMMENT ON DATABASE " + cls.name + " IS 'MS7-MIG-V01 disposable synthetic test database'")
                 fresh(c)
             with UnitOfWork(cls.engine) as uow:
-                home = ContentPage(slug='synthetic-home', page_type='home', title='Synthetic home', body_html='<h1>Synthetic home</h1>', is_published=True)
-                topic = ContentPage(slug='synthetic-topic', page_type='topic', title='Synthetic topic', body_html='<h1>Synthetic topic</h1><p>Original body</p>', is_published=True)
+                home = ContentPage(slug='glavnaya', page_type='home', title='Synthetic home', body_html='<h1>Synthetic home</h1>', is_published=True)
+                # Use a supported information-page route for these small lifecycle fixtures.
+                # Real React lessons are exercised by the full bootstrap publication test.
+                topic = ContentPage(slug='o-proekte', page_type='static', title='Synthetic topic', body_html='<h1>Synthetic topic</h1><p>Original body</p>', is_published=True)
                 uow.session.add_all([home, topic]); uow.session.flush()
                 cls.topic = topic.id
                 uow.commit()
@@ -183,7 +185,7 @@ class PreparedPublicationTests(unittest.TestCase):
                 **self.handoffs[index], 'previous': previous, 'origin': self.origin,
                 'before_digest': digest(before), 'after_digest': digest(self.editions[index]),
                 'changes': self.changes(before, self.editions[index])}
-        participant = PreparedPublication(plan, input_root=self.inputs, output_root=self.outputs / plan['release_id'],
+        participant = PreparedPublication(plan, engine=self.engine, input_root=self.inputs, output_root=self.outputs / plan['release_id'],
                     release_root=self.release_root, artifact_root=self.artifact_root)
         return plan, participant, PublisherAuthority(self.engine, participant, lease_seconds=120)
 
@@ -221,16 +223,16 @@ class PreparedPublicationTests(unittest.TestCase):
         with patch.object(participant, 'apply', side_effect=AssertionError('Committed domain apply repeated')):
             self.assertEqual(finish(authority, recovered), 'COMPLETE')
         page = selected.pages[self.topic]
-        self.assertIn('Original body', self.renderer(page, selected.renderer_context(page, {}), self.origin + '/synthetic-topic/'))
+        self.assertIn('Original body', self.renderer(page, selected.renderer_context(page, {}), self.origin + '/o-proekte/'))
         self.assertEqual(first_authority.complete(first), 'COMPLETE')
         with httpx.Client(trust_env=False) as client:
-            self.assertIn('Published new body', client.get(self.origin + '/synthetic-topic/').text)
+            self.assertIn('Published new body', client.get(self.origin + '/o-proekte/').text)
         self.publish(2)
         self.assertFalse(self.observation()['db_edition']['page_published'])
         self.assertEqual(self.observation()['state'], 'IN_SYNC')
         with httpx.Client(trust_env=False) as client:
-            self.assertEqual(client.get(self.origin + '/synthetic-topic/').status_code, 404)
-            self.assertNotIn('/synthetic-topic/', client.get(self.origin + '/sitemap.xml').text)
+            self.assertEqual(client.get(self.origin + '/o-proekte/').status_code, 404)
+            self.assertNotIn('/o-proekte/', client.get(self.origin + '/sitemap.xml').text)
         with UnitOfWork(self.engine) as uow:
             row = uow.session.get(ContentPage, self.topic)
             self.assertIsNotNone(row); self.assertFalse(row.is_published)

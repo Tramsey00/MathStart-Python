@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tarfile
@@ -46,7 +47,12 @@ class PublicUpdateTests(unittest.TestCase):
         self.sha = '618075d9a6b8d5a8bc2f84b15386556a6acac8ca'
         self.source_root = self.root / 'reviewed-legacy-source'
         self.source_root.mkdir()
-        archive = subprocess.check_output(['git', 'archive', self.sha, 'curriculum', 'site_content', 'static'], cwd=ROOT)
+        # This test exercises the retained historical edition, including its old URLs.
+        # Retain the reviewed renderer for old URLs, while keeping the current
+        # build, 404 and manifest checks. Current canonical lessons are also
+        # independently built in test_bootstrap_plan.
+        archive = subprocess.check_output(['git', 'archive', self.sha, 'curriculum', 'site_content', 'static',
+            'frontend/src/app/routes/public-foundation.tsx'], cwd=ROOT)
         with tarfile.open(fileobj=io.BytesIO(archive)) as captured:
             captured.extractall(self.source_root, filter='data')
         subprocess.run(['git', 'init', '-q'], cwd=self.source_root, check=True)
@@ -55,6 +61,22 @@ class PublicUpdateTests(unittest.TestCase):
         alternate = self.source_root / '.git/objects/info/alternates'
         alternate.write_text(Path(objects).as_posix() + '\n', encoding='utf-8')
         subprocess.run(['git', '-c', 'core.longpaths=true', 'read-tree', self.sha], cwd=self.source_root, check=True)
+
+    def build_reviewed_frontend(self, *args):
+        reviewed = self.source_root / 'frontend'
+        legacy_route = reviewed / 'src/app/routes/public-foundation.tsx'
+        retained = legacy_route.read_bytes()
+        shutil.copytree(ROOT / 'frontend', reviewed, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('node_modules', 'build', '.cache', 'test-results', 'playwright-report'))
+        shutil.copytree(ROOT / 'specs', self.source_root / 'specs')
+        legacy_route.write_bytes(retained)
+        dependencies = reviewed / 'node_modules'
+        dependencies.symlink_to((ROOT / 'frontend/node_modules').resolve(), target_is_directory=True)
+        self.addCleanup(dependencies.unlink)
+        # The one pinned route renders the historical fixture. Real Node/React,
+        # current 404 output, manifests and strict publication all still run.
+        with patch('frontend.build_public.__file__', str(reviewed / 'build_public.py')):
+            return build_public(*args)
 
     private = fixtures.BootstrapPlanTests.private
     state = fixtures.BootstrapPlanTests.state
@@ -154,13 +176,13 @@ class PublicUpdateTests(unittest.TestCase):
         listener = socket.socket(); listener.bind(('127.0.0.1', 0)); self.addCleanup(listener.close)
         origin = 'http://127.0.0.1:' + str(listener.getsockname()[1])
         output_root = self.root / 'output'
-        build_public(self.root / 'inputs', prepared['release_id'], prepared['manifest_digest'], output_root,
+        self.build_reviewed_frontend(self.root / 'inputs', prepared['release_id'], prepared['manifest_digest'], output_root,
                      origin, prepared['input_receipt_digest'])
         plan = {'version': 'prepared-publication-v1', 'kind': 'publish', 'previous': None, 'origin': origin,
                 **{key: prepared[key] for key in ('release_id','manifest_digest','input_receipt_digest','before_digest','after_digest','changes')},
                 'output_manifest_digest': sha256((output_root / 'output-manifest.json').read_bytes()).hexdigest()}
         releases, artifacts = self.root / 'releases', self.root / 'artifacts'
-        participant = PreparedPublication(plan,input_root=self.root / 'inputs',output_root=output_root,release_root=releases,artifact_root=artifacts)
+        participant = PreparedPublication(plan, engine=self.engine,input_root=self.root / 'inputs',output_root=output_root,release_root=releases,artifact_root=artifacts)
         security = Security(self.engine, self.key, origin, secure=False)
         app = create_public_app(self.engine, Signer(self.key), release_root=releases, artifact_root=artifacts,
                                 artifact_digests={}, origin=origin, identity_service=IdentityService(security))
@@ -192,12 +214,20 @@ class PublicUpdateTests(unittest.TestCase):
             self.assertEqual(self.prepare(dry_run=True)['changes'],0)
             self.assertEqual(self.state(),after); self.assertEqual(self.sequences(),sequences)
             with httpx.Client(trust_env=False) as client:
-                for path in ('/','/karta-sajta/','/o-proekte/','/kontakty/','/'+POWER_LESSON+'/'):
+                power_path = '/materials/7-algebra-17'
+                index = json.loads((self.root / 'inputs' / prepared['release_id'] / 'index.json').read_bytes())
+                self.assertEqual(next(row['canonical_path'] for row in index['pages']
+                                      if row['slug'] == POWER_LESSON), power_path)
+                for path in ('/','/materials','/o-proekte/','/kontakty/',power_path):
                     self.assertEqual(client.get(origin+path).status_code,200,path)
+                for old, target in (('/karta-sajta/', '/materials'), ('/'+POWER_LESSON+'/', power_path)):
+                    response = client.get(origin+old)
+                    self.assertEqual(response.status_code,301,old)
+                    self.assertEqual(response.headers['location'],target)
                 for path in RETIRED_PATHS:
                     response = client.get(origin+path)
                     self.assertEqual(response.status_code,301,path)
-                    self.assertEqual(response.headers['location'],'/karta-sajta/' if 'materialy' in path else '/'+POWER_LESSON+'/')
+                    self.assertEqual(response.headers['location'],'/materials' if 'materialy' in path else power_path)
                 pdf = client.get(origin+'/media/'+POWER_PDF)
                 self.assertEqual(pdf.status_code,200)
                 self.assertEqual(sha256(pdf.content).hexdigest(),sha256((ROOT/'site_content/media'/POWER_PDF).read_bytes()).hexdigest())

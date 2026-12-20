@@ -177,7 +177,7 @@ class BootstrapPlanTests(unittest.TestCase):
                                                 'before_digest', 'after_digest', 'changes')},
                 'output_manifest_digest': sha256((output / 'output-manifest.json').read_bytes()).hexdigest()}
         releases, artifacts = self.root / 'releases', self.root / 'artifacts'
-        participant = PreparedPublication(plan, input_root=self.root / 'inputs', output_root=output,
+        participant = PreparedPublication(plan, engine=self.engine, input_root=self.root / 'inputs', output_root=output,
                                          release_root=releases, artifact_root=artifacts)
         security = Security(self.engine, self.key, origin, secure=False)
         app = create_public_app(self.engine, Signer(self.key), release_root=releases, artifact_root=artifacts,

@@ -43,6 +43,7 @@ class RegistrationTests(unittest.TestCase):
         with UnitOfWork(cls.parent) as uow:
             cls.original = snapshot(uow.session)
         cls.home = next(row for row in cls.original['content_contentpage'] if row['page_type'] == 'home')
+        cls.catalogue = next(row for row in cls.original['content_contentpage'] if row['slug'] == 'karta-sajta')
         cls.bundle = min((b for b in load_sources(ROOT) if b.snapshot['page_type'] == 'topic'),
                          key=lambda bundle: len(bundle.snapshot['body_html']))
         cls.sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -62,7 +63,8 @@ class RegistrationTests(unittest.TestCase):
             fresh(c)
             for name in ('content_grade', 'content_subject', 'content_section', 'content_contentpage'):
                 table = metadata.tables[name]
-                rows = [self.home] if name == 'content_contentpage' else self.original[name]
+                # The current canonical edition includes /materials and no legacy aliases.
+                rows = [self.home, self.catalogue] if name == 'content_contentpage' else self.original[name]
                 c.execute(sa.insert(table), [decoded(table, row) for row in rows])
             advance_sequences(c)
 
@@ -123,7 +125,7 @@ class RegistrationTests(unittest.TestCase):
                                                 'before_digest', 'after_digest', 'changes')},
                 'output_manifest_digest': sha256((output / 'output-manifest.json').read_bytes()).hexdigest()}
         releases, artifacts = self.root / 'releases', self.root / 'artifacts'
-        participant = PreparedPublication(plan, input_root=self.root / 'inputs', output_root=output,
+        participant = PreparedPublication(plan, engine=self.engine, input_root=self.root / 'inputs', output_root=output,
                                          release_root=releases, artifact_root=artifacts)
         app = create_public_app(self.engine, Signer('synthetic-registration-publisher'),
             release_root=releases, artifact_root=artifacts, artifact_digests={}, origin=origin)
@@ -145,9 +147,13 @@ class RegistrationTests(unittest.TestCase):
             self.assertEqual(self.state(), state)
             self.assertEqual(self.sequences(), sequences)
             with httpx.Client(trust_env=False) as client:
-                response = client.get(origin + '/' + self.bundle.snapshot['slug'] + '/')
+                index = json.loads((self.root / 'inputs' / prepared['release_id'] / 'index.json').read_bytes())
+                path = next(row['url'] for row in index['pages'] if row['slug'] == self.bundle.snapshot['slug'])
+                self.assertTrue(path.startswith('/materials/'))
+                response = client.get(origin + path)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(self.bundle.snapshot['title'], response.text)
+                self.assertEqual(client.get(origin + '/' + self.bundle.snapshot['slug'] + '/').status_code, 404)
             with UnitOfWork(self.engine) as uow:
                 stored = uow.session.scalar(sa.select(ContentPage).where(ContentPage.slug == self.bundle.snapshot['slug']))
                 self.assertIsNotNone(uow.session.scalar(sa.select(LessonPublication.id).where(LessonPublication.page_id == stored.id)))
