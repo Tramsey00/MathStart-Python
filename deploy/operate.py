@@ -15,6 +15,7 @@ ROOTS = ('--input-root', '/work/inputs', '--output-root', '/work/build/site',
          '--release-root', '/runtime/releases', '--artifact-root', '/runtime/frontend')
 PLAN = '/work/publication.json'
 BANK = 'fc03e8605c4bf36a58e4f58f848fd048be6b30b3c99dad793a7d236f821819d4'
+SELECTEL_TARGET = '/app/var/local/team/selectel.json'
 
 
 def require(ok, message):
@@ -35,6 +36,21 @@ def private(path):
     path = Path(path).resolve(strict=True)
     require(not path.is_relative_to(ROOT) and not ROOT.is_relative_to(path), 'Use a private path outside Git')
     return path
+
+
+def compose_configuration(env):
+    files = ['docker', 'compose', '--env-file', str(env), '-f', 'deploy/compose.yaml',
+             '-f', 'deploy/compose.tls.yaml', '-f', 'deploy/compose.operator.yaml']
+    command = [*files, '--profile', 'tools']
+    config = json.loads(capture(*command, 'config', '--format', 'json'))
+    source = config.get('x-mathstart-selectel-file', '')
+    if source:
+        require(isinstance(source, str) and Path(source).is_absolute(),
+                'Use an absolute private MATHSTART_SELECTEL_FILE')
+        require(private(source).is_file(), 'Selectel configuration must be an existing private file')
+        command = [*files, '-f', 'deploy/compose.selectel.yaml', '--profile', 'tools']
+        config = json.loads(capture(*command, 'config', '--format', 'json'))
+    return command, config
 
 
 def arguments():
@@ -71,10 +87,9 @@ class Stack:
     def __init__(self, env):
         require(not any(k.startswith(('MATHSTART_', 'COMPOSE_')) for k in os.environ),
                 'Use a clean operator shell without Compose or MathStart overrides')
-        self.cmd = ['docker', 'compose', '--env-file', str(env), '-f', 'deploy/compose.yaml',
-                    '-f', 'deploy/compose.tls.yaml', '-f', 'deploy/compose.operator.yaml', '--profile', 'tools']
         # Never print or persist the resolved Compose document.
-        config = json.loads(capture(*self.cmd, 'config', '--format', 'json'))
+        self.cmd, config = compose_configuration(env)
+        self.selectel_enabled = bool(config.get('x-mathstart-selectel-file', ''))
         services = config['services']
         runtime = services['api']['environment']
         self.origin = runtime['MATHSTART_PUBLIC_ORIGIN']
@@ -114,7 +129,37 @@ class Stack:
         require(self.lock.is_dir() and not self.lock.is_relative_to(self.work)
                 and not self.work.is_relative_to(self.lock), 'Separate plans from handoff files')
         self.schema = '/plans/' + self.rid + '.json'
+        self.selectel_marker = self.lock / 'selectel.state.json'
+        self.selectel_identity = dict(version=1, project=config['name'],
+                                     database_volume=volumes['database']['name'],
+                                     public_volume=volumes['public']['name'])
         print(config['name'], volumes['database']['name'], volumes['public']['name'], self.rid, flush=True)
+        print('Selectel overlay', 'enabled' if self.selectel_enabled else 'disabled', flush=True)
+
+    def guard_selectel(self):
+        retained = self.selectel_marker.exists()
+        if retained:
+            require(json.loads(self.selectel_marker.read_text()) == self.selectel_identity,
+                    'Selectel state belongs to another stack or volume set')
+        configured_before = False
+        for container in capture(*self.cmd, 'ps', '--all', '--quiet', 'api').split():
+            mounts = json.loads(capture('docker', 'inspect', '--format', '{{json .Mounts}}', container))
+            configured_before |= any(mount.get('Destination') == SELECTEL_TARGET for mount in mounts)
+        require(self.selectel_enabled or not (retained or configured_before),
+                'Selectel was enabled. Restore MATHSTART_SELECTEL_FILE before switch or rollback')
+        if self.selectel_enabled and not retained:
+            # Persist before replacement. Even a failed deployment must retain this requirement.
+            with self.selectel_marker.open('x') as output:
+                os.chmod(self.selectel_marker, 0o600)
+                json.dump(self.selectel_identity, output, sort_keys=True)
+                output.flush()
+                os.fsync(output.fileno())
+            if os.name == 'posix':
+                directory = os.open(self.lock, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
 
     def dc(self, *args):
         subprocess.run([*self.cmd, *args], check=True)
@@ -205,6 +250,8 @@ class Stack:
 
     def execute(self, args):
         action = args.action
+        if action in ('switch', 'rollback'):
+            self.guard_selectel()
         if action == 'config':
             self.dc('config', '-q')
         elif action == 'init-db':

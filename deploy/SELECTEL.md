@@ -141,8 +141,11 @@ python -m backend.assessment.cli publish --fresh --package "$BANK" --reviewed-sh
 
 Без файла и ключа обычная практика работает. Для включения по отдельному согласованию взять
 [образец](../docs/selectel.example.json), создать новый файл вне Git для чтения UID 10001,
-указать его абсолютный путь в MATHSTART_SELECTEL_FILE. Добавить к массиву dc
-`dc+=(-f deploy/compose.selectel.yaml)`, проверить config -q и пересоздать api.
+указать его абсолютный путь в MATHSTART_SELECTEL_FILE постоянного stack.env.
+[Оператор](OPERATOR.md#selectel) автоматически подключит compose.selectel.yaml
+при switch и rollback, проверит файл и сохранит требование к режиму в каталоге планов.
+Сначала выполнить config, затем switch с проверенным активным RID и --compatible.
+При выполнении команд вручную набор файлов Compose по-прежнему должен включать этот overlay.
 Overlay подключает только API к дополнительной сети с выходом. Ограничить исходящий трафик
 сетевыми правилами до DNS и api.tf.selcloud.ru:443. Проверить доступность без генерации.
 В файле нужны api_key, enabled=true и согласованный положительный budget_rub. Оставить

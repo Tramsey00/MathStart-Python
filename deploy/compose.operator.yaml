@@ -1,4 +1,5 @@
 # Add after compose.yaml and compose.tls.yaml. One-shot commands only.
+x-mathstart-selectel-file: ${MATHSTART_SELECTEL_FILE:-}
 x-tool: &tool
   profiles: [tools]
   image: ${MATHSTART_API_IMAGE:?}

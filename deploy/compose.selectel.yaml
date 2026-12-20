@@ -1,6 +1,8 @@
 # Optional API-only Token Factory access. Restrict outbound traffic at the host.
 services:
   api:
+    labels:
+      io.mathstart.selectel-enabled: 'true'
     networks: [internal, token_factory]
     volumes:
       - type: bind
