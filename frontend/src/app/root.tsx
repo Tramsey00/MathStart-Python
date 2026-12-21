@@ -73,11 +73,10 @@ function AppContent() {
   return <SiteShell skipLink={skip ? <SkipLink target={skip.target}>{skip.label}</SkipLink> : undefined}><Outlet /></SiteShell>;
 }
 
-// Build-time shell has no user/session/API state.
+// React Router builds the private SPA fallback at /. Its markup must also
+// hydrate unchanged at /auth and /account/, without a public shell left over.
 export function HydrateFallback() {
-  const path=useLocation().pathname;
-  if(path==='/auth'||path.startsWith('/account/'))return <main id="identity-main" aria-busy="true"/>;
-  return <SiteShell><main id="main-content" tabIndex={-1} aria-busy="true" /></SiteShell>;
+  return <main id="main-content" tabIndex={-1} aria-busy="true" />;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

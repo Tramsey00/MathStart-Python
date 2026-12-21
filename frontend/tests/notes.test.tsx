@@ -23,6 +23,24 @@ beforeEach(() => {
 });
 afterEach(() => {vi.unstubAllGlobals(); vi.resetAllMocks();});
 
+it.each([
+  {state:'saved lesson',notes:[topic],name:topic.title,href:topic.url},
+  {state:'empty list catalogue',notes:[],name:'К материалам',href:'/materials'},
+])('opens the $state with document navigation rather than the private router', async ({notes,name,href}) => {
+  mocks.read.mockResolvedValueOnce(reply(notes));
+  render(account());
+  const link = await screen.findByRole('link', {name});
+  expect(link.getAttribute('href')).toBe(href);
+  let intercepted: boolean | undefined;
+  const observe = (event: MouseEvent) => {
+    intercepted = event.defaultPrevented;
+    event.preventDefault(); // Keep jsdom from performing the actual document load.
+  };
+  document.addEventListener('click', observe, {once:true});
+  fireEvent.click(link);
+  expect(intercepted).toBe(false);
+});
+
 it('offers sign-in back to the current lesson without a guest read', () => {
   mocks.session.mockReturnValue({status:'ready', user:null});
   render(<LessonBookmark slug="drobi" path={topic.url}/>);
