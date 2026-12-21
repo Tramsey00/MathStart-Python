@@ -32,7 +32,7 @@ function NoteList({owner}:{owner:string}) {
         <IdentityIcon name="bookmark"/>
         <h3>{grade ? 'За '+grade+' класс заметок пока нет' : 'Заметок пока нет'}</h3>
         <p>Нажмите «Заметка» в уроке, чтобы вернуться к теме позже.</p>
-        <Link className="identity-button" to={grade ? '/materials?grade='+grade+'-klass' : '/materials'}>
+        <Link reloadDocument className="identity-button" to={grade ? '/materials?grade='+grade+'-klass' : '/materials'}>
           К материалам
         </Link>
       </div>}
@@ -99,7 +99,7 @@ function NoteRow({owner,note,onUpdate}:{owner:string; note:Note; onUpdate:(note:
       <span>{note.grade} класс · {note.subject}</span>
       <time dateTime={note.created_at}>{date.format(new Date(note.created_at))}</time>
     </div>
-    <h3><Link to={note.url}>{note.title}</Link></h3>
+    <h3><Link reloadDocument to={note.url}>{note.title}</Link></h3>
     {draft === null ? <>
       {note.comment && <p className="note-comment">{note.comment}</p>}
       <div className="note-tools">
